@@ -676,10 +676,10 @@ function voteUI(){const{y,n}=votes();$('vcount').textContent=y?y+' of '+n+' vote
  $('vyes').textContent=myVote===winter?'Take back my vote':'Vote yes'}
 function checkVotes(){voteUI();const{y,n}=votes();if(!started||n<1||y<n||resetFor===winter)return;
  if(db){if(!canSave)return;resetFor=winter;const old=winter,oldCells=[...knownChunks].map(id=>'winters/'+old+'/snow2/'+id),oldPl=[...saved.keys()].map(id=>'winters/'+old+'/players/'+id).concat([...saved.keys()].map(id=>'winters/'+old+'/globes/'+id)).concat([...dbFlags.keys()].map(id=>'winters/'+old+'/flags/'+id)).concat([...dbThrowers.keys()].map(id=>'winters/'+old+'/throwers/'+id));
-  db.doc('world/state').set({winter:old+1}).then(async()=>{for(const p of [...oldCells,...oldPl]){try{await db.doc(p).delete()}catch(e){}await new Promise(r=>setTimeout(r,120))}}).catch(e=>{resetFor=0;writeFailed(e)})}
+  db.doc('world/state').set({winter:old+1}).then(async()=>{if(winter===old)setWinter(old+1);for(const p of [...oldCells,...oldPl]){try{await db.doc(p).delete()}catch(e){}await new Promise(r=>setTimeout(r,120))}}).catch(e=>{resetFor=0;writeFailed(e)})}
  else{resetFor=winter;setWinter(winter+1)}}
 function setWinter(w){const changed=winterKnown&&w!==winter;winter=w;winterKnown=true;for(const u of unsubs)u();unsubs=[];saved.clear();restored=false;thrRestored=false;flRestored=false;
- if(changed){resetSnow();clearDecals();globeBonus=false;myFlags=[];dbFlags.clear();waving=false;syncFlags();myGlobe=null;dbGlobes.clear();capturedKeys.clear();coins=0;own={};blasterOn=false;ballKind=0;flashOn=false;closeShop();S=null;onSled=false;if(mySled){scene.remove(mySled);mySled=null}myThrowers=[];dbThrowers.clear();syncThrowers();P.hits=0;P.snow=3;myVote=null;myAc.length=0;toast('A brand new winter has begun!');ammo();pushSoon()}
+ if(changed){closeVote();resetSnow();clearDecals();globeBonus=false;myFlags=[];dbFlags.clear();waving=false;syncFlags();myGlobe=null;dbGlobes.clear();capturedKeys.clear();coins=0;own={};blasterOn=false;ballKind=0;flashOn=false;closeShop();S=null;onSled=false;if(mySled){scene.remove(mySled);mySled=null}myThrowers=[];dbThrowers.clear();syncThrowers();P.hits=0;P.snow=3;myVote=null;myAc.length=0;toast('A brand new winter has begun!');ammo();pushSoon()}
  if(db){const err=()=>{netNote='Saved game unavailable right now';status()};
   unsubs.push(db.collection('winters/'+w+'/snow2').onSnapshot(q=>{for(const ch of q.docChanges()){if(ch.type==='removed')continue;knownChunks.add(ch.doc.id);applySnow(ch.doc.data()||{})}},err));
   unsubs.push(db.collection('winters/'+w+'/flags').onSnapshot(q=>{dbFlags.clear();for(const d of q.docs){const v=d.data()||{};if(okNum(v.x,HALF)&&okNum(v.z,HALF)&&okNum(v.y,10))dbFlags.set(d.id,{id:d.id,x:v.x,y:v.y,z:v.z,d:fdOk(v.d),u:String(v.u||'')})}
@@ -721,6 +721,7 @@ function applyPeer(p){const s=p.presence||{};let r=remotes.get(p.peer);
   if(okNum(e.x,HALF)&&okNum(e.z,HALF)&&okNum(e.y,10))spillFx(e.x,e.y,e.z,n);if(e.to===myPeer&&started&&n>0)grabSpill(n,name)}
  for(const e of Array.isArray(s.hl)?s.hl:[])if(e&&+e.id>r.seen.hl){r.seen.hl=+e.id;if(e.by===myPeer&&started){P.hits++;toast('You splatted '+name+'!');saveSoon();pushSoon()}}
  syncThrowers();
+ if(db&&okNum(s.wi,1e6)&&s.wi>winter&&Date.now()-lastWiCheck>3000){lastWiCheck=Date.now();db.doc('world/state').get().then(sn=>{const d=sn.exists?sn.data():null,w=d&&okNum(d.winter,1e6)?Math.max(1,d.winter|0):1;if(w>winter)setWinter(w)}).catch(()=>{})}
  if(s.wi===winter)for(const e of Array.isArray(s.ac)?s.ac:[])if(e&&+e.id>r.seen.ac){r.seen.ac=+e.id;if(okNum(e.x,HALF)&&okNum(e.z,HALF)&&okNum(e.y,10)&&okNum(e.d,.6))brush(e.x,e.y,e.z,e.d,!s.sv&&amPersister())}}
 async function net(){if(!window.claude||typeof claude.use!=='function'){$('snote').textContent='This copy plays on your own computer, so nothing is saved and friends cannot join.';status();return}
  const get=n=>claude.use(n).catch(()=>null);const[rm,d,us]=await Promise.all([get('room'),get('db'),get('user')]);room=rm;db=d;
@@ -860,7 +861,7 @@ function closeShop(){modal=false;$('shop').classList.add('hide')}
 function toggleBlaster(){if(!own.b){toast('Buy the snow blaster in the upgrade shop (U)');return}blasterOn=!blasterOn;toast(blasterOn?'Snow blaster ready! Hold to fire':'Back to throwing by hand')}
 $('shbtn').onclick=openShop;$('sclose').onclick=closeShop;
 /* ---- snow globes: hide yours, hunt everyone else's ---- */
-let globeBonus=false,penalized=false,myGlobe=null,cpSeq=0,freezeUntil=+(ls.get('sd-frz')||0)||0,slowUntil=+(ls.get('sd-slow')||0)||0;const caughtRefresh=Date.now()<slowUntil;const myCp=[],globes=new Map(),dbGlobes=new Map(),capturedKeys=new Set();
+let lastWiCheck=0,globeBonus=false,penalized=false,myGlobe=null,cpSeq=0,freezeUntil=+(ls.get('sd-frz')||0)||0,slowUntil=+(ls.get('sd-slow')||0)||0;const caughtRefresh=Date.now()<slowUntil;const myCp=[],globes=new Map(),dbGlobes=new Map(),capturedKeys=new Set();
 const handled=new Set((ls.get('sd-hck')||'').split(',').filter(Boolean));
 const frozenNow=()=>Date.now()<freezeUntil,slowNow=()=>!frozenNow()&&Date.now()<slowUntil;
 function makeGlobe(ci){const g=new THREE.Group();const base=new THREE.Mesh(new THREE.CylinderGeometry(.3,.36,.22,16),L(PAL[ci]));base.position.y=.11;base.castShadow=true;g.add(base);
