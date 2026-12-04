@@ -81,7 +81,7 @@ button{font-family:inherit}
 <div class="hud" id="splat"></div>
 <div class="hud" id="frost"></div>
 <div class="hud pill" id="chatLog"></div>
-<form id="chatBox" class="hide"><input id="chatIn" maxlength="60" autocomplete="off" placeholder="Say something nice…" aria-label="Chat message"><button>Send</button></form>
+<form id="chatBox" class="hide"><input id="chatIn" maxlength="120" autocomplete="off" placeholder="Say something, or type /help" aria-label="Chat message"><button>Send</button></form>
 <div class="hud pill" id="globeTip">Hide your snow globe! Walk somewhere sneaky and press <kbd>H</kbd></div>
 
 <style>
@@ -124,7 +124,7 @@ button{font-family:inherit}
   <kbd>1 2 3 4</kbd><span>pick your snowball: normal, icy, giant or slushy (buy the special ones at the shop)</span>
   <kbd>O</kbd><span>(flashlight) turn your flashlight on at night</span>
   <kbd>Sled race</kbd><span>ride your sled through the green START gate on the big hill to race to the red FINISH gate</span>
-  <kbd>Enter</kbd><span>chat with players who are close to you (only nearby players can hear you)</span>
+  <kbd>Enter</kbd><span>chat with players who are close to you. Type /help in the chat to see commands like /dance, /roll and /home</span>
   <kbd>J / K</kbd><span>(flag) wave your flag, or plant it where the ring is. Design your own flag at the shop</span>
   <kbd>H</kbd><span>hide your snow globe. You must put it down before you can dig, pile or throw. You're a bit faster near it. If someone finds it, you lose everything and start over</span>
   <kbd>U</kbd><span>open the upgrade shop. You have to be inside the pavilion (red roof, gold light) to shop. Find other players' snow globes to earn coins (50 each), then buy a sled, skates, a snowball shooter or a snow blaster</span>
@@ -412,7 +412,7 @@ function makeAvatar(name,ci){const k={pos:new THREE.Vector3(),yaw:0,side:1,step:
  const arm=new THREE.Group();arm.position.set(.35,.62,0);up.add(arm);const ra=sh(new THREE.Mesh(new THREE.BoxGeometry(.11,.48,.11),L(jacket)));ra.position.y=-.24;arm.add(ra);
  k.hb=new THREE.Mesh(ballGeo,ballMat);k.hb.position.y=-.5;arm.add(k.hb);k.arm=arm;
  k.tag=nameTag(name);grp.add(k.tag);scene.add(grp);k.mesh=grp;return k}
-function pose(k){k.mesh.position.copy(k.pos);k.mesh.scale.y=k.crouch&&!k.sit?.68:1;if(k.sit)k.mesh.position.y-=.28;k.mesh.rotation.y=k.yaw;const s=k.speed>.4&&!k.sit?Math.sin(k.walk)*.6:0;
+function pose(k){k.mesh.position.copy(k.pos);k.mesh.scale.y=k.crouch&&!k.sit?.68:1;if(k.sit)k.mesh.position.y-=.28;k.mesh.rotation.y=k.yaw;if(k.dance&&!k.sit){k.mesh.rotation.y+=time*7;k.mesh.position.y+=Math.abs(Math.sin(time*8))*.25}const s=k.speed>.4&&!k.sit?Math.sin(k.walk)*.6:0;
  k.legs[0].rotation.x=k.sit?1.4:s;k.legs[1].rotation.x=k.sit?1.4:-s;k.upper.rotation.x=k.scoop?-.75:0;
  k.arm.rotation.x=k.throwT>0?(k.throwT>.2?-2.4:1.3):k.scoop?.9:-s*.7;k.hb.visible=k.snow>0&&k.throwT<=.2}
 
@@ -644,7 +644,7 @@ const okNum=(v,lim)=>typeof v==='number'&&isFinite(v)&&Math.abs(v)<=lim;
 function pushSoon(){pushDue=true}
 function saveSoon(){saveDue=true}
 function pushPresence(){if(!room)return;const r2=a=>Math.round(a*100)/100;lastPush=performance.now();pushDue=false;
- room.presence({on:started,n:myName(),ci:colorIdx,u:uid,x:r2(P.pos.x),y:r2(P.pos.y),z:r2(P.pos.z),yw:r2(yaw),s:P.snow,h:P.hits,sc:scoopT>0,w:myVote,wi:winter,sv:canSave,th:myTh,hl:myHl,ac:myAc,gv:myGv,cp:myCp,fls:flashOn?1:0,ch:myCh,wv:waving?1:0,fd:waving?flagD:null,fl:myFlags,fz:frozenNow()?1:0,gl:myGlobe,sl:onSled?1:0,cr:crouch?1:0,sd:S?{x:r2(S.x),y:r2(S.y),z:r2(S.z),a:r2(S.a),l:S.load}:null,tw:myThrowers.map(t=>({id:t.id,x:t.x,y:t.y,z:t.z,a:t.a}))}).catch(()=>{})}
+ room.presence({on:started,n:myName(),ci:colorIdx,u:uid,x:r2(P.pos.x),y:r2(P.pos.y),z:r2(P.pos.z),yw:r2(yaw),s:P.snow,h:P.hits,sc:scoopT>0,w:myVote,wi:winter,sv:canSave,th:myTh,hl:myHl,ac:myAc,gv:myGv,cp:myCp,fls:flashOn?1:0,dn:Date.now()<danceUntil?1:0,ch:myCh,wv:waving?1:0,fd:waving?flagD:null,fl:myFlags,fz:frozenNow()?1:0,gl:myGlobe,sl:onSled?1:0,cr:crouch?1:0,sd:S?{x:r2(S.x),y:r2(S.y),z:r2(S.z),a:r2(S.a),l:S.load}:null,tw:myThrowers.map(t=>({id:t.id,x:t.x,y:t.y,z:t.z,a:t.a}))}).catch(()=>{})}
 function writeFailed(e){if(e&&e.code==='invalid_argument'){canSave=false;netNote="Can't save: ask the owner to give you edit access";status();pushSoon()}}
 async function saveMe(){if(!db||!canSave||!uid||saveBusy||!started)return;saveBusy=true;saveDue=false;lastSave=performance.now();svX=P.pos.x;svZ=P.pos.z;if(S){svSX=S.x;svSZ=S.z}
  try{await db.doc('winters/'+winter+'/players/'+uid).set({n:myName(),c:colorIdx,hits:P.hits,snow:P.snow,coins,fd:flagD,own:{s:!!own.s,k:!!own.k,t:!!own.t,b:!!own.b,h:!!own.h,f:!!own.f,l:!!own.l,i:!!own.i,g:!!own.g,w:!!own.w},x:Math.round(P.pos.x*10)/10,z:Math.round(P.pos.z*10)/10,sled:S?{x:Math.round(S.x*10)/10,y:Math.round(S.y*10)/10,z:Math.round(S.z*10)/10,a:Math.round(S.a*100)/100,l:S.load}:null})}catch(e){writeFailed(e)}saveBusy=false}
@@ -694,8 +694,8 @@ function applyPeer(p){const s=p.presence||{};let r=remotes.get(p.peer);
  for(const e of Array.isArray(s.th)?s.th:[])if(e&&+e.id>r.seen.th){r.seen.th=+e.id;const a=e.p,v=e.v;
   if(Array.isArray(a)&&Array.isArray(v)&&a.length===3&&v.length===3&&a.every(n=>okNum(n,60))&&v.every(n=>okNum(n,60))){spawnBall(r.k,p.peer,new THREE.Vector3(...a),new THREE.Vector3(...v),Math.max(0,Math.min(3,e.k|0)));if(Math.hypot(a[0]-r.k.pos.x,a[2]-r.k.pos.z)<1.5)r.k.throwT=.35;sfx('whoosh',{x:a[0],z:a[2]})}}
  if(r.seen.gv===undefined)r.seen.gv=maxId(s.gv);if(r.seen.cp===undefined)r.seen.cp=maxId(s.cp);if(r.seen.ch===undefined)r.seen.ch=maxId(s.ch);
- r.wv=!!s.wv;r.fls=!!s.fls;r.fd=fdOk(s.fd);r.fl=Array.isArray(s.fl)?s.fl.slice(0,3).filter(f=>f&&typeof f.id==='string'&&f.id.length<90&&okNum(f.x,HALF)&&okNum(f.z,HALF)&&okNum(f.y,10)).map(f=>({id:f.id,x:f.x,y:f.y,z:f.z,d:fdOk(f.d)})):null;syncFlags();
- for(const e of Array.isArray(s.ch)?s.ch:[])if(e&&+e.id>r.seen.ch){r.seen.ch=+e.id;const t=cleanText(e.t);if(t&&started&&Math.hypot(r.k.pos.x-P.pos.x,r.k.pos.z-P.pos.z)<HEAR){showBubble(r.k,t);logChat(name,t)}}
+ r.wv=!!s.wv;r.k.dance=!!s.dn;r.fls=!!s.fls;r.fd=fdOk(s.fd);r.fl=Array.isArray(s.fl)?s.fl.slice(0,3).filter(f=>f&&typeof f.id==='string'&&f.id.length<90&&okNum(f.x,HALF)&&okNum(f.z,HALF)&&okNum(f.y,10)).map(f=>({id:f.id,x:f.x,y:f.y,z:f.z,d:fdOk(f.d)})):null;syncFlags();
+ for(const e of Array.isArray(s.ch)?s.ch:[])if(e&&+e.id>r.seen.ch){r.seen.ch=+e.id;const t=cleanText(e.t);if(t&&started&&!muted.has(name.toLowerCase())&&Math.hypot(r.k.pos.x-P.pos.x,r.k.pos.z-P.pos.z)<HEAR){showBubble(r.k,t);logChat(name,t)}}
  const gl=s.gl;r.gl=gl&&okNum(gl.x,HALF)&&okNum(gl.z,HALF)&&okNum(gl.y,10)?{x:gl.x,y:gl.y,z:gl.z}:null;r.fz=!!s.fz;
  for(const e of Array.isArray(s.cp)?s.cp:[])if(e&&+e.id>r.seen.cp){r.seen.cp=+e.id;if(started&&e.u===uid&&myGlobe)loseAll(name,typeof e.ck==='string'?e.ck:null)}
  syncGlobes();
@@ -882,22 +882,41 @@ function updGlobes(dt){for(const G of globes.values()){G.m.rotation.y+=dt*.6;con
  $('frost').style.opacity=frozenNow()?'1':slowNow()?'.45':'0'}
 /* ---- proximity chat: only players close by can hear you ---- */
 const CHAT_NEAR=12,HEAR=15;let chSeq=0;const myCh=[],chatLog=[];
-const BAD=/\b(fuck\w*|shit\w*|bitch\w*|ass(hole)?|damn|crap|dick\w*|piss\w*|bastard\w*|slut\w*|whore\w*|stupid|idiot|dumb|hate you|kill yourself|kys)\b/gi;
-function cleanText(t){return String(t||'').replace(/[\u0000-\u001f\u007f-\u009f­​-‏‪-‮⁠-⁯﻿]/g,'').replace(/\s+/g,' ').trim().slice(0,60).replace(BAD,m=>'*'.repeat(m.length))}
-function bubbleTex(text){const c=document.createElement('canvas');c.width=512;c.height=160;const x=c.getContext('2d');x.font='700 34px "Baloo 2",system-ui,sans-serif';
+function cleanText(t){return String(t||'').replace(/[\u0000-\u001f\u007f-\u009f­​-‏‪-‮⁠-⁯﻿]/g,'').replace(/\s+/g,' ').trim().slice(0,120)}
+function bubbleTex(text){const c=document.createElement('canvas');c.width=512;c.height=200;const x=c.getContext('2d');x.font='700 34px "Baloo 2",system-ui,sans-serif';
  const words=text.split(' '),lines=[''];for(const w of words){const tl=(lines[lines.length-1]+' '+w).trim();if(x.measureText(tl).width>460&&lines[lines.length-1])lines.push(w);else lines[lines.length-1]=tl}
- const ls2=lines.slice(0,3),h=ls2.length*38+28;x.fillStyle='rgba(255,255,255,.96)';x.strokeStyle='#17304f';x.lineWidth=5;x.beginPath();if(x.roundRect)x.roundRect(6,6,500,h,24);else x.rect(6,6,500,h);x.fill();x.stroke();
+ const ls2=lines.slice(0,4),h=ls2.length*38+28;x.fillStyle='rgba(255,255,255,.96)';x.strokeStyle='#17304f';x.lineWidth=5;x.beginPath();if(x.roundRect)x.roundRect(6,6,500,h,24);else x.rect(6,6,500,h);x.fill();x.stroke();
  x.fillStyle='#17304f';x.textAlign='center';ls2.forEach((l,i)=>x.fillText(l,256,44+i*38));const t=new THREE.CanvasTexture(c);return t}
 function showBubble(k,text){if(!k)return;if(k.bubble){k.mesh.remove(k.bubble);k.bubble.material.map.dispose()}const s=new THREE.Sprite(new THREE.SpriteMaterial({map:bubbleTex(text),transparent:true,depthTest:false}));
- s.scale.set(2.6,.81,1);s.position.y=2.75;s.renderOrder=6;k.mesh.add(s);k.bubble=s;k.bubbleT=6}
-function logChat(who,text){chatLog.push({who,text,at:Date.now()});if(chatLog.length>6)chatLog.shift();renderChat()}
-function renderChat(){const box=$('chatLog'),now=Date.now(),rows=chatLog.filter(c=>now-c.at<15000);box.textContent='';box.classList.toggle('on',rows.length>0);
- for(const c of rows){const d=document.createElement('div');const b=document.createElement('b');b.textContent=c.who+': ';const sp=document.createElement('span');sp.textContent=c.text;d.append(b,sp);box.appendChild(d)}}
+ s.scale.set(2.6,1.02,1);s.position.y=2.75;s.renderOrder=6;k.mesh.add(s);k.bubble=s;k.bubbleT=6}
+function logChat(who,text){chatLog.push({who,text,at:Date.now()});if(chatLog.length>8)chatLog.shift();renderChat()}
+function renderChat(){const box=$('chatLog'),now=Date.now(),rows=chatLog.filter(c=>now-c.at<(c.who==='Game'?25000:15000));box.textContent='';box.classList.toggle('on',rows.length>0);
+ for(const c of rows){const d=document.createElement('div');const b=document.createElement('b');b.textContent=c.who+': ';if(c.who==='Game')b.style.color='#2f8fd8';const sp=document.createElement('span');sp.textContent=c.text;d.append(b,sp);box.appendChild(d)}}
 function playersNear(r){let n=0;for(const q of remotes.values())if(Math.hypot(q.k.pos.x-P.pos.x,q.k.pos.z-P.pos.z)<r&&Math.abs(q.k.pos.y-P.pos.y)<6)n++;return n}
 function openChat(){if(!started)return;modal=true;$('chatBox').classList.remove('hide');if(document.pointerLockElement)document.exitPointerLock();$('chatIn').value='';$('chatIn').focus();
- $('chatIn').placeholder=playersNear(CHAT_NEAR)?'Say something nice…':'Nobody is close enough to hear you';}
+ $('chatIn').placeholder=playersNear(CHAT_NEAR)?'Say something, or type /help':'Nobody is near. Commands like /help still work';}
 function closeChat(){modal=false;$('chatBox').classList.add('hide');$('chatIn').blur()}
-$('chatBox').addEventListener('submit',e=>{e.preventDefault();const t=cleanText($('chatIn').value);closeChat();if(!t)return;
+/* ---- chat commands: type / then a word ---- */
+let danceUntil=0,homeCD=0;const muted=new Set();
+const sys=msg=>logChat('Game',msg);
+function sayNear(msg){myCh.push({id:++chSeq,t:msg});if(myCh.length>4)myCh.shift();logChat('You',msg);if(meK)showBubble(meK,msg);pushSoon();if(!playersNear(CHAT_NEAR))sys('(Nobody is close enough to hear you)')}
+function runCmd(t){const parts=t.slice(1).trim().split(' '),c=(parts.shift()||'').toLowerCase(),arg=parts.join(' ').trim();
+ if(c==='help'||c===''){sys('Commands: /players  /time  /where  /dance  /me (action)  /roll  /flip  /unstuck  /home  /mute (name)  /unmute (name)  /clear');return}
+ if(c==='players'){const n=[...remotes.values()].map(r=>r.k.nick+(Math.hypot(r.k.pos.x-P.pos.x,r.k.pos.z-P.pos.z)<CHAT_NEAR?' (near you)':''));sys(n.length?'Playing now: you, '+n.join(', '):'Only you are here right now');return}
+ if(c==='time'){const f=daylight();sys((f>.6?'It is daytime':f>.2?'The sun is going down or coming up':'It is night')+(blizzardNow()?', and a blizzard is blowing!':'.'));return}
+ if(c==='where'){const dp=Math.round(Math.hypot(P.pos.x-PAVX,P.pos.z-PAVZ)),dr=Math.round(Math.hypot(P.pos.x-RS.x,P.pos.z-RS.z));sys('You are at '+Math.round(P.pos.x)+', '+Math.round(P.pos.z)+'. The pavilion is '+dp+' steps away and the race start is '+dr+' steps away.');return}
+ if(c==='dance'){danceUntil=Date.now()+5000;pushSoon();sys('Dance party!');return}
+ if(c==='me'){if(!arg)sys('Type /me and then what you are doing, like /me waves hello');else sayNear('* '+myName()+' '+arg);return}
+ if(c==='roll'){sayNear(myName()+' rolled a dice and got '+(1+Math.floor(Math.random()*6)));return}
+ if(c==='flip'){sayNear(myName()+' flipped a coin: '+(Math.random()<.5?'heads!':'tails!'));return}
+ if(c==='unstuck'){if(frozenNow()){sys("You can't do that while frozen");return}if(onSled)toggleSled();P.pos.y=floorBelow(P.pos.x,P.pos.z,Y0+(NY-1)*SP-.1);P.vy=0;sys('Popped you up to the top of the snow');return}
+ if(c==='home'){if(frozenNow()){sys("You can't do that while frozen");return}if(Date.now()<homeCD){sys('You can go home again in '+Math.ceil((homeCD-Date.now())/1000)+' seconds');return}
+  if(onSled)toggleSled();P.pos.set((Math.random()-.5)*10,0,-6+Math.random()*8);P.pos.y=floorAt(P.pos.x,P.pos.z,7.2);P.vy=0;P.ivx=P.ivz=0;homeCD=Date.now()+30000;sys('Back at the start!');return}
+ if(c==='mute'){if(!arg){sys('Type /mute and a player name');return}muted.add(arg.toLowerCase());sys('You will not see chat from '+arg);return}
+ if(c==='unmute'){if(!arg){sys('Type /unmute and a player name');return}muted.delete(arg.toLowerCase());sys('You can see chat from '+arg+' again');return}
+ if(c==='clear'){chatLog.length=0;renderChat();return}
+ sys('I do not know /'+c+'. Type /help to see the commands')}
+$('chatBox').addEventListener('submit',e=>{e.preventDefault();const t=cleanText($('chatIn').value);closeChat();if(!t)return;if(t[0]==='/'){runCmd(t);return}
  if(!playersNear(CHAT_NEAR)){toast('Nobody is close enough to hear you. Walk up to a player to chat');return}
  myCh.push({id:++chSeq,t});if(myCh.length>4)myCh.shift();logChat('You',t);if(meK)showBubble(meK,t);pushSoon()});
 $('chatIn').addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();closeChat()}});
@@ -1007,7 +1026,7 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
   if(third){const bk=new THREE.Vector3(0,0,1).applyQuaternion(cam.quaternion),hy=eye+.35;let dist=4.2;for(let t=.3;t<=4.2;t+=.1)if(solidAll(P.pos.x+bk.x*t,hy+bk.y*t,P.pos.z+bk.z*t)){dist=Math.max(.3,t-.35);break}
    camDist=dist;cam.position.set(P.pos.x+bk.x*dist,hy+bk.y*dist,P.pos.z+bk.z*dist)}else{camDist=0;cam.position.set(P.pos.x,eye,P.pos.z)}
   if(meK){meK.mesh.visible=third;if(third){const d=Math.hypot(P.pos.x-meK.pos.x,P.pos.z-meK.pos.z);meK.speed=d/dt;meK.walk+=d*3.2;meK.pos.copy(P.pos);meK.yaw=onSled?sledYaw:yaw;
-   meK.sit=onSled;meK.crouch=crouch;meK.scoop=scoopT>0;meK.snow=P.snow;meK.throwT-=dt;pose(meK)}}}
+   meK.sit=onSled;meK.dance=Date.now()<danceUntil;meK.crouch=crouch;meK.scoop=scoopT>0;meK.snow=P.snow;meK.throwT-=dt;pose(meK)}}}
  else{const a=time*.08;cam.position.set(Math.sin(a)*34,14,BZ*.5+Math.cos(a)*34);cam.lookAt(0,0,BZ*.6)}
  sun.position.set(cam.position.x+30,24,cam.position.z+16);sun.target.position.set(cam.position.x,0,cam.position.z);
  renderer.render(scene,cam)}
