@@ -493,7 +493,7 @@ function Info(){
         ['ARCADE MACHINES (left wall):','#fff'],
         ['  * SKY BOUND - your 3D flight game','#9fe'],
         ['  * Snake  * Sky Pong  * Brick Bash  * Block Raiders','#9fe'],
-        ['VR ZONE: both headsets play Red Dust, Block Haven or Tiny Me','#9fe'],
+        ['VR ZONE: headsets play Red Dust, Block Haven, Tiny Me or Snow Day','#9fe'],
         ['POOL TABLE: take turns with the mouse','#9fe'],
         ['CLAW MACHINES: try to win prizes!','#9fe'],
         ['',''],
@@ -526,6 +526,7 @@ const MY_GAMES={
   reddust:{t:'🚀 RED DUST',c:'#ff7a4a',u:'https://red-dust.vercel.app/',d:'Mars Mining Colony. Stranded in Jezero Crater — dig, build, keep breathing, and power the colony beacon.'},
   blockhaven:{t:'🧱 BLOCK HAVEN',c:'#3ddc84',u:'https://block-haven-taupe.vercel.app/',d:'Block survival on an island of hills, sea and caves. Dig, craft, farm and build with friends.'},
   blockraiders:{t:'🚀 BLOCK RAIDERS',c:'#ffd23f',u:'https://claude.ai/artifact/SFrNXk1JEgejHLcZpv1nvP',d:'One ship against giant bosses built from blocks! Dodge the bullets, blast the boss apart block by block, then destroy its golden core.'},
+  snowday:{t:'❄ SNOW DAY',c:'#9fd8ff',u:'snowday.html',d:'A big snowy park with hills and a frozen river. Dig tunnels, pile up forts, ride sleds, throw snowballs and slip on the ice!'},
   tinyme:{t:'🤏 TINY ME',c:'#ffb347',u:'https://tiny-me-game.vercel.app/',d:'Tiny Me in the Big House. You\'re no bigger than a thimble! Explore the giant house, find junk, build inventions — and don\'t let the cat see you.'}
 };
 const linkp=document.getElementById('linkp');let linkOpen=false;
@@ -1109,7 +1110,7 @@ function updateVent(dt){
   if(near&&(anyPress('KeyE','Enter')||clickUse)){clickUse=false;promptEl.style.display='none';near.act();}
   if(P.has('KeyT'))openChat();
 }
-function openVR(){openLink(['reddust','blockhaven','tinyme'],'🥽 VR HEADSET','Pick a game to play:');}
+function openVR(){openLink(['reddust','blockhaven','tinyme','snowday'],'🥽 VR HEADSET','Pick a game to play:');}
 
 // ======================================================================
 // SKY LEVELS (level 1, 2, 3 …)
