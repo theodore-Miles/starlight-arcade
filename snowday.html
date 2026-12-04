@@ -76,7 +76,7 @@ button{font-family:inherit}
 <div class="hud" id="cross"></div>
 <div class="hud pill" id="tip"></div>
 <div class="hud pill" id="nearShop">You're at the pavilion! Press <kbd>U</kbd> to shop</div>
-<div class="hud pill" id="keys"><kbd>E</kbd>hold to dig &nbsp;<kbd>Click</kbd>throw &nbsp;<kbd>B</kbd>hold to pile snow &nbsp;<kbd>C</kbd>crouch &nbsp;<kbd>P</kbd>camera &nbsp;<kbd>G</kbd>sled &nbsp;<kbd>L</kbd>load sled &nbsp;<kbd>T</kbd>thrower &nbsp;<kbd>Space</kbd>jump &nbsp;<kbd>V</kbd>vote</div>
+<div class="hud pill" id="keys"><kbd>E</kbd>hold to dig &nbsp;<kbd>Click</kbd>throw &nbsp;<kbd>B</kbd>hold to pile snow &nbsp;<kbd>C</kbd>crouch &nbsp;<kbd>P</kbd>camera &nbsp;<kbd>G</kbd>sled &nbsp;<kbd>L</kbd>load sled &nbsp;<kbd>T</kbd>chat &nbsp;<kbd>Y</kbd>shooter &nbsp;<kbd>Space</kbd>jump &nbsp;<kbd>V</kbd>vote</div>
 <div class="hud pill" id="winter"><b id="wname">Winter 1</b><span id="net">Connecting…</span><span id="vcount"></span><button id="shbtn">Upgrade shop (U)</button><button id="vbtn">Vote for a new winter</button></div>
 <div class="hud" id="splat"></div>
 <div class="hud" id="frost"></div>
@@ -123,15 +123,15 @@ button{font-family:inherit}
   <kbd>P</kbd><span>switch between seeing through your eyes and seeing yourself from behind</span>
   <kbd>1 2 3 4</kbd><span>pick your snowball: normal, icy, giant or slushy (buy the special ones at the shop)</span>
   <kbd>O</kbd><span>(flashlight) turn your flashlight on at night</span>
-  <kbd>Sled race</kbd><span>ride your sled through the green START gate on the big hill to race to the red FINISH gate</span>
-  <kbd>Enter</kbd><span>chat with players who are close to you. Type /help in the chat to see commands like /dance, /roll and /home</span>
+  <kbd>Sled race</kbd><span>ride your sled through the green START gate on the big hill and down the winding track to the red FINISH gate. Beat the fastest time to win 60 coins!</span>
+  <kbd>T</kbd><span>chat with players who are close to you (Enter works too). Type /help in the chat to see commands like /dance, /roll and /home</span>
   <kbd>J / K</kbd><span>(flag) wave your flag, or plant it where the ring is. Design your own flag at the shop</span>
   <kbd>H</kbd><span>hide your snow globe. You must put it down before you can dig, pile or throw. You're a bit faster near it. If someone finds it, you lose everything and start over</span>
   <kbd>U</kbd><span>open the upgrade shop. You have to be inside the pavilion (red roof, gold light) to shop. Find other players' snow globes to earn coins (50 each), then buy a sled, skates, a snowball shooter or a snow blaster</span>
   <kbd>G</kbd><span>(sled) hop on or off your sled. Hop off and it stays parked where you left it</span>
   <kbd>Hold L</kbd><span>next to your sled: load your snowballs onto it (up to 30). On it or next to it, your throws use the sled's snowballs first</span>
   <kbd>X</kbd><span>(snow blaster) switch between your hands and the blaster. Hold the mouse button to fire fast</span>
-  <kbd>T</kbd><span>(snowball shooter) place an automatic snowball thrower in your colour (costs 5 snowballs, up to 3)</span>
+  <kbd>Y</kbd><span>(snowball shooter) place an automatic snowball thrower in your colour (costs 5 snowballs, up to 3)</span>
   <kbd>V</kbd><span>vote for a new winter</span>
  </div>
  <div class="ctl touchonly">
@@ -309,14 +309,29 @@ const tex=new THREE.CanvasTexture(gc);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;t
 /* ---- the land: rolling hills, a frozen river and a wooden bridge ---- */
 const PAVX=12,PAVZ=-8,RIVW=5,BL=10,lerp=(a,b,t)=>a+(b-a)*t,smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
 const riverZ=x=>22+7*Math.sin(x/23)+3*Math.sin(x/9+1),BZ=riverZ(0),ICEX=HALF-8;
-function baseH(x,z){let h=1.7*Math.sin(x*.045+1.3)*Math.cos(z*.05-.4)+1.2*Math.sin(x*.09-z*.07+2)+.6*Math.sin(x*.21+.5)*Math.sin(z*.17)+1.1*Math.cos(x*.023-1)*Math.sin(z*.031+.7)+.9;
+function natH(x,z){let h=1.7*Math.sin(x*.045+1.3)*Math.cos(z*.05-.4)+1.2*Math.sin(x*.09-z*.07+2)+.6*Math.sin(x*.21+.5)*Math.sin(z*.17)+1.1*Math.cos(x*.023-1)*Math.sin(z*.031+.7)+.9;
  h=lerp(.3,h,smooth((Math.hypot(x,z+2)-8)/8));h=lerp(.3,h,smooth((Math.hypot(x-PAVX,z-PAVZ)-6.5)/5));
  const d=Math.abs(z-riverZ(x));h=lerp(h,.6,(1-smooth((Math.abs(x)-3)/4))*(1-smooth((d-RIVW-7)/4)));
  h=lerp(-1.2,h,smooth((d-RIVW)/6));
  h=lerp(0,h,smooth(Math.min(HALF+2-Math.abs(x),HALF+2-Math.abs(z))/10));return Math.max(-1.2,Math.min(4.6,h))}
-const RS={x:-58,z:-66},RE={x:-4.1,z:-55.07},RL=Math.hypot(RE.x-RS.x,RE.z-RS.z),RD={x:(RE.x-RS.x)/RL,z:(RE.z-RS.z)/RL},RG1=3,RG2=RL-4;
-const onTrack=(x,z,w)=>{const rx=x-RS.x,rz=z-RS.z,al=rx*RD.x+rz*RD.z,lat=Math.abs(rx*RD.z-rz*RD.x);return al>-6&&al<RL+6&&lat<w};
-function trackPt(al,lat){return{x:RS.x+RD.x*al-RD.z*lat,z:RS.z+RD.z*al+RD.x*lat}}
+/* the sled run: a winding channel carved down the big hill, with snowy banks */
+const PATHN=64,RPTS=[],RCUM=[0];{const S0={x:-58,z:-66},E0={x:-4.1,z:-55.07},dx=E0.x-S0.x,dz=E0.z-S0.z,l=Math.hypot(dx,dz),px=-dz/l,pz=dx/l;
+ for(let i=0;i<=PATHN;i++){const u=i/PATHN,o=5*Math.sin(u*Math.PI*3);RPTS.push({x:S0.x+dx*u+px*o,z:S0.z+dz*u+pz*o})}
+ for(let i=1;i<=PATHN;i++)RCUM.push(RCUM[i-1]+Math.hypot(RPTS[i].x-RPTS[i-1].x,RPTS[i].z-RPTS[i-1].z))}
+const RLEN=RCUM[PATHN],RS=RPTS[0],RHS=natH(RS.x,RS.z),RHE=natH(RPTS[PATHN].x,RPTS[PATHN].z);
+function pathInfo(x,z){let best=1e9,al=0;for(let i=0;i<PATHN;i++){const a=RPTS[i],b=RPTS[i+1],sx=b.x-a.x,sz=b.z-a.z,sl2=sx*sx+sz*sz,tr=((x-a.x)*sx+(z-a.z)*sz)/sl2,sl=Math.sqrt(sl2);
+  let t=Math.max(0,Math.min(1,tr)),d;if(i===0&&tr<0||i===PATHN-1&&tr>1){t=tr;d=Math.abs((x-a.x)*sz-(z-a.z)*sx)/sl}else d=Math.hypot(x-(a.x+sx*t),z-(a.z+sz*t));
+  if(d<best){best=d;al=RCUM[i]+t*sl}}return{d:best,al}}
+const trackFloor=al=>lerp(RHS,RHE,Math.max(0,Math.min(1,al/RLEN)))+.7*Math.exp(-(((al-RLEN*.62)/2.2)**2));
+function baseH(x,z){const n=natH(x,z);if(x<-70||x>8||z<-80||z>-40)return n;const pi=pathInfo(x,z);
+ const w=smooth((pi.al+12)/6)*(1-smooth((pi.al-RLEN-2)/6));if(w<=0)return n;const hp=trackFloor(pi.al),d=pi.d;
+ const c=d<2.6?hp:d<4.3?hp+1.3*smooth((d-2.6)/1.7):lerp(hp+1.3,n,smooth((d-4.3)/5));return Math.max(-1.2,Math.min(4.6,lerp(n,c,w)))}
+const onTrack=(x,z,w)=>{const p=pathInfo(x,z);return p.al>-8&&p.al<RLEN+6&&p.d<w};
+function pathAt(al){al=Math.max(0,Math.min(RLEN-.001,al));let i=0;while(i<PATHN-1&&RCUM[i+1]<al)i++;const a=RPTS[i],b=RPTS[i+1],sl=RCUM[i+1]-RCUM[i],t=(al-RCUM[i])/sl;
+ return{x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t,tx:(b.x-a.x)/sl,tz:(b.z-a.z)/sl}}
+function trackPt(al,lat){const p=pathAt(al);return{x:p.x-p.tz*lat,z:p.z+p.tx*lat,tx:p.tx,tz:p.tz}}
+const RG1=3,RG2=RLEN-4;
+
 const onIce=(x,z)=>Math.abs(z-riverZ(x))<RIVW-.3&&Math.abs(x)<ICEX-.5;
 const deckY=z=>.6+(1-((z-BZ)/BL)**2);
 const deckAt=(x,z)=>Math.abs(x)<1.5&&Math.abs(z-BZ)<BL?deckY(z):null;
@@ -421,7 +436,7 @@ let iceTold=false,crouch=false,touchCrouch=false,third=false,camDist=0,meK=null;
 P.pos.set((Math.random()-.5)*10,0,-6+Math.random()*8);P.pos.y=floorBelow(P.pos.x,P.pos.z,7);
 
 /* ---- digging and piling snow ---- */
-for(let k=0;k<NX;k++)for(let i=0;i<NX;i++){const x=i*SP-W/2,z=k*SP-W/2;if(i<3||k<3||i>NX-4||k>NX-4)colLock[k*NX+i]=1;else if(Math.hypot(x-PAVX,z-PAVZ)<6.2)colLock[k*NX+i]=1;else if((Math.abs(z-riverZ(x))<RIVW+.6&&Math.abs(x)<ICEX+1)||(Math.abs(x)<3.2&&Math.abs(z-BZ)<BL+2))colLock[k*NX+i]=1;else for(const o of obst)if((x-o.x)**2+(z-o.z)**2<(o.r+.8)**2){colLock[k*NX+i]=1;break}}
+for(let k=0;k<NX;k++)for(let i=0;i<NX;i++){const x=i*SP-W/2,z=k*SP-W/2;if(i<3||k<3||i>NX-4||k>NX-4)colLock[k*NX+i]=1;else if(onTrack(x,z,4.6))colLock[k*NX+i]=1;else if(Math.hypot(x-PAVX,z-PAVZ)<6.2)colLock[k*NX+i]=1;else if((Math.abs(z-riverZ(x))<RIVW+.6&&Math.abs(x)<ICEX+1)||(Math.abs(x)<3.2&&Math.abs(z-BZ)<BL+2))colLock[k*NX+i]=1;else for(const o of obst)if((x-o.x)**2+(z-o.z)**2<(o.r+.8)**2){colLock[k*NX+i]=1;break}}
 for(let i=0;i<MC*MC;i++)meshDirty.add(i);
 /* the pavilion: the only place to buy upgrades */
 const pavYaw=Math.atan2(-PAVX,-2-PAVZ),pavR=5.5;let pavStar=null;
@@ -479,19 +494,22 @@ function drawBoard(){if(!boardTex)return;const c=boardTex.image,x=c.getContext('
  if(!rows.length){x.fillStyle='#fff';x.fillText('No times yet. Be the first!',256,170)}
  rows.forEach((r,i)=>{x.textAlign='left';x.fillStyle=hex(PAL[r.c]||PAL[0]);x.fillText((i+1)+'. '+r.n,40,118+i*46);x.textAlign='right';x.fillStyle='#fff';x.fillText(r.t.toFixed(2)+'s',472,118+i*46)});boardTex.needsUpdate=true}
 {const post=L(0x3a3f4a),coneM=L(0xff7a2f),stripe=L(0xffffff);
- const gate=(al,txt,col)=>{for(const s of[-1,1]){const p=trackPt(al,s*3.6),y=baseH(p.x,p.z);const m=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,3.4,8),post);m.position.set(p.x,y+1.7,p.z);m.castShadow=true;scene.add(m)}
-  const c=trackPt(al,0),y=Math.max(baseH(trackPt(al,-3.6).x,trackPt(al,-3.6).z),baseH(trackPt(al,3.6).x,trackPt(al,3.6).z));
-  const b=new THREE.Mesh(new THREE.BoxGeometry(7.4,.8,.12),[stripe,stripe,stripe,stripe,new THREE.MeshBasicMaterial({map:bannerTex(txt,col)}),new THREE.MeshBasicMaterial({map:bannerTex(txt,col)})]);
-  b.position.set(c.x,y+3.1,c.z);b.rotation.y=Math.atan2(RD.x,RD.z);scene.add(b)};
+ const gate=(al,txt,col)=>{for(const s of[-1,1]){const p=trackPt(al,s*3.5),y=baseH(p.x,p.z);const m=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,3.6,8),post);m.position.set(p.x,y+1.8,p.z);m.castShadow=true;scene.add(m)}
+  const c=trackPt(al,0),y=trackFloor(al)+1.3;const mat=new THREE.MeshBasicMaterial({map:bannerTex(txt,col)});
+  const b=new THREE.Mesh(new THREE.BoxGeometry(7.2,.8,.12),[stripe,stripe,stripe,stripe,mat,mat]);b.position.set(c.x,y+2.3,c.z);b.rotation.y=Math.atan2(c.tx,c.tz);scene.add(b)};
  gate(RG1,'START','#3aa76d');gate(RG2,'FINISH','#e5484d');
- for(let al=RG1+5;al<RG2-2;al+=6)for(const s of[-1,1]){const p=trackPt(al,s*4.2),y=baseH(p.x,p.z);const m=new THREE.Mesh(new THREE.ConeGeometry(.22,.6,10),coneM);m.position.set(p.x,y+.3,p.z);m.castShadow=true;scene.add(m)}
- const bc=document.createElement('canvas');bc.width=512;bc.height=340;boardTex=new THREE.CanvasTexture(bc);const bp=trackPt(RG1-1,-7.5),by=baseH(bp.x,bp.z);
- const board=new THREE.Mesh(new THREE.PlaneGeometry(3.6,2.4),new THREE.MeshBasicMaterial({map:boardTex,side:THREE.DoubleSide}));board.position.set(bp.x,by+2.4,bp.z);board.rotation.y=Math.atan2(RD.z,-RD.x)+Math.PI/2;scene.add(board);
- for(const s of[-1,1]){const m=new THREE.Mesh(new THREE.CylinderGeometry(.08,.08,2.4,8),post);m.position.set(bp.x+RD.x*s*1.6,by+1.2,bp.z+RD.z*s*1.6);scene.add(m)}drawBoard()}
-function updRace(dt){if(!started)return;const rx=P.pos.x-RS.x,rz=P.pos.z-RS.z,al=rx*RD.x+rz*RD.z,lat=Math.abs(rx*RD.z-rz*RD.x);
- if(!raceOn){if(onSled&&prevAlong<RG1&&al>=RG1&&lat<3.8){raceOn=true;raceT=0;toast('GO! Sled to the finish line!');sfx('pack')}}
- else{raceT+=dt;if(!onSled||lat>9||raceT>90||al<RG1-2){raceOn=false;toast('Race stopped: stay on your sled and on the track')}
-  else if(al>=RG2&&lat<4){raceOn=false;const t=Math.round(raceT*100)/100,nb=!myBest||t<myBest;toast('Finished in '+t.toFixed(2)+' seconds!'+(nb?' New best time!':' Your best: '+myBest.toFixed(2)));tipT=4;sfx('pack');
+ for(let al=RG1+4;al<RG2-1;al+=5)for(const s of[-1,1]){const p=trackPt(al,s*4.1),y=baseH(p.x,p.z);const m=new THREE.Mesh(new THREE.ConeGeometry(.22,.6,10),coneM);m.position.set(p.x,y+.3,p.z);m.castShadow=true;scene.add(m)}
+ const bc=document.createElement('canvas');bc.width=512;bc.height=340;boardTex=new THREE.CanvasTexture(bc);const bp=trackPt(-2,-8),by=baseH(bp.x,bp.z),look=trackPt(3,0);
+ const board=new THREE.Mesh(new THREE.PlaneGeometry(3.6,2.4),new THREE.MeshBasicMaterial({map:boardTex,side:THREE.DoubleSide}));board.position.set(bp.x,by+2.4,bp.z);board.rotation.y=Math.atan2(look.x-bp.x,look.z-bp.z);scene.add(board);
+ const bx=Math.cos(board.rotation.y),bz=-Math.sin(board.rotation.y);for(const s of[-1,1]){const m=new THREE.Mesh(new THREE.CylinderGeometry(.08,.08,2.4,8),post);m.position.set(bp.x+bx*s*1.6,by+1.2,bp.z+bz*s*1.6);scene.add(m)}drawBoard()}
+function updRace(dt){if(!started)return;const pi=pathInfo(P.pos.x,P.pos.z),al=pi.al,lat=pi.d;
+ if(!raceOn){if(onSled&&prevAlong<RG1&&al>=RG1&&lat<3.2){raceOn=true;raceT=0;toast('GO! Sled down the track to the finish!');sfx('pack')}}
+ else{raceT+=dt;if(!onSled||lat>7||raceT>90||al<RG1-3){raceOn=false;toast('Race stopped: stay on your sled and on the track')}
+  else if(al>=RG2&&lat<3.6){raceOn=false;const t=Math.round(raceT*100)/100,nb=!myBest||t<myBest,others=[...raceRows.entries()].filter(([k])=>k!==(uid||'me')).map(([,r])=>r.t),
+   top=others.length?Math.min(...others):Infinity,record=t<top&&(!myBest||t<myBest||t<top);
+   if(record){coins+=60;ammo();saveSoon();toast('NEW TRACK RECORD! '+t.toFixed(2)+' seconds! You are the fastest on the hill! +60 coins');tipT=5}
+   else toast('Finished in '+t.toFixed(2)+' seconds!'+(nb?' New best time!':' Your best: '+myBest.toFixed(2))+(top<Infinity?' Record: '+top.toFixed(2):''));
+   tipT=Math.max(tipT,4);sfx('pack');
    if(nb){myBest=t;ls.set('sd-best',t);raceRows.set(uid||'me',{t,n:myName(),c:colorIdx});drawBoard();if(db&&canSave&&uid)db.doc('race/'+uid).set({t,n:myName(),c:colorIdx}).catch(()=>{})}}}
  prevAlong=al;const el=$('raceT');el.classList.toggle('on',raceOn);if(raceOn)el.textContent=raceT.toFixed(2)+'s'}
 function watchRace(){if(!db)return;db.collection('race').onSnapshot(q=>{raceRows.clear();for(const d of q.docs){const v=d.data()||{};if(okNum(v.t,1000)&&v.t>1)raceRows.set(d.id,{t:v.t,n:String(v.n||'Snowkid').slice(0,12),c:(v.c|0)%8})}
@@ -826,7 +844,7 @@ function toggleView(){if(!playing)return;third=!third;if(third&&!meK){meK=makeAv
 let coins=0,own={},blasterOn=false,mouseHeld=false,touchFire=false,fireT=0;
 const ITEMS=[{k:'l',n:'Flashlight',p:25,d:'Light up the dark at night. Press O to turn it on or off.'},{k:'i',n:'Icy snowballs',p:40,d:'Freeze players for 5 seconds instead of 3. Press 2 to use them.'},{k:'g',n:'Giant snowballs',p:50,d:'Huge snowballs that knock players way back. Each one uses 2 snowballs. Press 3.'},{k:'w',n:'Slushy snowballs',p:45,d:'Leave a slippery slush puddle where they land. Press 4. (1 is normal snowballs)'},{k:'h',n:'Hot chocolate',p:30,d:'Warms you up: frozen for 1 second instead of 3, and slow for 2 seconds instead of 7.'},{k:'f',n:'Flag',p:20,d:'Design your own flag, wave it (J) or plant it in the snow (K).'},{k:'s',n:'Sled',p:25,d:'Ride down hills, park it anywhere and carry up to 30 snowballs. Press G.'},
  {k:'k',n:'Ice skates',p:40,d:'Zoom super fast across the frozen river and turn easily on the ice.'},
- {k:'t',n:'Snowball shooter',p:60,d:'Place up to 3 automatic shooters (T) that throw at other players. Each one uses 5 snowballs.'},
+ {k:'t',n:'Snowball shooter',p:60,d:'Place up to 3 automatic shooters (Y) that throw at other players. Each one uses 5 snowballs.'},
  {k:'b',n:'Snow blaster',p:80,d:'A hand-held blaster that fires snowballs really fast. Hold the mouse button. X switches between it and your hands.'}];
 function renderShop(){$('coinsTxt').textContent='You have '+coins+' coins. Earn 50 coins for each snow globe you find. If someone finds yours, you lose everything!';
  const box=$('items');box.textContent='';for(const it of ITEMS){const row=document.createElement('div');row.className='item'+(own[it.k]?' own':'');const b=document.createElement('b');b.textContent=it.n;
@@ -973,7 +991,7 @@ $('vbtn').onclick=openVote;$('vclose').onclick=closeVote;
 $('vyes').onclick=()=>{myVote=myVote===winter?null:winter;pushPresence();checkVotes();if(myVote===winter)toast('You voted for a new winter')};
 addEventListener('keydown',e=>{if(e.target&&e.target.tagName==='INPUT')return;keys[e.code]=true;
  if(modal){if(e.code==='Escape'){closeVote();if(!$('flagEd').classList.contains('hide'))closeFlagEd();closeShop();closeChat()}return}if(!playing)return;
- if(e.code==='KeyF'&&!blasterOn)doThrow();if(e.code==='KeyU')openShop();if(e.code==='KeyO')toggleFlash();if(e.code==='Digit1')pickBall(0);if(e.code==='Digit2')pickBall(1);if(e.code==='Digit3')pickBall(2);if(e.code==='Digit4')pickBall(3);if(e.code==='Enter'){e.preventDefault();openChat()}if(e.code==='KeyJ')toggleWave();if(e.code==='KeyK')plantFlag();if(e.code==='KeyH')placeGlobe();if(e.code==='KeyX')toggleBlaster();if(e.code==='KeyP')toggleView();if(e.code==='KeyG')toggleSled();if(e.code==='KeyT')placeThrower();if(e.code==='KeyV')openVote();if(e.code==='Space'){jump();e.preventDefault()}});
+ if(e.code==='KeyF'&&!blasterOn)doThrow();if(e.code==='KeyU')openShop();if(e.code==='KeyO')toggleFlash();if(e.code==='Digit1')pickBall(0);if(e.code==='Digit2')pickBall(1);if(e.code==='Digit3')pickBall(2);if(e.code==='Digit4')pickBall(3);if(e.code==='Enter'){e.preventDefault();openChat()}if(e.code==='KeyJ')toggleWave();if(e.code==='KeyK')plantFlag();if(e.code==='KeyH')placeGlobe();if(e.code==='KeyX')toggleBlaster();if(e.code==='KeyP')toggleView();if(e.code==='KeyG')toggleSled();if(e.code==='KeyY')placeThrower();if(e.code==='KeyT'){e.preventDefault();openChat()}if(e.code==='KeyV')openVote();if(e.code==='Space'){jump();e.preventDefault()}});
 addEventListener('keyup',e=>{keys[e.code]=false});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 function lock(){if(matchMedia('(pointer:coarse)').matches)return;try{const r=cvs.requestPointerLock();if(r&&r.catch)r.catch(()=>{})}catch(e){}}
