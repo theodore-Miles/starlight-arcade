@@ -129,6 +129,94 @@ button{font-family:inherit}
 <div id="touch"><div id="joy"><div id="knob"></div></div>
  <div id="tb"><button data-a="scoop">Dig</button><button data-a="build">Pile</button><button data-a="crouch">Crouch</button><button data-a="view">View</button><button data-a="sled">Sled</button><button data-a="load">Load</button><button data-a="tower">Thrower</button><button data-a="jump">Jump</button><button data-a="throw">Throw</button></div></div>
 
+<script>
+// ======================================================================
+// ONLINE ON THE WEB (Vercel): outside Claude, Snow Day uses the arcade's
+// Supabase for players (room), saved snow (db) and a player id (user).
+// ======================================================================
+(function(){
+  if(window.claude)return;
+  var host=location.hostname;
+  if(!/(^|\.)vercel\.app$/.test(host)&&host!=='localhost'&&host!=='127.0.0.1')return;
+  var SB_URL='https://ruahkhqwmdmetnjfzzrv.supabase.co',SB_KEY='sb_publishable_QMnxy6LH4U9VFhcgBlAdXQ_E5DTMrhU',TABLE='starlight_kv',NS='snowday:';
+  var sbP=null;
+  function loadSb(){if(sbP)return sbP;sbP=new Promise(function(res){
+    function load(ver,next){var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@'+ver+'/dist/umd/supabase.js';
+      s.onload=function(){try{res(window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:false},realtime:{params:{eventsPerSecond:20},worker:true}}));}catch(e){res(null);}};
+      s.onerror=function(){if(next)next();else res(null);};document.head.appendChild(s);}
+    load('2.106.2',function(){load('2');});});return sbP;}
+  var uid=null;try{uid=localStorage.getItem('starlight_uid');}catch(e){}
+  if(!uid){uid='p'+Math.random().toString(36).slice(2,10)+Date.now().toString(36);try{localStorage.setItem('starlight_uid',uid);}catch(e){}}
+  var user={id:async function(){return uid;},me:async function(){return{id:uid};},profiles:async function(ids){var o={};(ids||[]).forEach(function(i){o[i]={name:''};});return o;},
+    isOwner:async function(){return false;},canEdit:async function(){return false;},can:async function(){return null;}};
+
+  // ---------- room: who's playing + what they're doing ----------
+  function makeRoom(sb){
+    var me=Math.random().toString(36).slice(2,12),mine={},dirty=true,lastSend=0,lastTrack=0,handlers=[],connH=[],peers=new Map(),connected=false;
+    var ch=sb.channel('snowday-room',{config:{broadcast:{self:false},presence:{key:me}}});
+    function list(){var self={peer:me,by:uid,isMe:true,sameTab:true,kind:'viewer',guest:false,presence:mine,updatedAt:Date.now()};return [self].concat(Array.from(peers.values()));}
+    function emitChange(j,l,u){var ps=list();handlers.forEach(function(h){try{h({peers:ps,joined:j||[],left:l||[],updated:u||[]});}catch(e){}});}
+    function setConn(c){if(c===connected)return;connected=c;connH.forEach(function(h){try{h(c);}catch(e){}});}
+    function send(){if(!connected)return;lastSend=Date.now();dirty=false;ch.send({type:'broadcast',event:'st',payload:{peer:me,by:uid,s:mine}});}
+    ch.on('broadcast',{event:'st'},function(m){var p=m.payload||{};if(!p.peer||p.peer===me||typeof p.s!=='object'||!p.s)return;
+      var was=peers.has(p.peer);var e={peer:String(p.peer),by:typeof p.by==='string'?p.by:null,isMe:false,sameTab:false,kind:'viewer',guest:false,presence:p.s,updatedAt:Date.now()};
+      peers.set(e.peer,e);emitChange(was?[]:[e],[],was?[e]:[]);});
+    ch.on('presence',{event:'join'},function(){dirty=true;});
+    ch.on('presence',{event:'sync'},function(){var st;try{st=ch.presenceState();}catch(e){return;}var now=Date.now(),j=[],u=[];
+      for(var key in st){if(key===me)continue;var arr=st[key]||[],last=arr[arr.length-1];if(!last||typeof last.s!=='object'||!last.s)continue;
+        var cur=peers.get(key);if(cur&&now-cur.updatedAt<1500)continue;
+        var e={peer:String(key),by:typeof last.by==='string'?last.by:null,isMe:false,sameTab:false,kind:'viewer',guest:false,presence:last.s,updatedAt:now};peers.set(e.peer,e);(cur?u:j).push(e);}
+      if(j.length||u.length)emitChange(j,[],u);});
+    ch.on('presence',{event:'leave'},function(m){var k=m.key;if(k&&peers.has(k)){var g=peers.get(k);peers.delete(k);emitChange([],[g],[]);}});
+    document.addEventListener('visibilitychange',function(){dirty=true;if(connected)send();});
+    ch.subscribe(function(status){if(status==='SUBSCRIBED'){setConn(true);lastTrack=Date.now();ch.track({by:uid,s:mine,t:Date.now()});dirty=true;send();}
+      else if(status==='CLOSED'||status==='CHANNEL_ERROR'||status==='TIMED_OUT')setConn(false);});
+    setInterval(function(){var now=Date.now();if(dirty&&now-lastSend>100)send();else if(now-lastSend>2500)send();
+      if(connected&&now-lastTrack>30000){lastTrack=now;try{ch.track({by:uid,s:mine,t:now});}catch(e){}}
+      var ps={};try{ps=ch.presenceState()||{};}catch(e){}
+      var gone=[];peers.forEach(function(e,k){var age=now-e.updatedAt;if((age>9000&&!ps[k])||age>180000){gone.push(e);peers.delete(k);}});if(gone.length)emitChange([],gone,[]);},100);
+    return{presence:async function(patch){for(var k in patch){if(patch[k]===null)delete mine[k];else mine[k]=patch[k];}dirty=true;},
+      onPeers:function(h){handlers.push(h);setTimeout(function(){h({peers:list(),joined:list(),left:[],updated:[]});},0);return function(){handlers=handlers.filter(function(x){return x!==h;});};},
+      onConnection:function(h){connH.push(h);setTimeout(function(){h(connected);},0);return function(){connH=connH.filter(function(x){return x!==h;});};},
+      peers:function(){return list();},connected:function(){return connected;},emit:async function(){},on:function(){return function(){};}};
+  }
+
+  // ---------- db: documents in the arcade's table, under "snowday:" ----------
+  function makeDb(sb){
+    function split(path){var p=String(path).split('/');return{col:NS+p.slice(0,-1).join('/'),id:p[p.length-1]};}
+    function snap(id,data){return{id:id,exists:data!=null,data:function(){return data==null?undefined:data;},metadata:{fromCache:false,hasPendingWrites:false}};}
+    function watch(col,cb){var c=sb.channel('sd-'+Math.random().toString(36).slice(2,10)).on('postgres_changes',{event:'*',schema:'public',table:TABLE,filter:'col=eq.'+col},function(m){cb(m||{});}).subscribe();
+      return function(){try{sb.removeChannel(c);}catch(e){}};}
+    function docRef(path){var k=split(path);
+      async function get(){var r=await sb.from(TABLE).select('data').eq('col',k.col).eq('id',k.id).maybeSingle();if(r.error)throw{code:'unavailable',message:r.error.message};return snap(k.id,r.data?r.data.data:null);}
+      async function set(data){var r=await sb.from(TABLE).upsert({col:k.col,id:k.id,data:data,updated_at:new Date().toISOString()});if(r.error)throw{code:'invalid_argument',message:r.error.message};}
+      return{id:k.id,path:path,get:get,set:set,
+        update:async function(data){var cur=await get();return set(Object.assign({},cur.data()||{},data));},
+        delete:async function(){var r=await sb.from(TABLE).delete().eq('col',k.col).eq('id',k.id).select('id');if(r.error||!r.data||!r.data.length){try{await set({gone:1});}catch(e){}}},
+        onSnapshot:function(next){var stop=false;function load(){get().then(function(s){if(!stop)next(s);}).catch(function(){});}load();
+          var un=watch(k.col,function(m){if(stop)return;var n=m.new;if(n&&n.id===k.id&&'data' in n)next(snap(k.id,n.data));else if(m.eventType==='DELETE')load();});return function(){stop=true;un();};}};}
+    function collection(c){var col=NS+c;
+      async function rows(){var r=await sb.from(TABLE).select('id,data').eq('col',col);if(r.error)throw{code:'unavailable',message:r.error.message};return r.data||[];}
+      return{path:c,doc:function(id){return docRef(c+'/'+(id||Math.random().toString(36).slice(2)));},
+        get:async function(){var rs=await rows();var docs=rs.map(function(x){return snap(x.id,x.data);});return{docs:docs,size:docs.length,empty:!docs.length,docChanges:function(){return docs.map(function(d){return{type:'added',doc:d};});},metadata:{fromCache:false,hasPendingWrites:false}};},
+        where:function(){return this;},orderBy:function(){return this;},limit:function(){return this;},
+        onSnapshot:function(next){var stop=false,map=new Map(),t=null;
+          function emit(changes){var docs=[];map.forEach(function(v,id){docs.push(snap(id,v.data));});docs.sort(function(a,b){return a.id<b.id?-1:1;});
+            next({docs:docs,size:docs.length,empty:!docs.length,docChanges:function(){return changes;},metadata:{fromCache:false,hasPendingWrites:false}});}
+          function load(){rows().then(function(rs){if(stop)return;var seen={},ch=[];rs.forEach(function(x){seen[x.id]=1;var js=JSON.stringify(x.data),p=map.get(x.id);
+              if(!p||p.js!==js){map.set(x.id,{data:x.data,js:js});ch.push({type:p?'modified':'added',doc:snap(x.id,x.data)});}});
+            map.forEach(function(v,id){if(!seen[id]){map.delete(id);ch.push({type:'removed',doc:snap(id,v.data)});}});emit(ch);}).catch(function(){});}
+          load();var un=watch(col,function(m){if(stop)return;var n=m.new;
+            if(n&&n.id!=null&&'data' in n){var js=JSON.stringify(n.data),p=map.get(n.id);if(p&&p.js===js)return;map.set(n.id,{data:n.data,js:js});emit([{type:p?'modified':'added',doc:snap(n.id,n.data)}]);}
+            else{clearTimeout(t);t=setTimeout(load,200);}});
+          return function(){stop=true;un();};}};}
+    return{doc:docRef,collection:collection};
+  }
+  var roomObj=null,dbObj=null;
+  window.claude={use:async function(name){var sb=await loadSb();if(!sb)return null;
+    if(name==='user')return user;if(name==='room')return roomObj||(roomObj=makeRoom(sb));if(name==='db')return dbObj||(dbObj=makeDb(sb));return null;}};
+})();
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 {
@@ -455,7 +543,7 @@ function applyPeer(p){const s=p.presence||{};let r=remotes.get(p.peer);
  for(const e of Array.isArray(s.hl)?s.hl:[])if(e&&+e.id>r.seen.hl){r.seen.hl=+e.id;if(e.by===myPeer&&started){P.hits++;toast('You splatted '+name+'!');saveSoon();pushSoon()}}
  syncThrowers();
  if(s.wi===winter)for(const e of Array.isArray(s.ac)?s.ac:[])if(e&&+e.id>r.seen.ac){r.seen.ac=+e.id;if(okNum(e.x,HALF)&&okNum(e.z,HALF)&&okNum(e.y,10)&&okNum(e.d,.6))brush(e.x,e.y,e.z,e.d,!s.sv&&amPersister())}}
-async function net(){if(!window.claude||typeof claude.use!=='function'){$('snote').textContent='This copy plays on your own computer. Your snow forts and tunnels are not saved here, and friends cannot join. Automatic throwers only throw at other players, so they stay quiet in this copy.';status();return}
+async function net(){if(!window.claude||typeof claude.use!=='function'){$('snote').textContent='This copy plays on your own computer, so nothing is saved and friends cannot join.';status();return}
  const get=n=>claude.use(n).catch(()=>null);const[rm,d,us]=await Promise.all([get('room'),get('db'),get('user')]);room=rm;db=d;
  if(us){try{uid=await us.id()}catch(e){}try{const w=await us.can('data.write');if(w===false)db&&(netNote="Watching only: ask the owner for edit access to save")}catch(e){}}
  if(!uid){uid=ls.get('sd-id');if(!uid){uid='anon'+Math.random().toString(36).slice(2,10);ls.set('sd-id',uid)}}
@@ -464,7 +552,7 @@ async function net(){if(!window.claude||typeof claude.use!=='function'){$('snote
   const t=setTimeout(()=>{if(!winterKnown){netNote="Can't reach the saved game yet";setWinter(1)}},10000);
   db.doc('world/state').onSnapshot(s=>{if(s.metadata.fromCache&&!s.exists)return;clearTimeout(t);const w=s.exists&&okNum(s.data().winter,1e6)?Math.max(1,s.data().winter|0):1;if(!winterKnown||w!==winter)setWinter(w)},
    ()=>{clearTimeout(t);netNote='Saved game unavailable right now';if(!winterKnown)setWinter(1);status()})}
- else{netNote='Not saved (sign in to save)';setWinter(1)}
+ else{netNote='Not saved right now (could not reach the server)';setWinter(1)}
  if(room){room.onConnection(c=>{connected=c;status();if(c)pushSoon()},()=>{connected=false;room=null;status()});
   room.onPeers(ch=>{for(const p of ch.peers)if(p.sameTab)myPeer=p.peer;for(const p of ch.left)dropRemote(p.peer);
    for(const p of [...ch.joined,...ch.updated])if(!p.sameTab)applyPeer(p);status();checkVotes();board()},()=>{room=null;for(const k of [...remotes.keys()])dropRemote(k);status()})}
