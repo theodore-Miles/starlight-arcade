@@ -130,7 +130,7 @@ button{font-family:inherit}
   <kbd>Sled race</kbd><span>ride your sled through the green START gate on the big hill and down the winding track to the red FINISH gate. Beat the fastest time to win 60 coins!</span>
   <kbd>T</kbd><span>chat with players who are close to you (Enter works too). Type /help in the chat to see commands like /dance, /roll and /home</span>
   <kbd>J / K</kbd><span>(flag) wave your flag, or plant it where the ring is. Design your own flag at the shop</span>
-  <kbd>H</kbd><span>hide your snow globe. It goes where the orange ring is pointing. You can dig and pile snow to make a hiding spot first, but you can't throw until it's hidden. You get 15 coins the first time you hide it. You're a bit faster near it. If someone finds it, you lose everything and start over</span>
+  <kbd>H</kbd><span>hide your snow globe. It goes where the orange ring is pointing. You can dig and pile snow to make a hiding spot first, but you can't throw until it's hidden. While you carry it you leave no footprints, and hiding it zooms you to the pavilion. You get 15 coins the first time you hide it. You're a bit faster near it. If someone finds it, you lose everything and start over</span>
   <kbd>U</kbd><span>open the upgrade shop. You have to be inside the pavilion (red roof, gold light) to shop. Find other players' snow globes to earn coins (50 each), then buy a sled, skates, a snowball shooter or a snow blaster</span>
   <kbd>G</kbd><span>(sled) hop on or off your sled. Hop off and it stays parked where you left it</span>
   <kbd>Hold L</kbd><span>next to your sled: load your snowballs onto it (up to 30). On it or next to it, your throws use the sled's snowballs first</span>
@@ -393,7 +393,7 @@ function fadeDecals(){for(let i=0;i<decals.count;i++){const t=Math.min(1,(dTime-
 function clearDecals(){decals.count=0;dHead=0}
 const _zero=new THREE.Matrix4().makeScale(0,0,0);
 function clearDecalsNear(x,y,z,r){let hit=false;const r2=r*r;for(let i=0;i<decals.count;i++){const a=i*3;if((dPos[a]-x)**2+(dPos[a+1]-y)**2+(dPos[a+2]-z)**2<r2){decals.setMatrixAt(i,_zero);dPos[a+1]=-999;hit=true}}if(hit)decals.instanceMatrix.needsUpdate=true}
-function foot(k){k.side=-k.side;const y=k.pos.y;if(y<-1&&onIce(k.pos.x,k.pos.z))return;const dk=deckAt(k.pos.x,k.pos.z);if(dk!==null&&y>dk-.1)return;
+function foot(k){k.side=-k.side;if(k===P?(started&&!myGlobe):k.noTracks)return;const y=k.pos.y;if(y<-1&&onIce(k.pos.x,k.pos.z))return;const dk=deckAt(k.pos.x,k.pos.z);if(dk!==null&&y>dk-.1)return;
  const fx=-Math.sin(k.yaw),fz=-Math.cos(k.yaw),rx=Math.cos(k.yaw),rz=-Math.sin(k.yaw);decal(k.pos.x+rx*.13*k.side,y,k.pos.z+rz*.13*k.side,fx,fz,.3,.13,0)}
 function splatMark(x,y,z){decal(x,y,z,1,0,.5,.5,2)}
 
@@ -666,7 +666,7 @@ const okNum=(v,lim)=>typeof v==='number'&&isFinite(v)&&Math.abs(v)<=lim;
 function pushSoon(){pushDue=true}
 function saveSoon(){saveDue=true}
 function pushPresence(){if(!room)return;const r2=a=>Math.round(a*100)/100;lastPush=performance.now();pushDue=false;
- room.presence({on:started,n:myName(),ci:colorIdx,u:uid,x:r2(P.pos.x),y:r2(P.pos.y),z:r2(P.pos.z),yw:r2(yaw),s:P.snow,h:P.hits,sc:scoopT>0,w:myVote,wi:winter,sv:canSave,th:myTh,hl:myHl,ac:myAc,gv:myGv,cp:myCp,fls:flashOn?1:0,dn:Date.now()<danceUntil?1:0,ch:myCh,wv:waving?1:0,fd:waving?flagD:null,fl:myFlags,fz:frozenNow()?1:0,gl:myGlobe,sl:onSled?1:0,cr:crouch?1:0,sd:S?{x:r2(S.x),y:r2(S.y),z:r2(S.z),a:r2(S.a),l:S.load}:null,tw:myThrowers.map(t=>({id:t.id,x:t.x,y:t.y,z:t.z,a:t.a,nm:t.nm||''}))}).catch(()=>{})}
+ room.presence({on:started,n:myName(),ci:colorIdx,u:uid,x:r2(P.pos.x),y:r2(P.pos.y),z:r2(P.pos.z),yw:r2(yaw),s:P.snow,h:P.hits,sc:scoopT>0,w:myVote,wi:winter,sv:canSave,th:myTh,hl:myHl,ac:myAc,gv:myGv,cp:myCp,fls:flashOn?1:0,hg:started&&!myGlobe?1:0,dn:Date.now()<danceUntil?1:0,ch:myCh,wv:waving?1:0,fd:waving?flagD:null,fl:myFlags,fz:frozenNow()?1:0,gl:myGlobe,sl:onSled?1:0,cr:crouch?1:0,sd:S?{x:r2(S.x),y:r2(S.y),z:r2(S.z),a:r2(S.a),l:S.load}:null,tw:myThrowers.map(t=>({id:t.id,x:t.x,y:t.y,z:t.z,a:t.a,nm:t.nm||''}))}).catch(()=>{})}
 function writeFailed(e){if(e&&e.code==='invalid_argument'){canSave=false;netNote="Can't save: ask the owner to give you edit access";status();pushSoon()}}
 async function saveMe(){if(!db||!canSave||!uid||saveBusy||!started)return;saveBusy=true;saveDue=false;lastSave=performance.now();svX=P.pos.x;svZ=P.pos.z;if(S){svSX=S.x;svSZ=S.z}
  try{await db.doc('winters/'+winter+'/players/'+uid).set({n:myName(),c:colorIdx,hits:P.hits,snow:P.snow,coins,gb:globeBonus,fd:flagD,own:{s:!!own.s,k:!!own.k,t:!!own.t,b:!!own.b,h:!!own.h,f:!!own.f,l:!!own.l,i:!!own.i,g:!!own.g,w:!!own.w},x:Math.round(P.pos.x*10)/10,z:Math.round(P.pos.z*10)/10,sled:S?{x:Math.round(S.x*10)/10,y:Math.round(S.y*10)/10,z:Math.round(S.z*10)/10,a:Math.round(S.a*100)/100,l:S.load}:null})}catch(e){writeFailed(e)}saveBusy=false}
@@ -716,7 +716,7 @@ function applyPeer(p){const s=p.presence||{};let r=remotes.get(p.peer);
  for(const e of Array.isArray(s.th)?s.th:[])if(e&&+e.id>r.seen.th){r.seen.th=+e.id;const a=e.p,v=e.v;
   if(Array.isArray(a)&&Array.isArray(v)&&a.length===3&&v.length===3&&a.every(n=>okNum(n,60))&&v.every(n=>okNum(n,60))){{const nb=spawnBall(r.k,p.peer,new THREE.Vector3(...a),new THREE.Vector3(...v),Math.max(0,Math.min(3,e.k|0)));if(typeof e.tn==='string'){const tn=cleanText(e.tn).slice(0,18);if(tn)nb.tn=tn}}if(Math.hypot(a[0]-r.k.pos.x,a[2]-r.k.pos.z)<1.5)r.k.throwT=.35;sfx('whoosh',{x:a[0],z:a[2]})}}
  if(r.seen.gv===undefined)r.seen.gv=maxId(s.gv);if(r.seen.cp===undefined)r.seen.cp=maxId(s.cp);if(r.seen.ch===undefined)r.seen.ch=maxId(s.ch);
- r.wv=!!s.wv;r.k.dance=!!s.dn;r.fls=!!s.fls;r.fd=fdOk(s.fd);r.fl=Array.isArray(s.fl)?s.fl.slice(0,3).filter(f=>f&&typeof f.id==='string'&&f.id.length<90&&okNum(f.x,HALF)&&okNum(f.z,HALF)&&okNum(f.y,10)).map(f=>({id:f.id,x:f.x,y:f.y,z:f.z,d:fdOk(f.d)})):null;syncFlags();
+ r.wv=!!s.wv;r.k.noTracks=!!s.hg;r.k.dance=!!s.dn;r.fls=!!s.fls;r.fd=fdOk(s.fd);r.fl=Array.isArray(s.fl)?s.fl.slice(0,3).filter(f=>f&&typeof f.id==='string'&&f.id.length<90&&okNum(f.x,HALF)&&okNum(f.z,HALF)&&okNum(f.y,10)).map(f=>({id:f.id,x:f.x,y:f.y,z:f.z,d:fdOk(f.d)})):null;syncFlags();
  for(const e of Array.isArray(s.ch)?s.ch:[])if(e&&+e.id>r.seen.ch){r.seen.ch=+e.id;const t=cleanText(e.t);if(t&&started&&!muted.has(name.toLowerCase())&&Math.hypot(r.k.pos.x-P.pos.x,r.k.pos.z-P.pos.z)<HEAR){showBubble(r.k,t);logChat(name,t)}}
  const gl=s.gl;r.gl=gl&&okNum(gl.x,HALF)&&okNum(gl.z,HALF)&&okNum(gl.y,10)?{x:gl.x,y:gl.y,z:gl.z}:null;r.fz=!!s.fz;
  for(const e of Array.isArray(s.cp)?s.cp:[])if(e&&+e.id>r.seen.cp){r.seen.cp=+e.id;if(started&&e.u===uid&&myGlobe)loseAll(name,typeof e.ck==='string'?e.ck:null)}
@@ -799,7 +799,7 @@ function sledMove(dt){let turn=0;if(!modal){if(keys.KeyA||keys.ArrowLeft)turn+=1
  const ox=P.pos.x,oz=P.pos.z,wx=sv.x*dt,wz=sv.z*dt;if(wx)tryPos(P.pos.x+wx,P.pos.z,wx,0);if(wz)tryPos(P.pos.x,P.pos.z+wz,0,wz);
  const got=Math.hypot(P.pos.x-ox,P.pos.z-oz),want=Math.hypot(wx,wz);
  if(want>1e-4&&got<want*.5){if(Math.abs(fwd)>6){puff(new THREE.Vector3(P.pos.x+fx*.8,P.pos.y+.4,P.pos.z+fz*.8),14);sfx('thud');if(!dumpLoad('CRASH! All your snowballs fell in the snow'))toast('CRASH!')}sv.x=sv.z=0}
- sledStep+=got;if(sledStep>.35&&P.onGround&&!slick&&deckAt(P.pos.x,P.pos.z)===null){sledStep=0;const rx=-fz,rz=fx;for(const s of[-1,1])decal(P.pos.x+rx*.25*s,P.pos.y,P.pos.z+rz*.25*s,fx,fz,.45,.06,1)}
+ sledStep+=got;if(sledStep>.35&&P.onGround&&!slick&&myGlobe&&deckAt(P.pos.x,P.pos.z)===null){sledStep=0;const rx=-fz,rz=fx;for(const s of[-1,1])decal(P.pos.x+rx*.25*s,P.pos.y,P.pos.z+rz*.25*s,fx,fz,.45,.06,1)}
  spillCD-=dt;const hitR=bump(P.pos.x,P.pos.y,P.pos.z,pushersFor(true),(nx,nz,o,imp,q,cl)=>{if(cl>1)spillTo(q);if(q.r>1&&Math.hypot(sv.x,sv.z)>6)dumpLoad('You crashed into a sled! All your snowballs fell in the snow');tryPos(P.pos.x+nx*o,P.pos.z+nz*o,nx,nz);sv.x+=nx*imp*dt*6;sv.z+=nz*imp*dt*6});if(hitR>3){sfx('thud');toast('BUMP!')}
  return Math.hypot(sv.x,sv.z)}
 
@@ -894,7 +894,8 @@ function placeGlobe(){if(!playing)return;if(myGlobe){toast('Your snow globe is a
  for(const G of globes.values())if(Math.hypot(G.x-g.x,G.z-g.z)<4){toast("Too close to someone else's snow globe");return}
  const r2=v=>Math.round(v*100)/100;myGlobe={x:r2(g.x),y:r2(g.y),z:r2(g.z)};
  if(db&&canSave)db.doc('winters/'+winter+'/globes/'+uid).set({x:myGlobe.x,y:myGlobe.y,z:myGlobe.z,ci:colorIdx,n:myName(),u:uid,placed:true,cap:0}).catch(writeFailed);
- syncGlobes();pushSoon();saveSoon();sfx('pack');if(!globeBonus){globeBonus=true;coins+=15;ammo();toast("Snow globe hidden! +15 coins. Now go find other players' globes")}else toast("Snow globe hidden! Now go find other players' globes. You're faster near yours")}
+ if(onSled)toggleSled();P.pos.set(PAVX+Math.sin(pavYaw)*2.2,0,PAVZ+Math.cos(pavYaw)*2.2);P.pos.y=floorAt(P.pos.x,P.pos.z,P.pos.y+6);P.vy=0;P.ivx=P.ivz=0;P.kx=P.kz=0;puff(new THREE.Vector3(P.pos.x,P.pos.y+1,P.pos.z),18);
+ syncGlobes();pushSoon();saveSoon();sfx('pack');if(!globeBonus){globeBonus=true;coins+=15;ammo();toast("Snow globe hidden! Whoosh, you're at the pavilion! +15 coins")}else toast("Snow globe hidden! Whoosh, you're at the pavilion. Now go find other players' globes!")}
 function needGlobe(){if(myGlobe)return false;toast('Hide your snow globe before you can throw! Dig a hiding spot, then press H');return true}
 function capture(G){const ck=uid+'-'+Date.now().toString(36);capturedKeys.add(gkey(G.u,G.x,G.z));coins+=50;toast('You found '+G.n+"'s snow globe! +50 coins");sfx('pack');puff(new THREE.Vector3(G.x,G.y+.5,G.z),20);
  myCp.push({id:++cpSeq,u:G.u,ck});if(myCp.length>6)myCp.shift();
