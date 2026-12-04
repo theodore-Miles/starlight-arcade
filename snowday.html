@@ -82,7 +82,7 @@ button{font-family:inherit}
 <div class="hud" id="frost"></div>
 <div class="hud pill" id="chatLog"></div>
 <form id="chatBox" class="hide"><input id="chatIn" maxlength="120" autocomplete="off" placeholder="Say something, or type /help" aria-label="Chat message"><button>Send</button></form>
-<div class="hud pill" id="globeTip">Hide your snow globe! Dig or pile snow to make a hiding spot, then press <kbd>H</kbd></div>
+<div class="hud pill" id="globeTip">Hide your snow globe! Dig a hiding spot, point the ring there and press <kbd>H</kbd></div>
 
 <style>
 .ov{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:16px;background:linear-gradient(180deg,rgba(23,48,79,.35),rgba(23,48,79,.6));overflow:auto}
@@ -126,7 +126,7 @@ button{font-family:inherit}
   <kbd>Sled race</kbd><span>ride your sled through the green START gate on the big hill and down the winding track to the red FINISH gate. Beat the fastest time to win 60 coins!</span>
   <kbd>T</kbd><span>chat with players who are close to you (Enter works too). Type /help in the chat to see commands like /dance, /roll and /home</span>
   <kbd>J / K</kbd><span>(flag) wave your flag, or plant it where the ring is. Design your own flag at the shop</span>
-  <kbd>H</kbd><span>hide your snow globe. You can dig and pile snow to make a hiding spot first, but you can't throw until it's hidden. You get 15 coins the first time you hide it. You're a bit faster near it. If someone finds it, you lose everything and start over</span>
+  <kbd>H</kbd><span>hide your snow globe. It goes where the orange ring is pointing. You can dig and pile snow to make a hiding spot first, but you can't throw until it's hidden. You get 15 coins the first time you hide it. You're a bit faster near it. If someone finds it, you lose everything and start over</span>
   <kbd>U</kbd><span>open the upgrade shop. You have to be inside the pavilion (red roof, gold light) to shop. Find other players' snow globes to earn coins (50 each), then buy a sled, skates, a snowball shooter or a snow blaster</span>
   <kbd>G</kbd><span>(sled) hop on or off your sled. Hop off and it stays parked where you left it</span>
   <kbd>Hold L</kbd><span>next to your sled: load your snowballs onto it (up to 30). On it or next to it, your throws use the sled's snowballs first</span>
@@ -877,10 +877,11 @@ function syncGlobes(){const want=new Map(),online=new Set();
  if(myGlobe)want.set('__me',{x:myGlobe.x,y:myGlobe.y,z:myGlobe.z,ci:colorIdx,n:myName(),u:uid,mine:true});
  for(const [id,G] of globes){const w=want.get(id);if(!w||w.x!==G.x||w.z!==G.z||w.ci!==G.ci){scene.remove(G.m);globes.delete(id)}}
  for(const [id,w] of want)if(!globes.has(id)){const m=makeGlobe(w.ci);m.position.set(w.x,w.y,w.z);globes.set(id,{...w,m})}}
-function placeGlobe(){if(!playing)return;if(myGlobe){toast('Your snow globe is already hidden. Protect it!');return}if(!P.onGround||onSled){toast('Stand on the ground to put down your snow globe');return}
- if(Math.hypot(P.pos.x,P.pos.z+2)<14||Math.hypot(P.pos.x-PAVX,P.pos.z-PAVZ)<10){toast('Too close to the start. Hide it somewhere sneakier!');return}
- for(const G of globes.values())if(Math.hypot(G.x-P.pos.x,G.z-P.pos.z)<4){toast("Too close to someone else's snow globe");return}
- const r2=v=>Math.round(v*100)/100;myGlobe={x:r2(P.pos.x),y:r2(P.pos.y),z:r2(P.pos.z)};
+function placeGlobe(){if(!playing)return;if(myGlobe){toast('Your snow globe is already hidden. Protect it!');return}if(onSled){toast('Hop off your sled first');return}const g=aimPoint();if(!g||g.deck||g.n.y<.5){toast('Point the ring at the snow where you want to hide your globe');return}
+ if(Math.abs(g.x)>HALF-2||Math.abs(g.z)>HALF-2){toast('Too close to the edge of the park');return}
+ if(Math.hypot(g.x,g.z+2)<14||Math.hypot(g.x-PAVX,g.z-PAVZ)<10){toast('Too close to the start. Hide it somewhere sneakier!');return}
+ for(const G of globes.values())if(Math.hypot(G.x-g.x,G.z-g.z)<4){toast("Too close to someone else's snow globe");return}
+ const r2=v=>Math.round(v*100)/100;myGlobe={x:r2(g.x),y:r2(g.y),z:r2(g.z)};
  if(db&&canSave)db.doc('winters/'+winter+'/globes/'+uid).set({x:myGlobe.x,y:myGlobe.y,z:myGlobe.z,ci:colorIdx,n:myName(),u:uid,placed:true,cap:0}).catch(writeFailed);
  syncGlobes();pushSoon();saveSoon();sfx('pack');if(!globeBonus){globeBonus=true;coins+=15;ammo();toast("Snow globe hidden! +15 coins. Now go find other players' globes")}else toast("Snow globe hidden! Now go find other players' globes. You're faster near yours")}
 function needGlobe(){if(myGlobe)return false;toast('Hide your snow globe before you can throw! Dig a hiding spot, then press H');return true}
