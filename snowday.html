@@ -37,6 +37,10 @@ button{font-family:inherit}
 #cross{top:50%;left:50%;width:22px;height:22px;margin:-11px;border-radius:50%;border:2.5px solid rgba(255,255,255,.95);box-shadow:0 0 0 1.5px rgba(23,48,79,.35)}
 #tip{bottom:96px;left:50%;transform:translate(-50%,10px);opacity:0;transition:.25s;font-weight:700;font-size:18px;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
 #tip.show{opacity:1;transform:translate(-50%,0)}
+#nearShop{bottom:150px;left:50%;transform:translateX(-50%);font-weight:800;font-size:18px;white-space:nowrap;background:#e8a317;display:none}
+#nearShop kbd{font:inherit;background:var(--ink);color:#fff;border-radius:6px;padding:0 6px}
+#nearShop.on{display:block}
+@media (pointer:coarse){#nearShop kbd{display:none}}
 #keys{bottom:14px;left:50%;transform:translateX(-50%);font-size:14px;font-weight:600;white-space:nowrap}
 #keys kbd{font:inherit;background:var(--ink);color:#fff;border-radius:6px;padding:0 6px;margin-right:3px}
 #winter{bottom:14px;left:14px;pointer-events:auto;display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:600;max-width:230px}
@@ -58,6 +62,7 @@ button{font-family:inherit}
 <div class="hud pill" id="board"><h3>Splats this winter</h3></div>
 <div class="hud" id="cross"></div>
 <div class="hud pill" id="tip"></div>
+<div class="hud pill" id="nearShop">You're at the pavilion! Press <kbd>U</kbd> to shop</div>
 <div class="hud pill" id="keys"><kbd>E</kbd>hold to dig &nbsp;<kbd>Click</kbd>throw &nbsp;<kbd>B</kbd>hold to pile snow &nbsp;<kbd>C</kbd>crouch &nbsp;<kbd>P</kbd>camera &nbsp;<kbd>G</kbd>sled &nbsp;<kbd>L</kbd>load sled &nbsp;<kbd>T</kbd>thrower &nbsp;<kbd>Space</kbd>jump &nbsp;<kbd>V</kbd>vote</div>
 <div class="hud pill" id="winter"><b id="wname">Winter 1</b><span id="net">Connecting…</span><span id="vcount"></span><button id="shbtn">Upgrade shop (U)</button><button id="vbtn">Vote for a new winter</button></div>
 <div class="hud" id="splat"></div>
@@ -99,7 +104,7 @@ button{font-family:inherit}
   <kbd>Space</kbd><span>jump (climb on forts!)</span>
   <kbd>Hold C</kbd><span>crouch to sneak and fit through low tunnels</span>
   <kbd>P</kbd><span>switch between seeing through your eyes and seeing yourself from behind</span>
-  <kbd>U</kbd><span>open the upgrade shop. Dig snow and splat players to earn coins, then buy a sled, skates, a snowball shooter or a snow blaster</span>
+  <kbd>U</kbd><span>open the upgrade shop. You have to be inside the pavilion (red roof, gold light) to shop. Dig snow and splat players to earn coins, then buy a sled, skates, a snowball shooter or a snow blaster</span>
   <kbd>G</kbd><span>(sled) hop on or off your sled. Hop off and it stays parked where you left it</span>
   <kbd>Hold L</kbd><span>next to your sled: load your snowballs onto it (up to 30). On it or next to it, your throws use the sled's snowballs first</span>
   <kbd>X</kbd><span>(snow blaster) switch between your hands and the blaster. Hold the mouse button to fire fast</span>
@@ -262,10 +267,10 @@ const gc=document.createElement('canvas');gc.width=gc.height=256;{const c=gc.get
  for(let i=0;i<1500;i++){c.fillStyle=R()<.5?'rgba(196,212,234,.6)':'rgba(255,255,255,.95)';c.fillRect(R()*256,R()*256,1+R()*2,1+R()*2)}}
 const tex=new THREE.CanvasTexture(gc);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.anisotropy=renderer.capabilities.getMaxAnisotropy();
 /* ---- the land: rolling hills, a frozen river and a wooden bridge ---- */
-const RIVW=5,BL=10,lerp=(a,b,t)=>a+(b-a)*t,smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
+const PAVX=12,PAVZ=-8,RIVW=5,BL=10,lerp=(a,b,t)=>a+(b-a)*t,smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
 const riverZ=x=>22+7*Math.sin(x/23)+3*Math.sin(x/9+1),BZ=riverZ(0),ICEX=HALF-8;
 function baseH(x,z){let h=1.7*Math.sin(x*.045+1.3)*Math.cos(z*.05-.4)+1.2*Math.sin(x*.09-z*.07+2)+.6*Math.sin(x*.21+.5)*Math.sin(z*.17)+1.1*Math.cos(x*.023-1)*Math.sin(z*.031+.7)+.9;
- h=lerp(.3,h,smooth((Math.hypot(x,z+2)-8)/8));
+ h=lerp(.3,h,smooth((Math.hypot(x,z+2)-8)/8));h=lerp(.3,h,smooth((Math.hypot(x-PAVX,z-PAVZ)-6.5)/5));
  const d=Math.abs(z-riverZ(x));h=lerp(h,.6,(1-smooth((Math.abs(x)-3)/4))*(1-smooth((d-RIVW-7)/4)));
  h=lerp(-1.2,h,smooth((d-RIVW)/6));
  h=lerp(0,h,smooth(Math.min(HALF+2-Math.abs(x),HALF+2-Math.abs(z))/10));return Math.max(-1.2,Math.min(4.6,h))}
@@ -338,9 +343,9 @@ function tree(x,z,s,solid){const t=new THREE.Group();const tr=new THREE.Mesh(tru
  t.scale.setScalar(s);t.position.set(x,Math.abs(x)<HALF&&Math.abs(z)<HALF?baseH(x,z)-.1:0,z);t.rotation.y=rnd()*6;scene.add(t);if(solid)obst.push({x,z,r:.7*s,br:1*s,h:t.position.y+3.6*s,b:t.position.y})}
 for(let a=-HALF-1;a<=HALF+1;a+=3.2){const s=()=>1.1+rnd()*.8,o=()=>HALF+1.5+rnd()*2;tree(a,-o(),s(),true);tree(a,o(),s(),true);tree(-o(),a,s(),true);tree(o(),a,s(),true)}
 for(let i=0;i<120;i++){const a=rnd()*6.28,d=92+rnd()*60;tree(Math.cos(a)*d,Math.sin(a)*d,1.2+rnd()*1.2,false)}
-for(let i=0;i<46;i++){let x,z;do{x=(rnd()-.5)*140;z=(rnd()-.5)*140}while((Math.abs(x)<9&&Math.abs(z+2)<11)||Math.abs(z-riverZ(x))<RIVW+4||(Math.abs(x)<5&&Math.abs(z-BZ)<BL+4));tree(x,z,.9+rnd()*.8,true)}
+for(let i=0;i<46;i++){let x,z;do{x=(rnd()-.5)*140;z=(rnd()-.5)*140}while((Math.abs(x)<9&&Math.abs(z+2)<11)||Math.hypot(x-PAVX,z-PAVZ)<10||Math.abs(z-riverZ(x))<RIVW+4||(Math.abs(x)<5&&Math.abs(z-BZ)<BL+4));tree(x,z,.9+rnd()*.8,true)}
 const rockG=new THREE.DodecahedronGeometry(1,0),rockM=new THREE.MeshLambertMaterial({color:0x8794a8,flatShading:true});
-for(let i=0;i<16;i++){const x=(rnd()-.5)*130,z=(rnd()-.5)*130,r=.6+rnd()*.7,b=baseH(x,z);if((Math.abs(x)<9&&Math.abs(z+2)<11)||Math.abs(z-riverZ(x))<RIVW+3)continue;
+for(let i=0;i<16;i++){const x=(rnd()-.5)*130,z=(rnd()-.5)*130,r=.6+rnd()*.7,b=baseH(x,z);if((Math.abs(x)<9&&Math.abs(z+2)<11)||Math.hypot(x-PAVX,z-PAVZ)<10||Math.abs(z-riverZ(x))<RIVW+3)continue;
  const m=new THREE.Mesh(rockG,rockM);m.scale.set(r,r*.7,r);m.position.set(x,b+r*.3,z);m.castShadow=true;scene.add(m);
  const cap=new THREE.Mesh(new THREE.SphereGeometry(r*.8,10,6,0,6.3,0,1.2),capM);cap.position.set(x,b+r*.45,z);scene.add(cap);obst.push({x,z,r:r*.95,br:r,h:b+r*1.1,b})}
 for(let i=0;i<16;i++){const a=i/16*6.28+rnd()*.3,d=280+rnd()*60,h=60+rnd()*60;const m=new THREE.Mesh(new THREE.ConeGeometry(h*1.1,h,7),new THREE.MeshLambertMaterial({color:0xe9f1fa,flatShading:true}));m.position.set(Math.cos(a)*d,h/2-2,Math.sin(a)*d);scene.add(m)}
@@ -373,8 +378,30 @@ let iceTold=false,crouch=false,touchCrouch=false,third=false,camDist=0,meK=null;
 P.pos.set((Math.random()-.5)*10,0,-6+Math.random()*8);P.pos.y=floorBelow(P.pos.x,P.pos.z,7);
 
 /* ---- digging and piling snow ---- */
-for(let k=0;k<NX;k++)for(let i=0;i<NX;i++){const x=i*SP-W/2,z=k*SP-W/2;if(i<3||k<3||i>NX-4||k>NX-4)colLock[k*NX+i]=1;else if((Math.abs(z-riverZ(x))<RIVW+.6&&Math.abs(x)<ICEX+1)||(Math.abs(x)<3.2&&Math.abs(z-BZ)<BL+2))colLock[k*NX+i]=1;else for(const o of obst)if((x-o.x)**2+(z-o.z)**2<(o.r+.8)**2){colLock[k*NX+i]=1;break}}
+for(let k=0;k<NX;k++)for(let i=0;i<NX;i++){const x=i*SP-W/2,z=k*SP-W/2;if(i<3||k<3||i>NX-4||k>NX-4)colLock[k*NX+i]=1;else if(Math.hypot(x-PAVX,z-PAVZ)<6.2)colLock[k*NX+i]=1;else if((Math.abs(z-riverZ(x))<RIVW+.6&&Math.abs(x)<ICEX+1)||(Math.abs(x)<3.2&&Math.abs(z-BZ)<BL+2))colLock[k*NX+i]=1;else for(const o of obst)if((x-o.x)**2+(z-o.z)**2<(o.r+.8)**2){colLock[k*NX+i]=1;break}}
 for(let i=0;i<MC*MC;i++)meshDirty.add(i);
+/* the pavilion: the only place to buy upgrades */
+const pavYaw=Math.atan2(-PAVX,-2-PAVZ),pavR=5.5;let pavStar=null;
+{const g=new THREE.Group(),wood=L(0x8a5a36),dark=L(0x5e3a22),red=L(0xc8371e),gold=new THREE.MeshLambertMaterial({color:0xe8a317,emissive:0x5a3a00}),snowM=L(0xf7fbff),add=(geo,m,x,y,z)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;g.add(o);return o};
+ add(new THREE.CylinderGeometry(5,5.2,.08,8),wood,0,.03,0);
+ for(let i=0;i<8;i++){const a=i/8*Math.PI*2+Math.PI/8,x=Math.cos(a)*4.4,z=Math.sin(a)*4.4;add(new THREE.CylinderGeometry(.14,.16,3.1,8),dark,x,1.55,z);
+  const lamp=new THREE.Mesh(new THREE.SphereGeometry(.13,8,6),new THREE.MeshBasicMaterial({color:0xffd27a}));lamp.position.set(x*.93,2.75,z*.93);g.add(lamp)}
+ add(new THREE.CylinderGeometry(5.9,5.9,.3,8,1,true),gold,0,3.15,0);
+ add(new THREE.ConeGeometry(5.9,2.1,8),red,0,4.35,0);add(new THREE.ConeGeometry(3.1,1.1,8),snowM,0,4.86,0);
+ pavStar=new THREE.Mesh(new THREE.OctahedronGeometry(.42),new THREE.MeshBasicMaterial({color:0xffc53d}));pavStar.position.y=5.85;g.add(pavStar);
+ const beam=new THREE.Mesh(new THREE.CylinderGeometry(.18,.18,40,8,1,true),new THREE.MeshBasicMaterial({color:0xffd27a,transparent:true,opacity:.22,fog:false,depthWrite:false}));beam.position.y=26;g.add(beam);
+ add(new THREE.BoxGeometry(3.2,1,.7),wood,0,.5,-1.2);add(new THREE.BoxGeometry(3.4,.08,.9),dark,0,1.04,-1.2);
+ const sc=document.createElement('canvas');sc.width=512;sc.height=128;{const x=sc.getContext('2d');x.fillStyle='#17304f';x.fillRect(0,0,512,128);x.strokeStyle='#e8a317';x.lineWidth=10;x.strokeRect(5,5,502,118);
+  x.font='800 62px "Baloo 2",system-ui,sans-serif';x.textAlign='center';x.fillStyle='#ffd27a';x.fillText('UPGRADE SHOP',256,86)}
+ const sign=new THREE.Mesh(new THREE.PlaneGeometry(3.2,.8),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(sc),side:THREE.DoubleSide}));sign.position.set(0,2.75,-4.3);g.add(sign);
+ const sm=new THREE.Group();sm.position.set(0,0,-2.3);g.add(sm);const sb=(r,y)=>{const o=new THREE.Mesh(new THREE.SphereGeometry(r,14,10),snowM);o.position.y=y;o.castShadow=true;sm.add(o)};sb(.5,.45);sb(.38,1.15);sb(.28,1.7);
+ const nose=new THREE.Mesh(new THREE.ConeGeometry(.06,.3,8),L(0xff7a2f));nose.rotation.x=Math.PI/2;nose.position.set(0,1.7,.38);sm.add(nose);
+ const hat=new THREE.Mesh(new THREE.CylinderGeometry(.2,.2,.32,12),L(0x17304f));hat.position.y=2.08;sm.add(hat);const brim=new THREE.Mesh(new THREE.CylinderGeometry(.32,.32,.04,14),L(0x17304f));brim.position.y=1.93;sm.add(brim);
+ for(const s of[-1,1]){const e=new THREE.Mesh(new THREE.SphereGeometry(.035,6,4),L(0x111111));e.position.set(s*.1,1.78,.25);sm.add(e)}
+ g.position.set(PAVX,baseH(PAVX,PAVZ),PAVZ);g.rotation.y=pavYaw;scene.add(g);
+ for(let i=0;i<8;i++){const a=i/8*Math.PI*2+Math.PI/8,lx=Math.cos(a)*4.4,lz=Math.sin(a)*4.4,c=Math.cos(pavYaw),s2=Math.sin(pavYaw);obst.push({x:PAVX+lx*c+lz*s2,z:PAVZ-lx*s2+lz*c,r:.22,br:.3,h:3.4,b:0})}
+ {const lx=0,lz=-1.2,c=Math.cos(pavYaw),s2=Math.sin(pavYaw);for(const off of[-1.1,0,1.1]){const ox=off;obst.push({x:PAVX+(lx+ox)*c+lz*s2,z:PAVZ-(lx+ox)*s2+lz*c,r:.45,br:.5,h:1.1,b:0})}}}
+const nearShop=()=>Math.hypot(P.pos.x-PAVX,P.pos.z-PAVZ)<pavR&&Math.abs(P.pos.y-baseH(PAVX,PAVZ))<2;
 /* the frozen river and its bridge */
 {const pts=[],idx=[];let n=0;for(let x=-ICEX;x<=ICEX+.01;x+=1){const zc=riverZ(x);pts.push(x,-1.17,zc-RIVW,x,-1.17,zc+RIVW);if(n){const a=n*2-2;idx.push(a,a+1,a+2,a+1,a+3,a+2)}n++}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));g.setIndex(idx);g.computeVertexNormals();
@@ -696,7 +723,7 @@ function renderShop(){$('coinsTxt').textContent='You have '+coins+' coins. Earn 
   else{bt.textContent=coins>=it.p?'Buy for '+it.p:'Need '+it.p+' coins';bt.disabled=coins<it.p;bt.onclick=()=>buy(it)}
   row.append(b,bt,sp);box.appendChild(row)}}
 function buy(it){if(own[it.k]||coins<it.p)return;coins-=it.p;own[it.k]=true;sfx('pack');toast('You bought the '+it.n.toLowerCase()+'!');if(it.k==='b')blasterOn=true;ammo();saveSoon();renderShop()}
-function openShop(){if(!started)return;modal=true;renderShop();$('shop').classList.remove('hide');if(document.pointerLockElement)document.exitPointerLock();$('sclose').focus()}
+function openShop(){if(!started)return;if(!nearShop()){toast('Upgrades are sold at the pavilion with the red roof and the gold light, next to where you start');return}modal=true;renderShop();$('shop').classList.remove('hide');if(document.pointerLockElement)document.exitPointerLock();$('sclose').focus()}
 function closeShop(){modal=false;$('shop').classList.add('hide')}
 function toggleBlaster(){if(!own.b){toast('Buy the snow blaster in the upgrade shop (U)');return}blasterOn=!blasterOn;toast(blasterOn?'Snow blaster ready! Hold to fire':'Back to throwing by hand')}
 $('shbtn').onclick=openShop;$('sclose').onclick=closeShop;
@@ -735,7 +762,7 @@ addEventListener('visibilitychange',()=>{if(document.hidden&&started)saveMe()});
 addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()});
 
 /* ---- main loop ---- */
-let tFlush=0,last=performance.now(),time=0,fadeT=0,lastUp=0,slowT=0,lastX=P.pos.x,lastZ=P.pos.z;
+let lastNear=null,tFlush=0,last=performance.now(),time=0,fadeT=0,lastUp=0,slowT=0,lastX=P.pos.x,lastZ=P.pos.z;
 function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;time+=dt;
  if(playing)player(dt);
  for(const r of remotes.values()){const k=r.k,ox=k.pos.x,oz=k.pos.z;if(r.tx!==undefined){const far=Math.hypot(r.tx-k.pos.x,r.tz-k.pos.z)>8,a=far?1:Math.min(1,dt*10);
@@ -752,6 +779,7 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
  if(tipT>0){tipT-=dt;if(tipT<=0)$('tip').classList.remove('show')}
  dTime+=dt;fadeT+=dt;if(fadeT>1){fadeT=0;fadeDecals()}
  if(room&&started&&(now-lastPush>(pushDue?60:110))&&(pushDue||Math.abs(P.pos.x-lastX)+Math.abs(P.pos.z-lastZ)>.01||playing)){lastX=P.pos.x;lastZ=P.pos.z;pushPresence()}
+ {const ns=started&&!modal&&nearShop();$('nearShop').classList.toggle('on',ns);if(ns!==lastNear){lastNear=ns;$('shbtn').textContent=ns?'Open the shop (U)':'Shop: go to the pavilion'}}if(pavStar)pavStar.rotation.y+=dt*1.5;
  slowT+=dt;if(slowT>.5){slowT=0;board();ammo();syncOffSleds();if(started&&(Math.hypot(P.pos.x-svX,P.pos.z-svZ)>2||(S&&Math.hypot(S.x-svSX,S.z-svSZ)>1)))saveDue=true}
  if(saveDue&&now-lastSave>3000)saveMe();
  if(started){const eye=P.pos.y+(onSled?1:crouch?.95:1.55)+Math.sin(bob)*.04;cam.rotation.set(pitch,yaw,0);
