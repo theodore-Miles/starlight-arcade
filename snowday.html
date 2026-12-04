@@ -55,6 +55,12 @@ button{font-family:inherit}
  radial-gradient(circle at 58% 44%,#fff 0 8%,transparent 8.5%),radial-gradient(circle at 50% 60%,rgba(255,255,255,.9) 0 18%,transparent 18.5%),
  radial-gradient(circle at 65% 62%,#fff 0 6%,transparent 6.5%),rgba(255,255,255,.25)}
 #splat.on{opacity:1;transition:none}
+#frost{inset:0;opacity:0;transition:opacity .25s;background:radial-gradient(ellipse at center,rgba(190,230,255,0) 35%,rgba(160,215,255,.75) 100%);box-shadow:inset 0 0 80px 30px rgba(220,245,255,.9)}
+#globeTip{top:14px;left:50%;transform:translateX(-50%);font-weight:800;font-size:17px;background:#9fd8ff;display:none;white-space:nowrap}
+#globeTip kbd{font:inherit;background:var(--ink);color:#fff;border-radius:6px;padding:0 6px}
+#globeTip.on{display:block}
+@media (pointer:coarse){#globeTip kbd{display:none}}
+@media(max-width:600px){#globeTip{top:auto;bottom:220px;font-size:14px}}
 @media(max-width:980px){#keys{display:none}}
 @media(max-width:600px){#board{min-width:120px}.row{font-size:13px}#ammo b{font-size:22px}#winter{bottom:auto;top:96px;max-width:170px}}
 </style>
@@ -66,6 +72,8 @@ button{font-family:inherit}
 <div class="hud pill" id="keys"><kbd>E</kbd>hold to dig &nbsp;<kbd>Click</kbd>throw &nbsp;<kbd>B</kbd>hold to pile snow &nbsp;<kbd>C</kbd>crouch &nbsp;<kbd>P</kbd>camera &nbsp;<kbd>G</kbd>sled &nbsp;<kbd>L</kbd>load sled &nbsp;<kbd>T</kbd>thrower &nbsp;<kbd>Space</kbd>jump &nbsp;<kbd>V</kbd>vote</div>
 <div class="hud pill" id="winter"><b id="wname">Winter 1</b><span id="net">Connecting…</span><span id="vcount"></span><button id="shbtn">Upgrade shop (U)</button><button id="vbtn">Vote for a new winter</button></div>
 <div class="hud" id="splat"></div>
+<div class="hud" id="frost"></div>
+<div class="hud pill" id="globeTip">Hide your snow globe! Walk somewhere sneaky and press <kbd>H</kbd></div>
 
 <style>
 .ov{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:16px;background:linear-gradient(180deg,rgba(23,48,79,.35),rgba(23,48,79,.6));overflow:auto}
@@ -104,7 +112,8 @@ button{font-family:inherit}
   <kbd>Space</kbd><span>jump (climb on forts!)</span>
   <kbd>Hold C</kbd><span>crouch to sneak and fit through low tunnels</span>
   <kbd>P</kbd><span>switch between seeing through your eyes and seeing yourself from behind</span>
-  <kbd>U</kbd><span>open the upgrade shop. You have to be inside the pavilion (red roof, gold light) to shop. Dig snow and splat players to earn coins, then buy a sled, skates, a snowball shooter or a snow blaster</span>
+  <kbd>H</kbd><span>hide your snow globe. You must put it down before you can dig, pile or throw. You're a bit faster near it. If someone finds it, you lose everything and start over</span>
+  <kbd>U</kbd><span>open the upgrade shop. You have to be inside the pavilion (red roof, gold light) to shop. Find other players' snow globes to earn coins (50 each), then buy a sled, skates, a snowball shooter or a snow blaster</span>
   <kbd>G</kbd><span>(sled) hop on or off your sled. Hop off and it stays parked where you left it</span>
   <kbd>Hold L</kbd><span>next to your sled: load your snowballs onto it (up to 30). On it or next to it, your throws use the sled's snowballs first</span>
   <kbd>X</kbd><span>(snow blaster) switch between your hands and the blaster. Hold the mouse button to fire fast</span>
@@ -116,7 +125,7 @@ button{font-family:inherit}
   <kbd>Right thumb</kbd><span>drag to look, tap to throw</span>
   <kbd>Buttons</kbd><span>Dig, Pile, Crouch, View, Shop, Sled, Load, Thrower, Jump</span>
  </div>
- <p class="note" id="snote">Share this page so friends can join. Explore the hills, cross the bridge, and slip and slide on the frozen river!</p>
+ <p class="note" id="snote">Hide your snow globe, then hunt for everyone else's! Get hit by a snowball and you're frozen for a second.</p>
  <button id="play" class="big">Let's play!</button>
 </div></div>
 <style>
@@ -151,7 +160,7 @@ button{font-family:inherit}
 #tb button[data-a=throw]{background:var(--red);color:#fff}
 </style>
 <div id="touch"><div id="joy"><div id="knob"></div></div>
- <div id="tb"><button data-a="scoop">Dig</button><button data-a="build">Pile</button><button data-a="crouch">Crouch</button><button data-a="view">View</button><button data-a="shop">Shop</button><button data-a="sled">Sled</button><button data-a="load">Load</button><button data-a="tower">Thrower</button><button data-a="jump">Jump</button><button data-a="throw">Throw</button></div></div>
+ <div id="tb"><button data-a="scoop">Dig</button><button data-a="build">Pile</button><button data-a="crouch">Crouch</button><button data-a="view">View</button><button data-a="globe">Hide globe</button><button data-a="shop">Shop</button><button data-a="sled">Sled</button><button data-a="load">Load</button><button data-a="tower">Thrower</button><button data-a="jump">Jump</button><button data-a="throw">Throw</button></div></div>
 
 <script>
 // ======================================================================
@@ -445,7 +454,7 @@ const balls=[],puffs=[],puffGeo=new THREE.SphereGeometry(.05,5,4);
 function puff(p,n=8){for(let i=0;i<n;i++){const m=new THREE.Mesh(puffGeo,ballMat);m.position.copy(p);scene.add(m);puffs.push({m,v:new THREE.Vector3((Math.random()-.5)*4,Math.random()*3,(Math.random()-.5)*4),life:.4+Math.random()*.4})}}
 function spawnBall(owner,peer,p,v){const m=new THREE.Mesh(ballGeo,ballMat);m.position.copy(p);m.castShadow=true;scene.add(m);balls.push({m,v,owner,peer,life:5})}
 function hitMe(b){P.kx=b.v.x/(Math.hypot(b.v.x,b.v.z)||1)*3;P.kz=b.v.z/(Math.hypot(b.v.x,b.v.z)||1)*3;sfx('splat');
- const s=$('splat');s.classList.add('on');requestAnimationFrame(()=>requestAnimationFrame(()=>s.classList.remove('on')));toast(b.owner.nick+' got you! SPLAT!');
+ const s=$('splat');s.classList.add('on');requestAnimationFrame(()=>requestAnimationFrame(()=>s.classList.remove('on')));freezeUntil=Date.now()+(own.h?400:1000);ls.set('sd-frz',freezeUntil);toast('You were hit by '+b.owner.nick+'! Frozen!');
  myHl.push({id:++hlSeq,by:b.peer});if(myHl.length>6)myHl.shift();pushSoon()}
 function updBalls(dt){for(let i=balls.length-1;i>=0;i--){const b=balls[i],p=b.m.position;b.v.y-=G*dt;p.addScaledVector(b.v,dt);b.life-=dt;let done=false;
  const near=k=>{const dx=p.x-k.pos.x,dz=p.z-k.pos.z;return dx*dx+dz*dz<.2&&p.y>k.pos.y&&p.y<k.pos.y+1.75};
@@ -487,7 +496,7 @@ let yaw=0,pitch=0,playing=false,started=false,usedLock=false,locked=false,scoopT
 const blMesh=new THREE.Group();{const body=new THREE.Mesh(new THREE.BoxGeometry(.12,.13,.34),L(0x2f8fd8)),tube=new THREE.Mesh(new THREE.CylinderGeometry(.05,.06,.34,12),L(0xdfe9f3)),grip=new THREE.Mesh(new THREE.BoxGeometry(.07,.16,.08),L(0x17304f)),hop=new THREE.Mesh(new THREE.SphereGeometry(.08,10,8),L(0xffffff));
  tube.rotation.x=Math.PI/2;tube.position.z=-.3;grip.position.set(0,-.12,.08);hop.position.set(0,.11,.02);blMesh.add(body,tube,grip,hop)}blMesh.position.set(.3,-.3,-.62);blMesh.visible=false;cam.add(blMesh);
 const held=new THREE.Mesh(new THREE.SphereGeometry(.085,14,10),ballMat);held.position.set(.32,-.28,-.6);cam.add(held);
-function doThrow(fast){if(!playing||(!fast&&P.cool>0))return;const fromSled=nearMySled()&&S.load>0;if(!fromSled&&P.snow<1){toast('No snowballs! Hold E to scoop snow');return}
+function doThrow(fast){if(!playing||(!fast&&P.cool>0))return;if(frozenNow()){toast("You're frozen! Wait a moment");return}if(needGlobe())return;const fromSled=nearMySled()&&S.load>0;if(!fromSled&&P.snow<1){toast('No snowballs! Hold E to scoop snow');return}
  const dir=new THREE.Vector3(0,0,-1).applyQuaternion(cam.quaternion),p=cam.position.clone().addScaledVector(dir,camDist+.5);p.y-=.1;if(meK)meK.throwT=.35;
  if(fast){dir.x+=(Math.random()-.5)*.05;dir.y+=(Math.random()-.5)*.04;dir.z+=(Math.random()-.5)*.05;dir.normalize()}const v=dir.multiplyScalar(fast?31:24);v.y+=fast?1.5:2.5;spawnBall(P,myPeer,p,v);if(fromSled)S.load--;else P.snow--;P.cool=fast?.12:.35;sfx('whoosh');
  const r3=a=>Math.round(a*100)/100;myTh.push({id:++thSeq,p:[r3(p.x),r3(p.y),r3(p.z)],v:[r3(v.x),r3(v.y),r3(v.z)]});if(myTh.length>6)myTh.shift();pushSoon();ammo();saveSoon()}
@@ -495,10 +504,10 @@ function doBuild(){if(!playing)return;if(P.snow<1){toast('You need snow to build
  if(!editable(a)){toast("Can't pile snow there");return}if(!myEdit(a.x-a.dir.x*.5,a.y-a.dir.y*.5,a.z-a.dir.z*.5,.4)){toast("Can't pile any higher here");return}
  P.snow--;sfx('pack');ammo();saveSoon()}
 function jump(){if(playing&&P.onGround)P.vy=5.6}
-function player(dt){P.cool-=dt;let ix=joyV.x,iz=joyV.y;
- if(!modal){if(keys.KeyW||keys.ArrowUp)iz-=1;if(keys.KeyS||keys.ArrowDown)iz+=1;if(keys.KeyA||keys.ArrowLeft)ix-=1;if(keys.KeyD||keys.ArrowRight)ix+=1}
+function player(dt){P.cool-=dt;const fr=frozenNow();let ix=fr?0:joyV.x,iz=fr?0:joyV.y;
+ if(!modal&&!fr){if(keys.KeyW||keys.ArrowUp)iz-=1;if(keys.KeyS||keys.ArrowDown)iz+=1;if(keys.KeyA||keys.ArrowLeft)ix-=1;if(keys.KeyD||keys.ArrowRight)ix+=1}
  const m=Math.hypot(ix,iz);if(m>1){ix/=m;iz/=m}if(!modal&&(keys.KeyC||touchCrouch)&&!onSled)crouch=true;else if(crouch&&!solidAll(P.pos.x,P.pos.y+1.65,P.pos.z))crouch=false;
- const sp=(keys.ShiftLeft||keys.ShiftRight?6.5:4.2)*(scoopT>0?.3:1)*(crouch?.5:1);
+ const sp=(keys.ShiftLeft||keys.ShiftRight?6.5:4.2)*(scoopT>0?.3:1)*(crouch?.5:1)*(myGlobe&&Math.hypot(P.pos.x-myGlobe.x,P.pos.z-myGlobe.z)<10?1.3:1);
  const fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw);
  const ice=P.onGround&&P.pos.y<-1&&onIce(P.pos.x,P.pos.z);if(!ice)iceTold=false;
  if(onSled){sledMove(dt);bob*=.9}
@@ -506,13 +515,13 @@ function player(dt){P.cool-=dt;let ix=joyV.x,iz=joyV.y;
   if(P.ivx&&!tryPos(P.pos.x+P.ivx*dt,P.pos.z,P.ivx,0))P.ivx*=-.3;if(P.ivz&&!tryPos(P.pos.x,P.pos.z+P.ivz*dt,0,P.ivz))P.ivz*=-.3;
   bob=Math.hypot(P.ivx,P.ivz)>.5?bob+dt*3:bob*.9;if(!iceTold){iceTold=true;toast(own.k?'Skates on! Zoom across the ice!':'Whoa! The ice is slippery! (Ice skates in the shop help)')}}
  else{if(m)moveMe((-fx*iz+rx*ix)*sp*dt,(-fz*iz+rz*ix)*sp*dt);P.ivx=m?(-fx*iz+rx*ix)*sp:0;P.ivz=m?(-fz*iz+rz*ix)*sp:0;bob=m&&P.onGround?bob+dt*sp*2.4:bob*.9}
- if((keys.KeyE||touchScoop)&&!modal&&scoopT<=0&&!onSled){if(P.snow>=MAXSNOW&&!(nearMySled()&&S.load<SLEDMAX))toast(S?'Your arms are full! Press L next to your sled to load it':'Your arms are full!');else if(!P.onGround)toast('Land first, then dig');else scoopT=.4}
+ if((keys.KeyE||touchScoop)&&!modal&&!fr&&scoopT<=0&&!onSled&&!needGlobe()){if(P.snow>=MAXSNOW&&!(nearMySled()&&S.load<SLEDMAX))toast(S?'Your arms are full! Press L next to your sled to load it':'Your arms are full!');else if(!P.onGround)toast('Land first, then dig');else scoopT=.4}
  if(scoopT>0){scoopT-=dt;if(scoopT<=0){const a=aimPoint();if(!a)toast('Point the ring at some snow');else if(!editable(a))toast("Can't dig there");
-  else if(!myEdit(a.x+a.dir.x*.35,a.y+a.dir.y*.35,a.z+a.dir.z*.35,-.45))toast("Can't dig any deeper here");else{coins++;if(P.snow>=MAXSNOW&&nearMySled())S.load++;else P.snow++;puff(new THREE.Vector3(a.x,a.y,a.z),6);sfx('pack');ammo();saveSoon()}}}
- if(blasterOn&&!modal&&(mouseHeld||keys.KeyF||touchFire)){fireT-=dt;if(fireT<=0){fireT=.13;doThrow(true)}}else fireT=0;
- if((keys.KeyL||touchLoad)&&!modal){loadT-=dt;if(loadT<=0){loadT=.15;if(!S)toast('Press G to get your sled first');else if(!nearMySled())toast('Go next to your sled to load it');
+  else if(!myEdit(a.x+a.dir.x*.35,a.y+a.dir.y*.35,a.z+a.dir.z*.35,-.45))toast("Can't dig any deeper here");else{if(P.snow>=MAXSNOW&&nearMySled())S.load++;else P.snow++;puff(new THREE.Vector3(a.x,a.y,a.z),6);sfx('pack');ammo();saveSoon()}}}
+ if(blasterOn&&!modal&&!fr&&myGlobe&&(mouseHeld||keys.KeyF||touchFire)){fireT-=dt;if(fireT<=0){fireT=.13;doThrow(true)}}else fireT=0;
+ if((keys.KeyL||touchLoad)&&!modal&&!fr){loadT-=dt;if(loadT<=0){loadT=.15;if(!S)toast('Press G to get your sled first');else if(!nearMySled())toast('Go next to your sled to load it');
    else if(P.snow<1)toast('No snowballs to load. Dig some!');else if(S.load>=SLEDMAX)toast('Your sled is full!');else{P.snow--;S.load++;sfx('pack');ammo();saveSoon();pushSoon()}}}else loadT=0;
- if((keys.KeyB||keys.KeyQ||touchBuild)&&!modal&&!onSled){buildT-=dt;if(buildT<=0){buildT=.22;doBuild()}}else buildT=0;
+ if((keys.KeyB||keys.KeyQ||touchBuild)&&!modal&&!fr&&!onSled&&myGlobe){buildT-=dt;if(buildT<=0){buildT=.22;doBuild()}}else buildT=0;
  const fl=floorAt(P.pos.x,P.pos.z,P.pos.y+.45);P.vy-=G*dt;let ny=P.pos.y+P.vy*dt;if(P.vy>0&&solidAll(P.pos.x,ny+(crouch?1.15:1.75),P.pos.z)){P.vy=0;ny=P.pos.y}
  if(onSled&&P.onGround&&P.vy<=0&&ny>fl&&ny-fl<.3)ny=fl;
  if(ny<=fl){ny=fl;P.vy=0;P.onGround=true}else P.onGround=false;P.pos.y=ny;{let n=0;while(solid(P.pos.x,P.pos.y+.3,P.pos.z)&&n++<80)P.pos.y+=.1}
@@ -543,7 +552,7 @@ const okNum=(v,lim)=>typeof v==='number'&&isFinite(v)&&Math.abs(v)<=lim;
 function pushSoon(){pushDue=true}
 function saveSoon(){saveDue=true}
 function pushPresence(){if(!room)return;const r2=a=>Math.round(a*100)/100;lastPush=performance.now();pushDue=false;
- room.presence({on:started,n:myName(),ci:colorIdx,u:uid,x:r2(P.pos.x),y:r2(P.pos.y),z:r2(P.pos.z),yw:r2(yaw),s:P.snow,h:P.hits,sc:scoopT>0,w:myVote,wi:winter,sv:canSave,th:myTh,hl:myHl,ac:myAc,gv:myGv,sl:onSled?1:0,cr:crouch?1:0,sd:S?{x:r2(S.x),y:r2(S.y),z:r2(S.z),a:r2(S.a),l:S.load}:null,tw:myThrowers.map(t=>({id:t.id,x:t.x,y:t.y,z:t.z,a:t.a}))}).catch(()=>{})}
+ room.presence({on:started,n:myName(),ci:colorIdx,u:uid,x:r2(P.pos.x),y:r2(P.pos.y),z:r2(P.pos.z),yw:r2(yaw),s:P.snow,h:P.hits,sc:scoopT>0,w:myVote,wi:winter,sv:canSave,th:myTh,hl:myHl,ac:myAc,gv:myGv,cp:myCp,fz:frozenNow()?1:0,gl:myGlobe,sl:onSled?1:0,cr:crouch?1:0,sd:S?{x:r2(S.x),y:r2(S.y),z:r2(S.z),a:r2(S.a),l:S.load}:null,tw:myThrowers.map(t=>({id:t.id,x:t.x,y:t.y,z:t.z,a:t.a}))}).catch(()=>{})}
 function writeFailed(e){if(e&&e.code==='invalid_argument'){canSave=false;netNote="Can't save: ask the owner to give you edit access";status();pushSoon()}}
 async function saveMe(){if(!db||!canSave||!uid||saveBusy||!started)return;saveBusy=true;saveDue=false;lastSave=performance.now();svX=P.pos.x;svZ=P.pos.z;if(S){svSX=S.x;svSZ=S.z}
  try{await db.doc('winters/'+winter+'/players/'+uid).set({n:myName(),c:colorIdx,hits:P.hits,snow:P.snow,coins,own:{s:!!own.s,k:!!own.k,t:!!own.t,b:!!own.b},x:Math.round(P.pos.x*10)/10,z:Math.round(P.pos.z*10)/10,sled:S?{x:Math.round(S.x*10)/10,y:Math.round(S.y*10)/10,z:Math.round(S.z*10)/10,a:Math.round(S.a*100)/100,l:S.load}:null})}catch(e){writeFailed(e)}saveBusy=false}
@@ -556,17 +565,21 @@ function voteUI(){const{y,n}=votes();$('vcount').textContent=y?y+' of '+n+' vote
  $('vstat').textContent=y+' of '+n+(n===1?' player has':' players have')+' voted yes.'+(n===1?' You are the only one here, so your vote decides.':'');
  $('vyes').textContent=myVote===winter?'Take back my vote':'Vote yes'}
 function checkVotes(){voteUI();const{y,n}=votes();if(!started||n<1||y<n||resetFor===winter)return;
- if(db){if(!canSave)return;resetFor=winter;const old=winter,oldCells=[...knownChunks].map(id=>'winters/'+old+'/snow2/'+id),oldPl=[...saved.keys()].map(id=>'winters/'+old+'/players/'+id).concat([...dbThrowers.keys()].map(id=>'winters/'+old+'/throwers/'+id));
+ if(db){if(!canSave)return;resetFor=winter;const old=winter,oldCells=[...knownChunks].map(id=>'winters/'+old+'/snow2/'+id),oldPl=[...saved.keys()].map(id=>'winters/'+old+'/players/'+id).concat([...saved.keys()].map(id=>'winters/'+old+'/globes/'+id)).concat([...dbThrowers.keys()].map(id=>'winters/'+old+'/throwers/'+id));
   db.doc('world/state').set({winter:old+1}).then(async()=>{for(const p of [...oldCells,...oldPl]){try{await db.doc(p).delete()}catch(e){}await new Promise(r=>setTimeout(r,120))}}).catch(e=>{resetFor=0;writeFailed(e)})}
  else{resetFor=winter;setWinter(winter+1)}}
 function setWinter(w){const changed=winterKnown&&w!==winter;winter=w;winterKnown=true;for(const u of unsubs)u();unsubs=[];saved.clear();restored=false;thrRestored=false;
- if(changed){resetSnow();clearDecals();coins=0;own={};blasterOn=false;closeShop();S=null;onSled=false;if(mySled){scene.remove(mySled);mySled=null}myThrowers=[];dbThrowers.clear();syncThrowers();P.hits=0;P.snow=3;myVote=null;myAc.length=0;toast('A brand new winter has begun!');ammo();pushSoon()}
+ if(changed){resetSnow();clearDecals();myGlobe=null;dbGlobes.clear();capturedKeys.clear();coins=0;own={};blasterOn=false;closeShop();S=null;onSled=false;if(mySled){scene.remove(mySled);mySled=null}myThrowers=[];dbThrowers.clear();syncThrowers();P.hits=0;P.snow=3;myVote=null;myAc.length=0;toast('A brand new winter has begun!');ammo();pushSoon()}
  if(db){const err=()=>{netNote='Saved game unavailable right now';status()};
   unsubs.push(db.collection('winters/'+w+'/snow2').onSnapshot(q=>{for(const ch of q.docChanges()){if(ch.type==='removed')continue;knownChunks.add(ch.doc.id);applySnow(ch.doc.data()||{})}},err));
+  unsubs.push(db.collection('winters/'+w+'/globes').onSnapshot(q=>{dbGlobes.clear();for(const d of q.docs){const v=d.data()||{};
+    if(d.id===uid){if(v.cap===1&&typeof v.ck==='string'&&!handled.has(v.ck)&&(myGlobe||!started))loseAll(String(v.byn||'Someone').slice(0,12),v.ck);
+     else if(v.placed&&!v.cap&&!myGlobe&&okNum(v.x,HALF)&&okNum(v.z,HALF)&&okNum(v.y,10))myGlobe={x:v.x,y:v.y,z:v.z};continue}
+    if(v.placed&&!v.cap&&okNum(v.x,HALF)&&okNum(v.z,HALF)&&okNum(v.y,10))dbGlobes.set(d.id,{x:v.x,y:v.y,z:v.z,ci:(v.ci|0)>=0&&(v.ci|0)<8?v.ci|0:0,n:String(v.n||'Snowkid').slice(0,12),u:d.id})}syncGlobes()},err));
   unsubs.push(db.collection('winters/'+w+'/throwers').onSnapshot(q=>{dbThrowers.clear();for(const d of q.docs){const v=d.data()||{};if(okNum(v.x,HALF)&&okNum(v.z,HALF)&&okNum(v.y,10))dbThrowers.set(d.id,{x:v.x,y:v.y,z:v.z,ci:(v.ci|0)>=0&&(v.ci|0)<8?v.ci|0:0,n:String(v.n||'Snowkid').slice(0,12),u:String(v.u||'')})}
-   if(!thrRestored&&!q.metadata.fromCache){thrRestored=true;for(const [id,v] of dbThrowers)if(v.u===uid&&(own.t=true)&&!myThrowers.some(t=>t.id===id)&&myThrowers.length<3)myThrowers.push({id,x:v.x,y:v.y,z:v.z,a:0})}syncThrowers()},err));
+   if(!thrRestored&&!q.metadata.fromCache){thrRestored=true;for(const [id,v] of dbThrowers)if(!penalized&&v.u===uid&&(own.t=true)&&!myThrowers.some(t=>t.id===id)&&myThrowers.length<3)myThrowers.push({id,x:v.x,y:v.y,z:v.z,a:0})}syncThrowers()},err));
   unsubs.push(db.collection('winters/'+w+'/players').onSnapshot(q=>{saved.clear();for(const d of q.docs)saved.set(d.id,d.data());
-   if(!restored&&!q.metadata.fromCache){restored=true;const me=uid&&saved.get(uid);if(me&&!changed){if(okNum(me.hits,1e6))P.hits=Math.max(P.hits,me.hits|0);if(okNum(me.snow,99))P.snow=Math.min(MAXSNOW,me.snow|0);if(okNum(me.coins,1e7))coins=Math.max(coins,me.coins|0);if(me.own&&typeof me.own==='object')for(const k of['s','k','t','b'])if(me.own[k]===true)own[k]=true;if(me.sled)own.s=true;const ms=me.sled;if(!S&&ms&&okNum(ms.x,HALF)&&okNum(ms.z,HALF)&&okNum(ms.y,10)){S={x:ms.x,y:floorAt(ms.x,ms.z,ms.y+.5),z:ms.z,a:okNum(ms.a,1e4)?ms.a:0,vx:0,vz:0,load:Math.max(0,Math.min(SLEDMAX,ms.l|0))};mySled=makeSled(colorIdx)}
+   if(!restored&&!q.metadata.fromCache){restored=true;const me=uid&&saved.get(uid);if(me&&!changed&&!penalized){if(okNum(me.hits,1e6))P.hits=Math.max(P.hits,me.hits|0);if(okNum(me.snow,99))P.snow=Math.min(MAXSNOW,me.snow|0);if(okNum(me.coins,1e7))coins=Math.max(coins,me.coins|0);if(me.own&&typeof me.own==='object')for(const k of['s','k','t','b'])if(me.own[k]===true)own[k]=true;if(me.sled)own.s=true;const ms=me.sled;if(!S&&ms&&okNum(ms.x,HALF)&&okNum(ms.z,HALF)&&okNum(ms.y,10)){S={x:ms.x,y:floorAt(ms.x,ms.z,ms.y+.5),z:ms.z,a:okNum(ms.a,1e4)?ms.a:0,vx:0,vz:0,load:Math.max(0,Math.min(SLEDMAX,ms.l|0))};mySled=makeSled(colorIdx)}
     if(!started&&okNum(me.x,HALF)&&okNum(me.z,HALF)){P.pos.x=me.x;P.pos.z=me.z;P.pos.y=floorAt(me.x,me.z,7.2)}ammo()}}board()},err))}
  status();voteUI();board()}
 const offSleds=new Map();
@@ -580,16 +593,19 @@ function applyPeer(p){const s=p.presence||{};let r=remotes.get(p.peer);
  const name=String(s.n||'Snowkid').slice(0,12),ci=(s.ci|0)>=0&&(s.ci|0)<8?s.ci|0:0;
  const maxId=a=>Array.isArray(a)?a.reduce((m,e)=>Math.max(m,e&&+e.id||0),0):0;
  if(r&&(r.k.nick!==name||r.k.ci!==ci)){const k=r.k;scene.remove(k.mesh);r.k=makeAvatar(name,ci);r.k.pos.copy(k.pos);r.k.yaw=k.yaw;if(r.sled){scene.remove(r.sled);r.sled=null}}
- if(!r){r={peer:p.peer,k:makeAvatar(name,ci),seen:{th:maxId(s.th),hl:maxId(s.hl),ac:maxId(s.ac),gv:maxId(s.gv)}};remotes.set(p.peer,r);if(okNum(s.x,HALF)&&okNum(s.z,HALF))r.k.pos.set(s.x,okNum(s.y,10)?s.y:0,s.z);if(started)toast(name+' joined the snow!')}
+ if(!r){r={peer:p.peer,k:makeAvatar(name,ci),seen:{cp:maxId(s.cp),th:maxId(s.th),hl:maxId(s.hl),ac:maxId(s.ac),gv:maxId(s.gv)}};remotes.set(p.peer,r);if(okNum(s.x,HALF)&&okNum(s.z,HALF))r.k.pos.set(s.x,okNum(s.y,10)?s.y:0,s.z);if(started)toast(name+' joined the snow!')}
  if(okNum(s.x,HALF)&&okNum(s.z,HALF)){r.tx=s.x;r.tz=s.z;r.ty=okNum(s.y,10)?s.y:0}if(okNum(s.yw,1e4))r.tyaw=s.yw;
  r.k.snow=s.s|0;r.k.scoop=!!s.sc;r.h=Math.max(0,s.h|0);r.w=s.w;r.u=typeof s.u==='string'?s.u:(p.by||null);r.sv=!!s.sv;r.sl=!!s.sl;r.k.crouch=!!s.cr;const sd=s.sd;r.sd=sd&&okNum(sd.x,HALF)&&okNum(sd.z,HALF)&&okNum(sd.y,10)&&okNum(sd.a,1e4)?{x:sd.x,y:sd.y,z:sd.z,a:sd.a,l:Math.max(0,Math.min(SLEDMAX,sd.l|0))}:null;
  r.tw=Array.isArray(s.tw)?s.tw.slice(0,3).filter(e=>e&&typeof e.id==='string'&&e.id.length<90&&okNum(e.x,HALF)&&okNum(e.z,HALF)&&okNum(e.y,10)).map(e=>({id:e.id,x:e.x,y:e.y,z:e.z,a:okNum(e.a,1e4)?e.a:0})):null;
  for(const e of Array.isArray(s.th)?s.th:[])if(e&&+e.id>r.seen.th){r.seen.th=+e.id;const a=e.p,v=e.v;
   if(Array.isArray(a)&&Array.isArray(v)&&a.length===3&&v.length===3&&a.every(n=>okNum(n,60))&&v.every(n=>okNum(n,60))){spawnBall(r.k,p.peer,new THREE.Vector3(...a),new THREE.Vector3(...v));if(Math.hypot(a[0]-r.k.pos.x,a[2]-r.k.pos.z)<1.5)r.k.throwT=.35;sfx('whoosh',{x:a[0],z:a[2]})}}
- if(r.seen.gv===undefined)r.seen.gv=maxId(s.gv);
+ if(r.seen.gv===undefined)r.seen.gv=maxId(s.gv);if(r.seen.cp===undefined)r.seen.cp=maxId(s.cp);
+ const gl=s.gl;r.gl=gl&&okNum(gl.x,HALF)&&okNum(gl.z,HALF)&&okNum(gl.y,10)?{x:gl.x,y:gl.y,z:gl.z}:null;r.fz=!!s.fz;
+ for(const e of Array.isArray(s.cp)?s.cp:[])if(e&&+e.id>r.seen.cp){r.seen.cp=+e.id;if(started&&e.u===uid&&myGlobe)loseAll(name,typeof e.ck==='string'?e.ck:null)}
+ syncGlobes();
  for(const e of Array.isArray(s.gv)?s.gv:[])if(e&&+e.id>r.seen.gv){r.seen.gv=+e.id;const n=Math.max(0,Math.min(SLEDMAX,e.n|0));
   if(okNum(e.x,HALF)&&okNum(e.z,HALF)&&okNum(e.y,10))spillFx(e.x,e.y,e.z,n);if(e.to===myPeer&&started&&n>0)grabSpill(n,name)}
- for(const e of Array.isArray(s.hl)?s.hl:[])if(e&&+e.id>r.seen.hl){r.seen.hl=+e.id;if(e.by===myPeer&&started){P.hits++;coins+=10;toast('You splatted '+name+'! +10 coins');saveSoon();pushSoon()}}
+ for(const e of Array.isArray(s.hl)?s.hl:[])if(e&&+e.id>r.seen.hl){r.seen.hl=+e.id;if(e.by===myPeer&&started){P.hits++;toast('You splatted '+name+'!');saveSoon();pushSoon()}}
  syncThrowers();
  if(s.wi===winter)for(const e of Array.isArray(s.ac)?s.ac:[])if(e&&+e.id>r.seen.ac){r.seen.ac=+e.id;if(okNum(e.x,HALF)&&okNum(e.z,HALF)&&okNum(e.y,10)&&okNum(e.d,.6))brush(e.x,e.y,e.z,e.d,!s.sv&&amPersister())}}
 async function net(){if(!window.claude||typeof claude.use!=='function'){$('snote').textContent='This copy plays on your own computer, so nothing is saved and friends cannot join.';status();return}
@@ -619,7 +635,7 @@ function showLoad(g,n){g.userData.balls.forEach((b,i)=>b.visible=i<Math.min(15,n
 const SLEDMAX=30;
 let onSled=false,sledYaw=0,mySled=null,sledStep=0,S=null,loadT=0,touchLoad=false,svSX=0,svSZ=0;const sv={x:0,z:0};
 const nearMySled=()=>!!S&&(onSled||Math.hypot(S.x-P.pos.x,S.z-P.pos.z)<2.4&&Math.abs(S.y-P.pos.y)<1.5);
-function toggleSled(){if(!playing)return;if(!own.s&&!onSled){toast('Buy a sled in the upgrade shop (U)');return}
+function toggleSled(){if(!playing)return;if(frozenNow())return;if(!onSled&&needGlobe())return;if(!own.s&&!onSled){toast('Buy a sled in the upgrade shop (U)');return}
  if(onSled){onSled=false;S.x=P.pos.x;S.y=P.pos.y;S.z=P.pos.z;S.a=sledYaw;S.vx=sv.x*.6;S.vz=sv.z*.6;
   const rx=Math.cos(sledYaw),rz=-Math.sin(sledYaw);if(!tryPos(P.pos.x+rx*.95,P.pos.z+rz*.95,rx,rz))tryPos(P.pos.x-rx*.95,P.pos.z-rz*.95,-rx,-rz);
   toast('You left your sled here. Press G next to it to ride again');pushSoon();saveSoon();return}
@@ -688,7 +704,7 @@ function syncThrowers(){const want=new Map(),online=new Set();
  for(const [id,w] of want){let T=throwers.get(id);if(!T){T={id,ci:w.ci,n:w.n,x:w.x,y:w.y,z:w.z,yaw:0,dmg:0,cool:1+Math.random()*2,m:makeThrower(w.ci,w.n)};throwers.set(id,T)}
   T.mine=w.mine||null;if(!T.mine){T.x=w.x;T.z=w.z;T.y=w.y;if(w.a!==undefined)T.ta=w.a}}}
 function saveThrower(t){if(db&&canSave)db.doc('winters/'+winter+'/throwers/'+t.id).set({x:t.x,y:t.y,z:t.z,ci:colorIdx,n:myName(),u:uid}).catch(writeFailed)}
-function placeThrower(){if(!playing)return;if(!own.t){toast('Buy the snowball shooter in the upgrade shop (U)');return}if(onSled){toast('Hop off your sled first');return}if(myThrowers.length>=3){toast('You can have 3 throwers at a time');return}
+function placeThrower(){if(!playing)return;if(frozenNow()||needGlobe())return;if(!own.t){toast('Buy the snowball shooter in the upgrade shop (U)');return}if(onSled){toast('Hop off your sled first');return}if(myThrowers.length>=3){toast('You can have 3 throwers at a time');return}
  if(P.snow<5){toast('A thrower costs 5 snowballs. Dig more snow!');return}const a=aimPoint();
  if(!a||a.n.y<.6||!editable(a)){toast('Point the ring at flat snow to place a thrower');return}if(Math.hypot(a.x-P.pos.x,a.z-P.pos.z)<1){toast('Too close to you. Aim a little farther');return}
  const r2=v=>Math.round(v*100)/100,t={id:(uid||'me').slice(0,60)+'_'+Math.random().toString(36).slice(2,8),x:r2(a.x),y:r2(a.y),z:r2(a.z),a:yaw};
@@ -711,11 +727,11 @@ function toggleView(){if(!playing)return;third=!third;if(third&&!meK){meK=makeAv
 /* ---- input ---- */
 /* ---- coins and the upgrade shop ---- */
 let coins=0,own={},blasterOn=false,mouseHeld=false,touchFire=false,fireT=0;
-const ITEMS=[{k:'s',n:'Sled',p:25,d:'Ride down hills, park it anywhere and carry up to 30 snowballs. Press G.'},
+const ITEMS=[{k:'h',n:'Hot chocolate',p:30,d:'Warms you up so you thaw out much faster when a snowball freezes you.'},{k:'s',n:'Sled',p:25,d:'Ride down hills, park it anywhere and carry up to 30 snowballs. Press G.'},
  {k:'k',n:'Ice skates',p:40,d:'Zoom super fast across the frozen river and turn easily on the ice.'},
  {k:'t',n:'Snowball shooter',p:60,d:'Place up to 3 automatic shooters (T) that throw at other players. Each one uses 5 snowballs.'},
  {k:'b',n:'Snow blaster',p:80,d:'A hand-held blaster that fires snowballs really fast. Hold the mouse button. X switches between it and your hands.'}];
-function renderShop(){$('coinsTxt').textContent='You have '+coins+' coins. Earn 1 coin for each scoop of snow you dig and 10 coins for each player you splat.';
+function renderShop(){$('coinsTxt').textContent='You have '+coins+' coins. Earn 50 coins for each snow globe you find. If someone finds yours, you lose everything!';
  const box=$('items');box.textContent='';for(const it of ITEMS){const row=document.createElement('div');row.className='item'+(own[it.k]?' own':'');const b=document.createElement('b');b.textContent=it.n;
   const sp=document.createElement('span');sp.textContent=it.d;const bt=document.createElement('button');
   if(own[it.k]&&it.k==='b'){bt.textContent=blasterOn?'Use hands':'Use blaster';bt.className='use';bt.onclick=()=>{toggleBlaster();renderShop()}}
@@ -727,13 +743,52 @@ function openShop(){if(!started)return;if(!nearShop()){toast('Upgrades are sold 
 function closeShop(){modal=false;$('shop').classList.add('hide')}
 function toggleBlaster(){if(!own.b){toast('Buy the snow blaster in the upgrade shop (U)');return}blasterOn=!blasterOn;toast(blasterOn?'Snow blaster ready! Hold to fire':'Back to throwing by hand')}
 $('shbtn').onclick=openShop;$('sclose').onclick=closeShop;
+/* ---- snow globes: hide yours, hunt everyone else's ---- */
+let penalized=false,myGlobe=null,cpSeq=0,freezeUntil=+(ls.get('sd-frz')||0)||0;const myCp=[],globes=new Map(),dbGlobes=new Map(),capturedKeys=new Set();
+const handled=new Set((ls.get('sd-hck')||'').split(',').filter(Boolean));
+const frozenNow=()=>Date.now()<freezeUntil;
+function makeGlobe(ci){const g=new THREE.Group();const base=new THREE.Mesh(new THREE.CylinderGeometry(.3,.36,.22,16),L(PAL[ci]));base.position.y=.11;base.castShadow=true;g.add(base);
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(.3,.035,8,20),L(0xe8a317));ring.rotation.x=Math.PI/2;ring.position.y=.22;g.add(ring);
+ const glass=new THREE.Mesh(new THREE.SphereGeometry(.36,20,14),new THREE.MeshPhongMaterial({color:0xdff3ff,specular:0xffffff,shininess:100,transparent:true,opacity:.38,depthWrite:false}));glass.position.y=.55;g.add(glass);
+ const tr=new THREE.Mesh(new THREE.ConeGeometry(.1,.26,8),L(0x2f5d4a));tr.position.set(.08,.4,0);g.add(tr);const sm=new THREE.Mesh(new THREE.SphereGeometry(.07,10,8),L(0xffffff));sm.position.set(-.08,.33,.03);g.add(sm);
+ const sh=new THREE.Mesh(new THREE.SphereGeometry(.05,10,8),L(0xffffff));sh.position.set(-.08,.43,.03);g.add(sh);
+ scene.add(g);return g}
+const gkey=(u,x,z)=>u+':'+Math.round(x*10)+','+Math.round(z*10);
+function syncGlobes(){const want=new Map(),online=new Set();
+ for(const r of remotes.values())if(r.u){online.add(r.u);if(r.gl)want.set(r.u,{x:r.gl.x,y:r.gl.y,z:r.gl.z,ci:r.k.ci,n:r.k.nick,u:r.u})}
+ for(const [id,d] of dbGlobes)if(id!==uid&&!online.has(id))want.set(id,d);
+ for(const [id,w] of [...want])if(capturedKeys.has(gkey(id,w.x,w.z)))want.delete(id);
+ if(myGlobe)want.set('__me',{x:myGlobe.x,y:myGlobe.y,z:myGlobe.z,ci:colorIdx,n:myName(),u:uid,mine:true});
+ for(const [id,G] of globes){const w=want.get(id);if(!w||w.x!==G.x||w.z!==G.z||w.ci!==G.ci){scene.remove(G.m);globes.delete(id)}}
+ for(const [id,w] of want)if(!globes.has(id)){const m=makeGlobe(w.ci);m.position.set(w.x,w.y,w.z);globes.set(id,{...w,m})}}
+function placeGlobe(){if(!playing)return;if(myGlobe){toast('Your snow globe is already hidden. Protect it!');return}if(!P.onGround||onSled){toast('Stand on the ground to put down your snow globe');return}
+ if(Math.hypot(P.pos.x,P.pos.z+2)<14||Math.hypot(P.pos.x-PAVX,P.pos.z-PAVZ)<10){toast('Too close to the start. Hide it somewhere sneakier!');return}
+ for(const G of globes.values())if(Math.hypot(G.x-P.pos.x,G.z-P.pos.z)<4){toast("Too close to someone else's snow globe");return}
+ const r2=v=>Math.round(v*100)/100;myGlobe={x:r2(P.pos.x),y:r2(P.pos.y),z:r2(P.pos.z)};
+ if(db&&canSave)db.doc('winters/'+winter+'/globes/'+uid).set({x:myGlobe.x,y:myGlobe.y,z:myGlobe.z,ci:colorIdx,n:myName(),u:uid,placed:true,cap:0}).catch(writeFailed);
+ syncGlobes();pushSoon();saveSoon();sfx('pack');toast("Snow globe hidden! Now go find other players' globes. You're faster near yours")}
+function needGlobe(){if(myGlobe)return false;toast('First hide your snow globe somewhere! Walk to a sneaky spot and press H');return true}
+function capture(G){const ck=uid+'-'+Date.now().toString(36);capturedKeys.add(gkey(G.u,G.x,G.z));coins+=50;toast('You found '+G.n+"'s snow globe! +50 coins");sfx('pack');puff(new THREE.Vector3(G.x,G.y+.5,G.z),20);
+ myCp.push({id:++cpSeq,u:G.u,ck});if(myCp.length>6)myCp.shift();
+ if(db&&canSave&&G.u)db.doc('winters/'+winter+'/globes/'+G.u).set({x:G.x,y:G.y,z:G.z,ci:G.ci,n:G.n,u:G.u,placed:true,cap:1,ck,byn:myName()}).catch(()=>{});
+ syncGlobes();ammo();saveSoon();pushSoon()}
+function loseAll(byName,ck){if(ck){if(handled.has(ck))return;handled.add(ck);ls.set('sd-hck',[...handled].slice(-20).join(','))}
+ penalized=true;coins=0;own={};blasterOn=false;P.snow=0;if(onSled)onSled=false;if(S){S=null;if(mySled){scene.remove(mySled);mySled=null}}
+ for(const t of [...myThrowers])removeMyThrower(t.id);myGlobe=null;
+ P.pos.set((Math.random()-.5)*10,0,-6+Math.random()*8);P.pos.y=floorAt(P.pos.x,P.pos.z,7.2);P.vy=0;P.ivx=P.ivz=0;
+ if(db&&canSave)db.doc('winters/'+winter+'/globes/'+uid).set({u:uid,placed:false,cap:0}).catch(()=>{});
+ const s=$('splat');s.classList.add('on');requestAnimationFrame(()=>requestAnimationFrame(()=>s.classList.remove('on')));
+ toast((byName||'Someone')+' found your snow globe! You lost everything. Hide a new one (H)');syncGlobes();ammo();saveDue=true;pushSoon()}
+function updGlobes(dt){for(const G of globes.values()){G.m.rotation.y+=dt*.6;const near=Math.hypot(G.x-cam.position.x,G.z-cam.position.z)<60;G.m.visible=near}
+ if(!started||frozenNow())return;for(const [id,G] of globes){if(G.mine||id==='__me')continue;if(Math.hypot(G.x-P.pos.x,G.z-P.pos.z)<1.3&&Math.abs(G.y-P.pos.y)<1.6){capture(G);break}}
+ $('frost').style.opacity=frozenNow()?'1':'0'}
 function openVote(){if(!started)return;modal=true;$('vote').classList.remove('hide');voteUI();if(document.pointerLockElement)document.exitPointerLock();$('vyes').focus()}
 function closeVote(){modal=false;$('vote').classList.add('hide')}
 $('vbtn').onclick=openVote;$('vclose').onclick=closeVote;
 $('vyes').onclick=()=>{myVote=myVote===winter?null:winter;pushPresence();checkVotes();if(myVote===winter)toast('You voted for a new winter')};
 addEventListener('keydown',e=>{if(e.target===$('nick'))return;keys[e.code]=true;
  if(modal){if(e.code==='Escape'){closeVote();closeShop()}return}if(!playing)return;
- if(e.code==='KeyF'&&!blasterOn)doThrow();if(e.code==='KeyU')openShop();if(e.code==='KeyX')toggleBlaster();if(e.code==='KeyP')toggleView();if(e.code==='KeyG')toggleSled();if(e.code==='KeyT')placeThrower();if(e.code==='KeyV')openVote();if(e.code==='Space'){jump();e.preventDefault()}});
+ if(e.code==='KeyF'&&!blasterOn)doThrow();if(e.code==='KeyU')openShop();if(e.code==='KeyH')placeGlobe();if(e.code==='KeyX')toggleBlaster();if(e.code==='KeyP')toggleView();if(e.code==='KeyG')toggleSled();if(e.code==='KeyT')placeThrower();if(e.code==='KeyV')openVote();if(e.code==='Space'){jump();e.preventDefault()}});
 addEventListener('keyup',e=>{keys[e.code]=false});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 function lock(){if(matchMedia('(pointer:coarse)').matches)return;try{const r=cvs.requestPointerLock();if(r&&r.catch)r.catch(()=>{})}catch(e){}}
@@ -753,7 +808,7 @@ cvs.addEventListener('touchmove',e=>{e.preventDefault();for(const t of e.changed
 const tend=e=>{for(const t of e.changedTouches){if(t.identifier===joy.id){joy.id=null;joyV.x=joyV.y=0;joyEl.style.display='none';knob.style.transform=''}else if(t.identifier===look.id){if(look.m<8)doThrow();look.id=null}}};
 cvs.addEventListener('touchend',tend);cvs.addEventListener('touchcancel',tend);
 for(const bt of document.querySelectorAll('#tb button')){const a=bt.dataset.a;
- bt.addEventListener('pointerdown',e=>{e.preventDefault();if(a==='throw'){if(blasterOn)touchFire=true;else doThrow()}if(a==='shop')openShop();if(a==='build')touchBuild=true;if(a==='jump')jump();if(a==='sled')toggleSled();if(a==='load')touchLoad=true;if(a==='view')toggleView();if(a==='crouch'){touchCrouch=!touchCrouch;bt.style.background=touchCrouch?'#17304f':'';bt.style.color=touchCrouch?'#fff':''}if(a==='tower')placeThrower();if(a==='scoop')touchScoop=true});
+ bt.addEventListener('pointerdown',e=>{e.preventDefault();if(a==='throw'){if(blasterOn)touchFire=true;else doThrow()}if(a==='shop')openShop();if(a==='globe')placeGlobe();if(a==='build')touchBuild=true;if(a==='jump')jump();if(a==='sled')toggleSled();if(a==='load')touchLoad=true;if(a==='view')toggleView();if(a==='crouch'){touchCrouch=!touchCrouch;bt.style.background=touchCrouch?'#17304f':'';bt.style.color=touchCrouch?'#fff':''}if(a==='tower')placeThrower();if(a==='scoop')touchScoop=true});
  const up=()=>{if(a==='throw')touchFire=false;if(a==='load')touchLoad=false;if(a==='scoop')touchScoop=false;if(a==='build')touchBuild=false};bt.addEventListener('pointerup',up);bt.addEventListener('pointerleave',up);bt.addEventListener('pointercancel',up)}
 $('play').addEventListener('click',()=>{nick=$('nick').value.replace(/\s+/g,' ').trim().slice(0,12);ls.set('sd-nick',nick);ls.set('sd-color',colorIdx);
  if(mySled&&S){scene.remove(mySled);mySled=makeSled(colorIdx)}initAudio();if(ac&&ac.state==='suspended')ac.resume();$('start').classList.add('hide');playing=started=true;pushPresence();saveSoon();board();lock()});
@@ -767,11 +822,11 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
  if(playing)player(dt);
  for(const r of remotes.values()){const k=r.k,ox=k.pos.x,oz=k.pos.z;if(r.tx!==undefined){const far=Math.hypot(r.tx-k.pos.x,r.tz-k.pos.z)>8,a=far?1:Math.min(1,dt*10);
    k.pos.x+=(r.tx-k.pos.x)*a;k.pos.z+=(r.tz-k.pos.z)*a;k.pos.y+=(r.ty-k.pos.y)*a;if(r.tyaw!==undefined)k.yaw+=angTo(k.yaw,r.tyaw)*a}
-  const d=Math.hypot(k.pos.x-ox,k.pos.z-oz);k.speed=d/dt;k.walk+=d*3.2;k.step+=d;if(k.step>.55){k.step=0;if(k.pos.y>-.4)foot(k);sfx('step',k.pos)}k.throwT-=dt;r.vx=(k.pos.x-ox)/dt;r.vz=(k.pos.z-oz)/dt;k.sit=r.sl;
+  const d=Math.hypot(k.pos.x-ox,k.pos.z-oz);k.speed=d/dt;k.walk+=d*3.2;k.step+=d;if(k.step>.55){k.step=0;if(k.pos.y>-.4)foot(k);sfx('step',k.pos)}k.throwT-=dt;r.vx=(k.pos.x-ox)/dt;r.vz=(k.pos.z-oz)/dt;k.sit=r.sl;if(r.fz&&!k.ice){k.ice=new THREE.Mesh(new THREE.BoxGeometry(.9,1.9,.9),new THREE.MeshPhongMaterial({color:0xbfe6ff,transparent:true,opacity:.45,shininess:90,depthWrite:false}));k.ice.position.y=.95;k.mesh.add(k.ice)}if(k.ice)k.ice.visible=r.fz;
   if(r.sd){if(!r.sled)r.sled=makeSled(k.ci);const g=r.sled,gx=g.position.x,gz=g.position.z,tx=r.sl?k.pos.x:r.sd.x,ty=r.sl?k.pos.y:r.sd.y,tz=r.sl?k.pos.z:r.sd.z,fa=!g.visible||Math.hypot(tx-gx,tz-gz)>8?1:Math.min(1,dt*10);
    g.visible=true;g.position.set(gx+(tx-gx)*fa,g.position.y+(ty-g.position.y)*fa,gz+(tz-gz)*fa);g.rotation.y+=angTo(g.rotation.y,r.sd.a)*fa;r.svx=(g.position.x-gx)/dt;r.svz=(g.position.z-gz)/dt;showLoad(g,r.sd.l)}
   else if(r.sled)r.sled.visible=false;pose(k)}
- updThrowers(dt);
+ updThrowers(dt);updGlobes(dt);$('globeTip').classList.toggle('on',started&&!myGlobe&&!modal);
  updBalls(dt);updFlakes(dt,time);
  {let nb=0;const lim=meshDirty.size>40?24:6;for(const c of meshDirty){meshDirty.delete(c);buildChunk(c);if(++nb>=lim)break}}
  if(playing&&!modal){const a=aimPoint();marker.visible=!!a;if(a){marker.position.set(a.x+a.n.x*.05,a.y+a.n.y*.05,a.z+a.n.z*.05);marker.quaternion.setFromUnitVectors(UP,a.n)}const mc=a&&editable(a)?0xff7a2f:0x8b97a8;mIn.material.color.set(mc);mDot.material.color.set(mc)}else marker.visible=false;
