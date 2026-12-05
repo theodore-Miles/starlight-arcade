@@ -314,14 +314,19 @@ const gc=document.createElement('canvas');gc.width=gc.height=256;{const c=gc.get
  for(let i=0;i<1500;i++){c.fillStyle=R()<.5?'rgba(196,212,234,.6)':'rgba(255,255,255,.95)';c.fillRect(R()*256,R()*256,1+R()*2,1+R()*2)}}
 const tex=new THREE.CanvasTexture(gc);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.anisotropy=renderer.capabilities.getMaxAnisotropy();
 /* ---- the land: rolling hills, a frozen river and a wooden bridge ---- */
-const MCX=68,MCZ=-62,MR=38,MH=16,LKX=-70,LKZ=70,LKR=20,PAVX=12,PAVZ=-8,RIVW=5,BL=10,lerp=(a,b,t)=>a+(b-a)*t,smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
+const MCX=68,MCZ=-62,MR=38,MH=16,LKX=-60,LKZ=66,PAVX=12,PAVZ=-8,RIVW=5,BL=10,lerp=(a,b,t)=>a+(b-a)*t,smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
 const riverZ=x=>22+7*Math.sin(x/23)+3*Math.sin(x/9+1),BZ=riverZ(0),ICEX=HALF-8;
+const lakeR=a=>27+6*Math.sin(3*a+1)+3.5*Math.sin(5*a+2.2)+2*Math.sin(7*a+.4);
+const lakeD=(x,z)=>Math.hypot(x-LKX,z-LKZ)-lakeR(Math.atan2(z-LKZ,x-LKX));
+const CH0={x:-48,z:riverZ(-48)},CH1={x:LKX+6,z:LKZ-14};
+function chanD(x,z){const sx=CH1.x-CH0.x,sz=CH1.z-CH0.z,t=Math.max(0,Math.min(1,((x-CH0.x)*sx+(z-CH0.z)*sz)/(sx*sx+sz*sz)));return Math.hypot(x-CH0.x-sx*t,z-CH0.z-sz*t)-4.5}
+const pondD=(x,z)=>Math.min(lakeD(x,z),chanD(x,z));
 function natH(x,z){let h=1.7*Math.sin(x*.045+1.3)*Math.cos(z*.05-.4)+1.2*Math.sin(x*.09-z*.07+2)+.6*Math.sin(x*.21+.5)*Math.sin(z*.17)+1.1*Math.cos(x*.023-1)*Math.sin(z*.031+.7)+.9;
  h=lerp(.3,h,smooth((Math.hypot(x,z+2)-8)/8));h=lerp(.3,h,smooth((Math.hypot(x-PAVX,z-PAVZ)-6.5)/5));
  const d=Math.abs(z-riverZ(x));h=lerp(h,.6,(1-smooth((Math.abs(x)-3)/4))*(1-smooth((d-RIVW-7)/4)));
  h=lerp(-1.2,h,smooth((d-RIVW)/6));
  const md=Math.hypot(x-MCX,z-MCZ);if(md<MR)h=Math.max(h,MH*(.5+.5*Math.cos(Math.PI*md/MR)));
- h=lerp(-1.2,h,smooth((Math.hypot(x-LKX,z-LKZ)-LKR)/8));
+ h=lerp(-1.2,h,smooth(pondD(x,z)/7));
  h=lerp(0,h,smooth(Math.min(HALF+2-Math.abs(x),HALF+2-Math.abs(z))/10));return Math.max(-1.2,Math.min(MH+.5,h))}
 /* the sled run: a winding channel carved down the big hill, with snowy banks */
 const PATHN=64,RPTS=[],RCUM=[0];{const S0={x:-58,z:-66},E0={x:-4.1,z:-55.07},dx=E0.x-S0.x,dz=E0.z-S0.z,l=Math.hypot(dx,dz),px=-dz/l,pz=dx/l;
@@ -341,7 +346,7 @@ function pathAt(al){al=Math.max(0,Math.min(RLEN-.001,al));let i=0;while(i<PATHN-
 function trackPt(al,lat){const p=pathAt(al);return{x:p.x-p.tz*lat,z:p.z+p.tx*lat,tx:p.tx,tz:p.tz}}
 const RG1=3,RG2=RLEN-4;
 
-const onIce=(x,z)=>(Math.abs(z-riverZ(x))<RIVW-.3&&Math.abs(x)<ICEX-.5)||Math.hypot(x-LKX,z-LKZ)<LKR-.4;
+const onIce=(x,z)=>(Math.abs(z-riverZ(x))<RIVW-.3&&Math.abs(x)<ICEX-.5)||pondD(x,z)<-.4;
 const LD=(()=>{const dx=-MCX,dz=-2-MCZ,l=Math.hypot(dx,dz);return{x:dx/l,z:dz/l}})(),LB={x:MCX+LD.x*(MR+6),z:MCZ+LD.z*(MR+6)},LT={x:MCX+LD.x*4,z:MCZ+LD.z*4},CAB=5.5,LSPEED=3.2;
 let LBY=0,LTY=0,LLEN=Math.hypot(LT.x-LB.x,LT.z-LB.z);const liftPos=t=>({x:lerp(LB.x,LT.x,t),y:lerp(LBY,LTY,t)+CAB,z:lerp(LB.z,LT.z,t)});
 const deckY=z=>.6+(1-((z-BZ)/BL)**2);
@@ -417,9 +422,9 @@ function tree(x,z,s,solid){const t=new THREE.Group();const tr=new THREE.Mesh(tru
  t.scale.setScalar(s);t.position.set(x,Math.abs(x)<HALF&&Math.abs(z)<HALF?baseH(x,z)-.1:0,z);t.rotation.y=rnd()*6;scene.add(t);if(solid)obst.push({x,z,r:.7*s,br:1*s,h:t.position.y+3.6*s,b:t.position.y})}
 for(let a=-HALF-1;a<=HALF+1;a+=3.2){const s=()=>1.1+rnd()*.8,o=()=>HALF+1.5+rnd()*2;tree(a,-o(),s(),true);tree(a,o(),s(),true);tree(-o(),a,s(),true);tree(o(),a,s(),true)}
 for(let i=0;i<140;i++){const a=rnd()*6.28,d=W/2+14+rnd()*80;tree(Math.cos(a)*d,Math.sin(a)*d,1.2+rnd()*1.2,false)}
-for(let i=0;i<120;i++){let x,z;do{x=(rnd()-.5)*(W-24);z=(rnd()-.5)*(W-24)}while(Math.hypot(x-MCX,z-MCZ)<MR+2||Math.hypot(x-LKX,z-LKZ)<LKR+5||Math.hypot(x-LB.x,z-LB.z)<8||onTrack(x,z,8)||(Math.abs(x)<9&&Math.abs(z+2)<11)||Math.hypot(x-PAVX,z-PAVZ)<10||Math.abs(z-riverZ(x))<RIVW+4||(Math.abs(x)<5&&Math.abs(z-BZ)<BL+4));tree(x,z,.9+rnd()*.8,true)}
+for(let i=0;i<120;i++){let x,z;do{x=(rnd()-.5)*(W-24);z=(rnd()-.5)*(W-24)}while(Math.hypot(x-MCX,z-MCZ)<MR+2||pondD(x,z)<5||Math.hypot(x-LB.x,z-LB.z)<8||onTrack(x,z,8)||(Math.abs(x)<9&&Math.abs(z+2)<11)||Math.hypot(x-PAVX,z-PAVZ)<10||Math.abs(z-riverZ(x))<RIVW+4||(Math.abs(x)<5&&Math.abs(z-BZ)<BL+4));tree(x,z,.9+rnd()*.8,true)}
 const rockG=new THREE.DodecahedronGeometry(1,0),rockM=new THREE.MeshLambertMaterial({color:0x8794a8,flatShading:true});
-for(let i=0;i<36;i++){const x=(rnd()-.5)*(W-30),z=(rnd()-.5)*(W-30),r=.6+rnd()*.7,b=baseH(x,z);if(Math.hypot(x-MCX,z-MCZ)<MR+2||Math.hypot(x-LKX,z-LKZ)<LKR+5||Math.hypot(x-LB.x,z-LB.z)<8||onTrack(x,z,8)||(Math.abs(x)<9&&Math.abs(z+2)<11)||Math.hypot(x-PAVX,z-PAVZ)<10||Math.abs(z-riverZ(x))<RIVW+3)continue;
+for(let i=0;i<36;i++){const x=(rnd()-.5)*(W-30),z=(rnd()-.5)*(W-30),r=.6+rnd()*.7,b=baseH(x,z);if(Math.hypot(x-MCX,z-MCZ)<MR+2||pondD(x,z)<5||Math.hypot(x-LB.x,z-LB.z)<8||onTrack(x,z,8)||(Math.abs(x)<9&&Math.abs(z+2)<11)||Math.hypot(x-PAVX,z-PAVZ)<10||Math.abs(z-riverZ(x))<RIVW+3)continue;
  const m=new THREE.Mesh(rockG,rockM);m.scale.set(r,r*.7,r);m.position.set(x,b+r*.3,z);m.castShadow=true;scene.add(m);
  const cap=new THREE.Mesh(new THREE.SphereGeometry(r*.8,10,6,0,6.3,0,1.2),capM);cap.position.set(x,b+r*.45,z);scene.add(cap);obst.push({x,z,r:r*.95,br:r,h:b+r*1.1,b})}
 for(let i=0;i<16;i++){const a=i/16*6.28+rnd()*.3,d=340+rnd()*60,h=60+rnd()*60;const m=new THREE.Mesh(new THREE.ConeGeometry(h*1.1,h,7),new THREE.MeshLambertMaterial({color:0xe9f1fa,flatShading:true}));m.position.set(Math.cos(a)*d,h/2-2,Math.sin(a)*d);scene.add(m)}
@@ -452,8 +457,8 @@ let iceTold=false,crouch=false,touchCrouch=false,third=false,camDist=0,meK=null;
 P.pos.set((Math.random()-.5)*10,0,-6+Math.random()*8);P.pos.y=floorBelow(P.pos.x,P.pos.z,7);
 
 /* ---- digging and piling snow ---- */
-for(let k=0;k<NX;k++)for(let i=0;i<NX;i++){const x=i*SP-W/2,z=k*SP-W/2;if(i<3||k<3||i>NX-4||k>NX-4||onTrack(x,z,4.6)||Math.hypot(x-PAVX,z-PAVZ)<6.2||Math.hypot(x-LKX,z-LKZ)<LKR+.6||Math.hypot(x-LB.x,z-LB.z)<5||Math.hypot(x-LT.x,z-LT.z)<5||
- (Math.abs(z-riverZ(x))<RIVW+.6&&Math.abs(x)<ICEX+1)||(Math.abs(x)<3.2&&Math.abs(z-BZ)<BL+2))colLock[k*NX+i]=1}
+for(let k=0;k<NX;k++)for(let i=0;i<NX;i++){const x=i*SP-W/2,z=k*SP-W/2;if(i<3||k<3||i>NX-4||k>NX-4||onTrack(x,z,4.6)||Math.hypot(x-PAVX,z-PAVZ)<6.2||Math.hypot(x-LB.x,z-LB.z)<5||Math.hypot(x-LT.x,z-LT.z)<5||(Math.abs(x)<3.2&&Math.abs(z-BZ)<BL+2))colLock[k*NX+i]=1;
+ else if((Math.abs(z-riverZ(x))<RIVW+.6&&Math.abs(x)<ICEX+1)||pondD(x,z)<.6)colLock[k*NX+i]=2}
 for(const o of obst){const r=o.r+.8,i0=Math.max(0,Math.floor((o.x-r+W/2)/SP)),i1=Math.min(NX-1,Math.ceil((o.x+r+W/2)/SP)),k0=Math.max(0,Math.floor((o.z-r+W/2)/SP)),k1=Math.min(NX-1,Math.ceil((o.z+r+W/2)/SP));
  for(let k=k0;k<=k1;k++)for(let i=i0;i<=i1;i++)if((i*SP-W/2-o.x)**2+(k*SP-W/2-o.z)**2<r*r)colLock[k*NX+i]=1}
 for(let i=0;i<MC*MC;i++)meshDirty.add(i);
@@ -540,7 +545,10 @@ function pickBall(i){if(i>0&&!own[BALLS[i].k]){toast('Buy '+BALLS[i].n.toLowerCa
 function nextBall(){for(let n=1;n<=4;n++){const i=(ballKind+n)%4;if(i===0||own[BALLS[i].k]){ballKind=i;break}}toast('Throwing '+BALLS[ballKind].n.toLowerCase()+' snowballs');ammo()}
 function addSlush(x,y,z){slush.push({x,y,z,until:Date.now()+20000});if(slush.length>40)slush.shift();decal(x,y,z,1,0,3.6,3.6,3)}
 const onSlush=(x,y,z)=>slush.some(s=>Date.now()<s.until&&(x-s.x)**2+(z-s.z)**2<3.2&&Math.abs(y-s.y)<.8);
-{const lk=new THREE.Mesh(new THREE.CircleGeometry(LKR,56),new THREE.MeshPhongMaterial({color:0x8fc8ec,specular:0xffffff,shininess:90,transparent:true,opacity:.93}));lk.rotation.x=-Math.PI/2;lk.position.set(LKX,-1.17,LKZ);lk.receiveShadow=true;scene.add(lk)}
+{const pts=[],idx=[],X0=-104,X1=-14,Z0=12,Z1=108;for(let z=Z0;z<Z1;z++)for(let x=X0;x<X1;x++){const cx=x+.5,cz=z+.5;if(pondD(cx,cz)>.7||Math.abs(cz-riverZ(cx))<RIVW-.6)continue;
+ const n=pts.length/3;pts.push(x,-1.165,z,x+1,-1.165,z,x,-1.165,z+1,x+1,-1.165,z+1);idx.push(n,n+2,n+1,n+1,n+2,n+3)}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));g.setIndex(idx);g.computeVertexNormals();
+ const lk=new THREE.Mesh(g,new THREE.MeshPhongMaterial({color:0x8fc8ec,specular:0xffffff,shininess:90,transparent:true,opacity:.93}));lk.receiveShadow=true;scene.add(lk)}
 /* Mount Frosty's ski lift: two stations, towers, a cable loop and moving chairs */
 let lift=null,liftU=0;const chairs=[];
 {const wood=L(0x8a5a36),dark=L(0x3a3f4a),red=L(0xc8371e),snowM=L(0xf7fbff),gold=L(0xe8a317),add=(geo,m,x,y,z,ry)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);if(ry)o.rotation.y=ry;o.castShadow=o.receiveShadow=true;scene.add(o);return o};
@@ -583,7 +591,7 @@ function liftStep(dt){lift.t+=dt*LSPEED/LLEN;const p=liftAt(Math.min(1,lift.t));
 const dirtyS=new Set(),inflight=new Set(),knownChunks=new Set();
 function brush(x,y,z,d,mark){const R=1.2,cl=(v,lo,hi)=>Math.max(lo,Math.min(hi,v)),i0=cl(Math.floor((x-R+W/2)/SP),0,NX-1),i1=cl(Math.ceil((x+R+W/2)/SP),0,NX-1),k0=cl(Math.floor((z-R+W/2)/SP),0,NX-1),k1=cl(Math.ceil((z+R+W/2)/SP),0,NX-1),
  j0=cl(Math.floor((y-R-Y0)/SP),1,NY-2),j1=cl(Math.ceil((y+R-Y0)/SP),1,NY-2);let any=false;
- for(let k=k0;k<=k1;k++)for(let i=i0;i<=i1;i++){if(colLock[k*NX+i])continue;for(let j=j0;j<=j1;j++){const q=((i*SP-W/2-x)**2+(Y0+j*SP-y)**2+(k*SP-W/2-z)**2)/(R*R);if(q>=1)continue;
+ for(let k=k0;k<=k1;k++)for(let i=i0;i<=i1;i++){const lk=colLock[k*NX+i];if(lk===1)continue;for(let j=j0;j<=j1;j++){if(lk===2&&Y0+j*SP<-.9)continue;const q=((i*SP-W/2-x)**2+(Y0+j*SP-y)**2+(k*SP-W/2-z)**2)/(R*R);if(q>=1)continue;
   const a=FI(i,j,k),nf=Math.max(-FC,Math.min(FC,F[a]+d*(1-q)**2));if(Math.abs(nf-F[a])>1e-4){F[a]=nf;any=true}}}
  if(any){clearDecalsNear(x,y,z,R+.35);markMesh(i0,i1,k0,k1,j0,j1);if(mark)for(let sk=k0>>4;sk<=k1>>4;sk++)for(let si=i0>>4;si<=i1>>4;si++)dirtyS.add(sk*SC+si)}return any}
 function myEdit(x,y,z,d){if(!brush(x,y,z,d,canSave))return false;const r2=a=>Math.round(a*100)/100;myAc.push({id:++acSeq,x:r2(x),y:r2(y),z:r2(z),d});if(myAc.length>10)myAc.shift();pushSoon();return true}
@@ -594,7 +602,7 @@ function flushSnow(){if(!db||!canSave)return;for(const s of [...dirtyS]){if(infl
 function applySnow(d){const cx=d.cx|0,cz=d.cz|0,s=cz*SC+cx;if(cx<0||cz<0||cx>=SC||cz>=SC||!Array.isArray(d.r)||dirtyS.has(s)||inflight.has(s))return;
  const[i0,i1,k0,k1]=sRange(s),tot=(i1-i0)*(k1-k0)*NY,vals=new Int8Array(tot);let n=0;
  for(let p=0;p+1<d.r.length&&n<tot;p+=2){const v=Math.max(-127,Math.min(127,d.r[p]|0));let c=d.r[p+1]|0;while(c-->0&&n<tot)vals[n++]=v}
- if(n!==tot)return;n=0;for(let k=k0;k<k1;k++)for(let j=0;j<NY;j++)for(let i=i0;i<i1;i++){const v=vals[n++];if(colLock[k*NX+i]||j===0||j===NY-1)continue;F[FI(i,j,k)]=Math.max(-FC,Math.min(FC,BASE(i,j,k)+v/40))}
+ if(n!==tot)return;n=0;for(let k=k0;k<k1;k++)for(let j=0;j<NY;j++)for(let i=i0;i<i1;i++){const v=vals[n++];if(colLock[k*NX+i]===1||j===0||j===NY-1)continue;F[FI(i,j,k)]=Math.max(-FC,Math.min(FC,BASE(i,j,k)+v/40))}
  markMesh(i0,i1-1,k0,k1-1,0,NY-2)}
 function resetSnow(){resetField();dirtyS.clear();knownChunks.clear();for(let i=0;i<MC*MC;i++)meshDirty.add(i)}
 const editable=a=>!a.deck&&Math.abs(a.x)<HALF-1.5&&Math.abs(a.z)<HALF-1.5&&a.y>Y0+1.3&&a.y<Y0+(NY-1)*SP-1.3;
