@@ -56,6 +56,7 @@ button{font-family:inherit}
  radial-gradient(circle at 58% 44%,#fff 0 8%,transparent 8.5%),radial-gradient(circle at 50% 60%,rgba(255,255,255,.9) 0 18%,transparent 18.5%),
  radial-gradient(circle at 65% 62%,#fff 0 6%,transparent 6.5%),rgba(255,255,255,.25)}
 #splat.on{opacity:1;transition:none}
+#water{inset:0;opacity:0;transition:opacity .4s;background:linear-gradient(180deg,rgba(40,110,170,.55),rgba(10,40,80,.7))}
 #frost{inset:0;opacity:0;transition:opacity .25s;background:radial-gradient(ellipse at center,rgba(190,230,255,0) 35%,rgba(160,215,255,.75) 100%);box-shadow:inset 0 0 80px 30px rgba(220,245,255,.9)}
 #raceT{top:70px;left:50%;transform:translateX(-50%);font:800 34px "Baloo 2",sans-serif;display:none;background:#3aa76d;color:#fff}#raceT.on{display:block}
 #kindN{font-weight:800;color:#2f8fd8;opacity:1!important}
@@ -84,6 +85,7 @@ button{font-family:inherit}
 <div class="hud pill" id="keys"><kbd>E</kbd>hold to dig &nbsp;<kbd>Click</kbd>throw &nbsp;<kbd>B</kbd>hold to pile snow &nbsp;<kbd>C</kbd>crouch &nbsp;<kbd>P</kbd>camera &nbsp;<kbd>G</kbd>sled &nbsp;<kbd>L</kbd>load sled &nbsp;<kbd>T</kbd>chat &nbsp;<kbd>Y</kbd>shooter &nbsp;<kbd>Space</kbd>jump &nbsp;<kbd>V</kbd>vote</div>
 <div class="hud pill" id="winter"><b id="wname">Winter 1</b><span id="net">Connecting…</span><span id="vcount"></span><button id="shbtn">Upgrade shop (U)</button><button id="vbtn">Vote for a new winter</button></div>
 <div class="hud" id="splat"></div>
+<div class="hud" id="water"></div>
 <div class="hud" id="frost"></div>
 <div class="hud pill" id="chatLog"></div>
 <form id="nameBox" class="hide chatlike"><input id="nameIn" maxlength="18" autocomplete="off" placeholder="Name your shooter" aria-label="Shooter name"><button>Save</button></form>
@@ -321,6 +323,9 @@ const lakeD=(x,z)=>Math.hypot(x-LKX,z-LKZ)-lakeR(Math.atan2(z-LKZ,x-LKX));
 const CH0={x:-48,z:riverZ(-48)},CH1={x:LKX+6,z:LKZ-14};
 function chanD(x,z){const sx=CH1.x-CH0.x,sz=CH1.z-CH0.z,t=Math.max(0,Math.min(1,((x-CH0.x)*sx+(z-CH0.z)*sz)/(sx*sx+sz*sz)));return Math.hypot(x-CH0.x-sx*t,z-CH0.z-sz*t)-4.5}
 const pondD=(x,z)=>Math.min(lakeD(x,z),chanD(x,z));
+const waterAt=(x,z)=>Math.min(Math.abs(x)<ICEX-1?Math.abs(z-riverZ(x))-RIVW:99,pondD(x,z)),HR=1.7;
+const holesAll=[];const inHole=(x,z)=>{for(const g of holesAll)if((x-g.x)**2+(z-g.z)**2<HR*HR)return true;return false};
+const onLid=(x,z)=>waterAt(x,z)<0&&!inHole(x,z);
 function natH(x,z){let h=1.7*Math.sin(x*.045+1.3)*Math.cos(z*.05-.4)+1.2*Math.sin(x*.09-z*.07+2)+.6*Math.sin(x*.21+.5)*Math.sin(z*.17)+1.1*Math.cos(x*.023-1)*Math.sin(z*.031+.7)+.9;
  h=lerp(.3,h,smooth((Math.hypot(x,z+2)-8)/8));h=lerp(.3,h,smooth((Math.hypot(x-PAVX,z-PAVZ)-6.5)/5));
  const d=Math.abs(z-riverZ(x));h=lerp(h,.6,(1-smooth((Math.abs(x)-3)/4))*(1-smooth((d-RIVW-7)/4)));
@@ -355,7 +360,7 @@ const inDeck=(x,y,z)=>{const d=deckAt(x,z);return d!==null&&y<d&&y>d-.25};
 /* 3D snow: a solid block of snow you can dig tunnels and caves into. Density above 0 is snow. */
 const NX=481,NY=48,SP=.5,Y0=-5.25,FC=1.5,CS=16,MC=30,SC=31;
 const F=new Float32Array(NX*NY*NX),Hc=new Float32Array(NX*NX),colLock=new Uint8Array(NX*NX);
-for(let k=0;k<NX;k++)for(let i=0;i<NX;i++)Hc[k*NX+i]=baseH(i*SP-W/2,k*SP-W/2);
+for(let k=0;k<NX;k++)for(let i=0;i<NX;i++){const x=i*SP-W/2,z=k*SP-W/2,wd=waterAt(x,z);Hc[k*NX+i]=wd<0?lerp(-1.2,-4.3,smooth(-wd/3)):baseH(x,z)}
 const FI=(i,j,k)=>(k*NY+j)*NX+i;
 const BASE=(i,j,k)=>j===0?FC:j===NY-1?-FC:Math.max(-FC,Math.min(FC,Hc[k*NX+i]-(Y0+j*SP)));
 function resetField(){for(let k=0;k<NX;k++)for(let j=0;j<NY;j++)for(let i=0;i<NX;i++)F[FI(i,j,k)]=BASE(i,j,k)}
@@ -379,7 +384,7 @@ function buildChunk(ci){const mx=ci%MC,mz=(ci/MC)|0,i0=mx*CS,i1=Math.min(NX-1,i0
   for(const [p,q] of EDGES){const A=cd[p],B=cd[q];if((A>0)===(B>0))continue;const t=A/(A-B);sx+=(p&1)+((q&1)-(p&1))*t;sy+=(p>>1&1)+((q>>1&1)-(p>>1&1))*t;sz+=(p>>2&1)+((q>>2&1)-(p>>2&1))*t;c++}
   const x=-W/2+(i+sx/c)*SP,y=Y0+(j+sy/c)*SP,z=-W/2+(k+sz/c)*SP;vid[(i-a0)+w*((j-jl)+h*(k-b0))]=pos.length/3;pos.push(x,y,z);
   const e=.25,gx=dens(x+e,y,z)-dens(x-e,y,z),gy=dens(x,y+e,z)-dens(x,y-e,z),gz=dens(x,y,z+e)-dens(x,y,z-e),gl=Math.hypot(gx,gy,gz)||1;nor.push(-gx/gl,-gy/gl,-gz/gl);
-  const hc=Hc[Math.min(NX-1,Math.max(0,Math.round((z+W/2)/SP)))*NX+Math.min(NX-1,Math.max(0,Math.round((x+W/2)/SP)))],dp=Math.min(1,Math.max(0,hc-y-.3)/4);col.push(1-dp*.55,1-dp*.4,1-dp*.14);uv.push(x/4,z/4)}
+  const uw=y<-1.3&&waterAt(x,z)<.3,hc=Hc[Math.min(NX-1,Math.max(0,Math.round((z+W/2)/SP)))*NX+Math.min(NX-1,Math.max(0,Math.round((x+W/2)/SP)))],dp=Math.min(1,Math.max(0,hc-y-.3)/4);if(uw)col.push(.42,.6,.8);else col.push(1-dp*.55,1-dp*.4,1-dp*.14);uv.push(x/4,z/4)}
  const V=(i,j,k)=>(i<a0||k<b0||i>=i1||k>=k1||j<jl||j>jh)?-1:vid[(i-a0)+w*((j-jl)+h*(k-b0))];
  for(let k=k0;k<k1;k++)for(let j=jl;j<=Math.min(NY-1,jh+1);j++)for(let i=i0;i<i1;i++){const a=F[FI(i,j,k)]>0;
   for(let ax=0;ax<3;ax++){const s=[i,j,k];s[ax]++;if(s[1]>=NY||(F[FI(s[0],s[1],s[2])]>0)===a)continue;
@@ -390,8 +395,8 @@ function buildChunk(ci){const mx=ci%MC,mz=(ci/MC)|0,i0=mx*CS,i1=Math.min(NX-1,i0
  let m=chunks[ci];if(!m){m=new THREE.Mesh(g,snowMat);m.castShadow=m.receiveShadow=true;scene.add(m);chunks[ci]=m}else{m.geometry.dispose();m.geometry=g}}
 function markMesh(i0,i1,k0,k1,jlo,jhi){for(let mz=Math.max(0,(k0-2)>>4);mz<=Math.min(MC-1,(k1+1)>>4);mz++)for(let mx=Math.max(0,(i0-2)>>4);mx<=Math.min(MC-1,(i1+1)>>4);mx++){const ci=mz*MC+mx;
  if(jlo!==undefined){CLO[ci]=Math.max(0,Math.min(CLO[ci],jlo-2));CHI[ci]=Math.min(NY-2,Math.max(CHI[ci],jhi+2))}meshDirty.add(ci)}}
-function floorAt(x,z,top){let f=floorBelow(x,z,top);const d=deckAt(x,z);if(d!==null&&d<=top+.001&&d>f)f=d;return f}
-const solidAll=(x,y,z)=>solid(x,y,z)||inDeck(x,y,z);
+function floorAt(x,z,top){let f=floorBelow(x,z,top);const d=deckAt(x,z);if(d!==null&&d<=top+.001&&d>f)f=d;if(top>=-1.2&&-1.2>f&&onLid(x,z))f=-1.2;return f}
+const solidAll=(x,y,z)=>solid(x,y,z)||inDeck(x,y,z)||(y<-1.17&&y>-1.45&&onLid(x,z));
 function floorBelow(x,z,top){let prev=dens(x,top,z);if(prev>0)return top;for(let y=top-.05;y>Y0;y-=.05){const d=dens(x,y,z);if(d>0)return y+.05*(d/(d-prev));prev=d}return Y0}
 
 const farShape=new THREE.Shape([new THREE.Vector2(-500,-500),new THREE.Vector2(500,-500),new THREE.Vector2(500,500),new THREE.Vector2(-500,500)]);
@@ -548,7 +553,7 @@ const onSlush=(x,y,z)=>slush.some(s=>Date.now()<s.until&&(x-s.x)**2+(z-s.z)**2<3
 {const pts=[],idx=[],X0=-104,X1=-14,Z0=12,Z1=108;for(let z=Z0;z<Z1;z++)for(let x=X0;x<X1;x++){const cx=x+.5,cz=z+.5;if(pondD(cx,cz)>.7||Math.abs(cz-riverZ(cx))<RIVW-.6)continue;
  const n=pts.length/3;pts.push(x,-1.165,z,x+1,-1.165,z,x,-1.165,z+1,x+1,-1.165,z+1);idx.push(n,n+2,n+1,n+1,n+2,n+3)}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));g.setIndex(idx);g.computeVertexNormals();
- const lk=new THREE.Mesh(g,new THREE.MeshPhongMaterial({color:0x8fc8ec,specular:0xffffff,shininess:90,transparent:true,opacity:.93}));lk.receiveShadow=true;scene.add(lk)}
+ const lk=new THREE.Mesh(g,new THREE.MeshPhongMaterial({color:0x8fc8ec,specular:0xffffff,shininess:90,transparent:true,opacity:.93,side:THREE.DoubleSide}));lk.receiveShadow=true;scene.add(lk)}
 /* Mount Frosty's ski lift: two stations, towers, a cable loop and moving chairs */
 let lift=null,liftU=0;const chairs=[];
 {const wood=L(0x8a5a36),dark=L(0x3a3f4a),red=L(0xc8371e),snowM=L(0xf7fbff),gold=L(0xe8a317),add=(geo,m,x,y,z,ry)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);if(ry)o.rotation.y=ry;o.castShadow=o.receiveShadow=true;scene.add(o);return o};
@@ -574,10 +579,25 @@ function rideLift(){if(!playing||lift)return;if(frozenNow()){toast("You can't ri
  lift={t:0};crouch=false;toast(onSled?'Up you go, sled and all! Hold on tight':'Up you go to the top of Mount Frosty!');pushSoon()}
 function liftStep(dt){lift.t+=dt*LSPEED/LLEN;const p=liftAt(Math.min(1,lift.t));P.pos.set(p.x,p.y-2.05,p.z);P.vy=0;P.kx=P.kz=P.ivx=P.ivz=0;sv.x=sv.z=0;
  if(lift.t>=1){lift=null;P.pos.set(LT.x-LD.x*3,0,LT.z-LD.z*3);P.pos.y=floorAt(P.pos.x,P.pos.z,LTY+4);toast(onSled?'Top of Mount Frosty! Point your sled downhill and go!':'Top of Mount Frosty! Grab a sled and zoom down!');tipT=4;pushSoon()}}
+/* ---- (secret) ice holes and the water under the ice ---- */
+let holeSeq=0,myHoles=[],wasBliz=false;const holeMeshes=new Map();
+function clearPileAt(x,z){const R=2.6,i0=Math.max(0,Math.floor((x-R+W/2)/SP)),i1=Math.min(NX-1,Math.ceil((x+R+W/2)/SP)),k0=Math.max(0,Math.floor((z-R+W/2)/SP)),k1=Math.min(NX-1,Math.ceil((z+R+W/2)/SP));let any=false;
+ for(let k=k0;k<=k1;k++)for(let i=i0;i<=i1;i++){if(colLock[k*NX+i]!==2||(i*SP-W/2-x)**2+(k*SP-W/2-z)**2>R*R)continue;for(let j=1;j<NY-1;j++){if(Y0+j*SP<-.9)continue;const a=FI(i,j,k),b=BASE(i,j,k);if(F[a]!==b){F[a]=b;any=true}}}
+ if(any){markMesh(i0,i1,k0,k1,0,NY-2);clearDecalsNear(x,-1,z,R+1);for(let sk=k0>>4;sk<=k1>>4;sk++)for(let si=i0>>4;si<=i1>>4;si++)if(canSave)dirtyS.add(sk*SC+si)}}
+function breakIce(x,z){if(waterAt(x,z)>-.6||inHole(x,z))return false;const r2=v=>Math.round(v*100)/100;myHoles.push({id:++holeSeq,x:r2(x),z:r2(z)});if(myHoles.length>6)myHoles.shift();
+ clearPileAt(x,z);puff(new THREE.Vector3(x,-1,z),26);sfx('thud',{x,z});syncHoles();pushSoon();return true}
+function syncHoles(){const want=new Map();for(const h of myHoles)want.set('me'+h.id,h);for(const r of remotes.values())for(const h of r.ih||[])want.set(r.peer+':'+h.id,h);
+ for(const [k,m] of holeMeshes)if(!want.has(k)){scene.remove(m);holeMeshes.delete(k)}
+ holesAll.length=0;for(const h of want.values())holesAll.push(h);
+ for(const [k,h] of want)if(!holeMeshes.has(k)){const g=new THREE.Group();const w=new THREE.Mesh(new THREE.CircleGeometry(HR,28),new THREE.MeshBasicMaterial({color:0x14324f}));w.rotation.x=-Math.PI/2;g.add(w);
+  const rim=new THREE.Mesh(new THREE.TorusGeometry(HR,.12,6,28),new THREE.MeshLambertMaterial({color:0xe4f4ff}));rim.rotation.x=Math.PI/2;g.add(rim);const sky=new THREE.Mesh(new THREE.CircleGeometry(HR,28),new THREE.MeshBasicMaterial({color:0xd8f0ff}));sky.rotation.x=Math.PI/2;sky.position.y=-.05;g.add(sky);g.position.set(h.x,-1.15,h.z);scene.add(g);holeMeshes.set(k,g);
+  if(!k.startsWith('me'))clearPileAt(h.x,h.z)}}
+function updHoles(){const bz=blizzardNow();if(bz&&!wasBliz&&(myHoles.length||holeMeshes.size)){myHoles=[];for(const r of remotes.values())r.ih=null;syncHoles();pushSoon()}wasBliz=bz;
+ const cw=cam.position.y<-1.2&&waterAt(cam.position.x,cam.position.z)<0;$('water').style.opacity=cw?'1':'0'}
 /* the frozen river and its bridge */
 {const pts=[],idx=[];let n=0;for(let x=-ICEX;x<=ICEX+.01;x+=1){const zc=riverZ(x);pts.push(x,-1.17,zc-RIVW,x,-1.17,zc+RIVW);if(n){const a=n*2-2;idx.push(a,a+1,a+2,a+1,a+3,a+2)}n++}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));g.setIndex(idx);g.computeVertexNormals();
- const ice=new THREE.Mesh(g,new THREE.MeshPhongMaterial({color:0x8fc8ec,specular:0xffffff,shininess:90,transparent:true,opacity:.93}));ice.receiveShadow=true;scene.add(ice);
+ const ice=new THREE.Mesh(g,new THREE.MeshPhongMaterial({color:0x8fc8ec,specular:0xffffff,shininess:90,transparent:true,opacity:.93,side:THREE.DoubleSide}));ice.receiveShadow=true;scene.add(ice);
  const crack=new THREE.LineBasicMaterial({color:0xd8efff,transparent:true,opacity:.8});for(let c=0;c<40;c++){const x0=(rnd()-.5)*ICEX*2,line=[];let x=x0,dz=(rnd()-.5)*RIVW*1.4;
   for(let q=0;q<5;q++){line.push(new THREE.Vector3(x,-1.16,riverZ(x)+dz));x+=(rnd()-.3)*1.6;dz=Math.max(-RIVW+.5,Math.min(RIVW-.5,dz+(rnd()-.5)*1.4))}scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(line),crack))}}
 {const wood=L(0x8a5a36),wood2=L(0x74482a),post=L(0x5e3a22),snowCap=L(0xf7fbff),plank=new THREE.BoxGeometry(3.1,.12,.42),slope=z=>-2*(z-BZ)/(BL*BL);
@@ -607,7 +627,7 @@ function applySnow(d){const cx=d.cx|0,cz=d.cz|0,s=cz*SC+cx;if(cx<0||cz<0||cx>=SC
 function resetSnow(){resetField();dirtyS.clear();knownChunks.clear();for(let i=0;i<MC*MC;i++)meshDirty.add(i)}
 const editable=a=>!a.deck&&Math.abs(a.x)<HALF-1.5&&Math.abs(a.z)<HALF-1.5&&a.y>Y0+1.3&&a.y<Y0+(NY-1)*SP-1.3;
 function aimPoint(){const dir=new THREE.Vector3(0,0,-1).applyQuaternion(cam.quaternion),p=cam.position;
- for(let t=camDist+.3;t<camDist+4.5;t+=.06){const x=p.x+dir.x*t,y=p.y+dir.y*t,z=p.z+dir.z*t;if(inDeck(x,y,z))return{x,y:deckY(z),z,dir,n:new THREE.Vector3(0,1,0),deck:true};if(dens(x,y,z)>0){const e=.25,n=new THREE.Vector3(dens(x-e,y,z)-dens(x+e,y,z),dens(x,y-e,z)-dens(x,y+e,z),dens(x,y,z-e)-dens(x,y,z+e));
+ for(let t=camDist+.3;t<camDist+4.5;t+=.06){const x=p.x+dir.x*t,y=p.y+dir.y*t,z=p.z+dir.z*t;if(y<-1.17&&y>-1.45&&onLid(x,z))return{x,y:-1.17,z,dir,n:new THREE.Vector3(0,dir.y<0?1:-1,0),ice:true};if(inDeck(x,y,z))return{x,y:deckY(z),z,dir,n:new THREE.Vector3(0,1,0),deck:true};if(dens(x,y,z)>0){const e=.25,n=new THREE.Vector3(dens(x-e,y,z)-dens(x+e,y,z),dens(x,y-e,z)-dens(x,y+e,z),dens(x,y,z-e)-dens(x,y,z+e));
   if(n.lengthSq()<1e-8)n.set(0,1,0);n.normalize();return{x,y,z,dir,n}}}return null}
 const marker=new THREE.Group(),mk=(r0,r1,c,o)=>{const m=new THREE.Mesh(new THREE.RingGeometry(r0,r1,40),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o,depthTest:false,depthWrite:false,side:THREE.DoubleSide}));m.rotation.x=-Math.PI/2;m.renderOrder=5;marker.add(m);return m};
 mk(.68,1.02,0x17304f,.75);const mIn=mk(.76,.94,0xff7a2f,1),mDot=mk(0,.1,0xff7a2f,1);scene.add(marker);const UP=new THREE.Vector3(0,1,0);
@@ -625,7 +645,7 @@ function updBalls(dt){for(let i=balls.length-1;i>=0;i--){const b=balls[i],p=b.m.
  if(!done)for(const r of remotes.values())if(r.k!==b.owner&&near(r.k)){puff(p,12);sfx('splat',p);done=true;break}
  if(!done&&throwerHit(b,p)){puff(p);sfx('thud',p);done=true}
  if(!done){
-  if(inDeck(p.x,p.y,p.z)){puff(p);sfx('thud',p);done=true}
+  if(inDeck(p.x,p.y,p.z)||(p.y<-1.17&&p.y>-1.5&&onLid(p.x,p.z))){puff(p);sfx('thud',p);done=true}
   else if(dens(p.x,p.y,p.z)>0){if(b.kind===3)addSlush(p.x,p.y,p.z);else if(!(p.y<-1&&onIce(p.x,p.z)))splatMark(p.x,p.y,p.z);puff(p);sfx('thud',p);done=true}
   else if(b.life<0||Math.abs(p.x)>HALF+30||Math.abs(p.z)>HALF+30)done=true;
   else for(const o of obst)if(p.y<o.h&&p.y>o.b-.3&&(p.x-o.x)**2+(p.z-o.z)**2<o.br*o.br*(1-(p.y-o.b)/(o.h-o.b)*.6)){puff(p);done=true;break}}
@@ -664,15 +684,15 @@ function doThrow(fast){if(!playing||(!fast&&P.cool>0))return;if(frozenNow()){toa
  if(fast){dir.x+=(Math.random()-.5)*.05;dir.y+=(Math.random()-.5)*.04;dir.z+=(Math.random()-.5)*.05;dir.normalize()}let kind=ballKind;if(kind===2&&(fromSled?S.load:P.snow)<2)kind=0;const v=dir.multiplyScalar(fast?31:kind===2?18:24);v.y+=fast?1.5:2.5;spawnBall(P,myPeer,p,v,kind);const cost=kind===2?2:1;if(fromSled)S.load-=cost;else P.snow-=cost;P.cool=fast?.12:.35;sfx('whoosh');
  const r3=a=>Math.round(a*100)/100;myTh.push({id:++thSeq,p:[r3(p.x),r3(p.y),r3(p.z)],v:[r3(v.x),r3(v.y),r3(v.z)],k:kind});if(myTh.length>6)myTh.shift();pushSoon();ammo();saveSoon()}
 function doBuild(){if(!playing)return;if(P.snow<1){toast('You need snow to build. Hold E to dig some!');return}const a=aimPoint();if(!a){toast('Point the ring at some snow');return}
- if(!editable(a)){toast("Can't pile snow there");return}if(!myEdit(a.x-a.dir.x*.5,a.y-a.dir.y*.5,a.z-a.dir.z*.5,.4)){toast("Can't pile any higher here");return}
+ if(!editable(a)){toast("Can't pile snow there");return}if(!myEdit(a.x-a.dir.x*.5,a.y-a.dir.y*.5,a.z-a.dir.z*.5,.4)){toast("Can't pile any higher here");return}if(a.ice||waterAt(a.x,a.z)<-.6){const top=floorBelow(a.x,a.z,8);if(top>1.3)breakIce(a.x,a.z)}
  P.snow--;sfx('pack');ammo();saveSoon()}
-function jump(){if(playing&&P.onGround)P.vy=5.6}
+function jump(){if(!playing)return;if(P.pos.y<-1.25&&waterAt(P.pos.x,P.pos.z)<0){P.vy=inHole(P.pos.x,P.pos.z)?6.5:3.2;return}if(P.onGround)P.vy=5.6}
 function player(dt){if(lift){liftStep(dt);held.visible=false;return}P.cool-=dt;const fr=frozenNow();let ix=fr?0:joyV.x,iz=fr?0:joyV.y;
  if(!modal&&!fr){if(keys.KeyW||keys.ArrowUp)iz-=1;if(keys.KeyS||keys.ArrowDown)iz+=1;if(keys.KeyA||keys.ArrowLeft)ix-=1;if(keys.KeyD||keys.ArrowRight)ix+=1}
  const m=Math.hypot(ix,iz);if(m>1){ix/=m;iz/=m}if(!modal&&(keys.KeyC||touchCrouch)&&!onSled)crouch=true;else if(crouch&&!solidAll(P.pos.x,P.pos.y+1.65,P.pos.z))crouch=false;
- const sp=(keys.ShiftLeft||keys.ShiftRight?6.5:4.2)*(scoopT>0?.3:1)*(crouch?.5:1)*(myGlobe&&Math.hypot(P.pos.x-myGlobe.x,P.pos.z-myGlobe.z)<10?1.3:1)*(slowNow()?.45:1);
+ const sp=(keys.ShiftLeft||keys.ShiftRight?6.5:4.2)*(scoopT>0?.3:1)*(crouch?.5:1)*(myGlobe&&Math.hypot(P.pos.x-myGlobe.x,P.pos.z-myGlobe.z)<10?1.3:1)*(slowNow()?.45:1)*(P.pos.y<-1.25&&waterAt(P.pos.x,P.pos.z)<0?.55:1);
  const fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw);
- const ice=P.onGround&&((P.pos.y<-1&&onIce(P.pos.x,P.pos.z))||onSlush(P.pos.x,P.pos.y,P.pos.z));if(!ice)iceTold=false;
+ const swim=P.pos.y<-1.25&&waterAt(P.pos.x,P.pos.z)<0;const ice=P.onGround&&((P.pos.y<-1&&P.pos.y>-1.3&&onIce(P.pos.x,P.pos.z))||onSlush(P.pos.x,P.pos.y,P.pos.z));if(!ice)iceTold=false;
  if(onSled){sledMove(dt);bob*=.9}
  else if(ice){const skm=own.k?2.4:1,tx=(-fx*iz+rx*ix)*sp*skm,tz=(-fz*iz+rz*ix)*sp*skm,kk=Math.min(1,dt*(m?(own.k?3:1.2):(own.k?.1:.22)));P.ivx+=(tx-P.ivx)*kk;P.ivz+=(tz-P.ivz)*kk;
   if(P.ivx&&!tryPos(P.pos.x+P.ivx*dt,P.pos.z,P.ivx,0))P.ivx*=-.3;if(P.ivz&&!tryPos(P.pos.x,P.pos.z+P.ivz*dt,0,P.ivz))P.ivz*=-.3;
@@ -680,12 +700,13 @@ function player(dt){if(lift){liftStep(dt);held.visible=false;return}P.cool-=dt;c
  else{if(m)moveMe((-fx*iz+rx*ix)*sp*dt,(-fz*iz+rz*ix)*sp*dt);P.ivx=m?(-fx*iz+rx*ix)*sp:0;P.ivz=m?(-fz*iz+rz*ix)*sp:0;bob=m&&P.onGround?bob+dt*sp*2.4:bob*.9}
  if((keys.KeyE||touchScoop)&&!modal&&!fr&&scoopT<=0&&!onSled){if(P.snow>=MAXSNOW&&!(nearMySled()&&S.load<SLEDMAX))toast(S?'Your arms are full! Press L next to your sled to load it':'Your arms are full!');else if(!P.onGround)toast('Land first, then dig');else scoopT=.4}
  if(scoopT>0){scoopT-=dt;if(scoopT<=0){const a=aimPoint();if(!a)toast('Point the ring at some snow');else if(!editable(a))toast("Can't dig there");
+  else if(a.ice&&P.pos.y<-1.4){if(breakIce(a.x,a.z))P.vy=1}
   else if(!myEdit(a.x+a.dir.x*.35,a.y+a.dir.y*.35,a.z+a.dir.z*.35,-.45))toast("Can't dig any deeper here");else{if(P.snow>=MAXSNOW&&nearMySled())S.load++;else P.snow++;puff(new THREE.Vector3(a.x,a.y,a.z),6);sfx('pack');ammo();saveSoon()}}}
  if(blasterOn&&!modal&&!fr&&myGlobe&&(mouseHeld||keys.KeyF||touchFire)){fireT-=dt;if(fireT<=0){fireT=.13;doThrow(true)}}else fireT=0;
  if((keys.KeyL||touchLoad)&&!modal&&!fr){loadT-=dt;if(loadT<=0){loadT=.15;if(!S)toast('Press G to get your sled first');else if(!nearMySled())toast('Go next to your sled to load it');
    else if(P.snow<1)toast('No snowballs to load. Dig some!');else if(S.load>=SLEDMAX)toast('Your sled is full!');else{P.snow--;S.load++;sfx('pack');ammo();saveSoon();pushSoon()}}}else loadT=0;
  if((keys.KeyB||keys.KeyQ||touchBuild)&&!modal&&!fr&&!onSled){buildT-=dt;if(buildT<=0){buildT=.22;doBuild()}}else buildT=0;
- const fl=floorAt(P.pos.x,P.pos.z,P.pos.y+.45);P.vy-=G*dt;let ny=P.pos.y+P.vy*dt;if(P.vy>0&&solidAll(P.pos.x,ny+(crouch?1.15:1.75),P.pos.z)){P.vy=0;ny=P.pos.y}
+ const fl=floorAt(P.pos.x,P.pos.z,P.pos.y+.45);P.vy-=G*(swim?.22:1)*dt;if(swim){P.vy=Math.max(P.vy,-2.2);if(keys.Space&&!modal){const up=inHole(P.pos.x,P.pos.z)?6.5:3.2;P.vy=Math.min(P.vy+18*dt,up)}}let ny=P.pos.y+P.vy*dt;if(P.vy>0&&solidAll(P.pos.x,ny+(crouch?1.15:1.75),P.pos.z)){P.vy=0;ny=P.pos.y}
  if(onSled&&P.onGround&&P.vy<=0&&ny>fl&&ny-fl<.3)ny=fl;
  if(ny<=fl){ny=fl;P.vy=0;P.onGround=true}else P.onGround=false;P.pos.y=ny;{let n=0;while(solid(P.pos.x,P.pos.y+.3,P.pos.z)&&n++<80)P.pos.y+=.1}
  if(P.kx||P.kz){moveMe(P.kx*dt,P.kz*dt);P.kx*=.88;P.kz*=.88;if(Math.abs(P.kx)+Math.abs(P.kz)<.05)P.kx=P.kz=0}
@@ -715,7 +736,7 @@ const okNum=(v,lim)=>typeof v==='number'&&isFinite(v)&&Math.abs(v)<=lim;
 function pushSoon(){pushDue=true}
 function saveSoon(){saveDue=true}
 function pushPresence(){if(!room)return;const r2=a=>Math.round(a*100)/100;lastPush=performance.now();pushDue=false;
- room.presence({on:started,n:myName(),ci:colorIdx,u:uid,x:r2(P.pos.x),y:r2(P.pos.y),z:r2(P.pos.z),yw:r2(yaw),s:P.snow,h:P.hits,sc:scoopT>0,w:myVote,wi:winter,sv:canSave,th:myTh,hl:myHl,ac:myAc,gv:myGv,cp:myCp,fls:flashOn?1:0,lf:lift?1:0,hg:started&&!myGlobe?1:0,dn:Date.now()<danceUntil?1:0,ch:myCh,wv:waving?1:0,fd:waving?flagD:null,fl:myFlags,fz:frozenNow()?1:0,gl:myGlobe,sl:onSled?1:0,cr:crouch?1:0,sd:S?{x:r2(S.x),y:r2(S.y),z:r2(S.z),a:r2(S.a),l:S.load}:null,tw:myThrowers.map(t=>({id:t.id,x:t.x,y:t.y,z:t.z,a:t.a,nm:t.nm||''}))}).catch(()=>{})}
+ room.presence({on:started,n:myName(),ci:colorIdx,u:uid,x:r2(P.pos.x),y:r2(P.pos.y),z:r2(P.pos.z),yw:r2(yaw),s:P.snow,h:P.hits,sc:scoopT>0,w:myVote,wi:winter,sv:canSave,th:myTh,hl:myHl,ac:myAc,gv:myGv,cp:myCp,fls:flashOn?1:0,ih:myHoles,lf:lift?1:0,hg:started&&!myGlobe?1:0,dn:Date.now()<danceUntil?1:0,ch:myCh,wv:waving?1:0,fd:waving?flagD:null,fl:myFlags,fz:frozenNow()?1:0,gl:myGlobe,sl:onSled?1:0,cr:crouch?1:0,sd:S?{x:r2(S.x),y:r2(S.y),z:r2(S.z),a:r2(S.a),l:S.load}:null,tw:myThrowers.map(t=>({id:t.id,x:t.x,y:t.y,z:t.z,a:t.a,nm:t.nm||''}))}).catch(()=>{})}
 function writeFailed(e){if(e&&e.code==='invalid_argument'){canSave=false;netNote="Can't save: ask the owner to give you edit access";status();pushSoon()}}
 async function saveMe(){if(!db||!canSave||!uid||saveBusy||!started)return;saveBusy=true;saveDue=false;lastSave=performance.now();svX=P.pos.x;svZ=P.pos.z;if(S){svSX=S.x;svSZ=S.z}
  try{await db.doc('winters/'+winter+'/players/'+uid).set({n:myName(),c:colorIdx,hits:P.hits,snow:P.snow,coins,gb:globeBonus,fd:flagD,own:{s:!!own.s,k:!!own.k,t:!!own.t,b:!!own.b,h:!!own.h,f:!!own.f,l:!!own.l,i:!!own.i,g:!!own.g,w:!!own.w},x:Math.round(P.pos.x*10)/10,z:Math.round(P.pos.z*10)/10,sled:S?{x:Math.round(S.x*10)/10,y:Math.round(S.y*10)/10,z:Math.round(S.z*10)/10,a:Math.round(S.a*100)/100,l:S.load}:null})}catch(e){writeFailed(e)}saveBusy=false}
@@ -765,7 +786,7 @@ function applyPeer(p){const s=p.presence||{};let r=remotes.get(p.peer);
  for(const e of Array.isArray(s.th)?s.th:[])if(e&&+e.id>r.seen.th){r.seen.th=+e.id;const a=e.p,v=e.v;
   if(Array.isArray(a)&&Array.isArray(v)&&a.length===3&&v.length===3&&a.every(n=>okNum(n,60))&&v.every(n=>okNum(n,60))){{const nb=spawnBall(r.k,p.peer,new THREE.Vector3(...a),new THREE.Vector3(...v),Math.max(0,Math.min(3,e.k|0)));if(typeof e.tn==='string'){const tn=cleanText(e.tn).slice(0,18);if(tn)nb.tn=tn}}if(Math.hypot(a[0]-r.k.pos.x,a[2]-r.k.pos.z)<1.5)r.k.throwT=.35;sfx('whoosh',{x:a[0],z:a[2]})}}
  if(r.seen.gv===undefined)r.seen.gv=maxId(s.gv);if(r.seen.cp===undefined)r.seen.cp=maxId(s.cp);if(r.seen.ch===undefined)r.seen.ch=maxId(s.ch);
- r.wv=!!s.wv;r.lf=!!s.lf;r.k.noTracks=!!s.hg;r.k.dance=!!s.dn;r.fls=!!s.fls;r.fd=fdOk(s.fd);r.fl=Array.isArray(s.fl)?s.fl.slice(0,3).filter(f=>f&&typeof f.id==='string'&&f.id.length<90&&okNum(f.x,HALF)&&okNum(f.z,HALF)&&okNum(f.y,20)).map(f=>({id:f.id,x:f.x,y:f.y,z:f.z,d:fdOk(f.d)})):null;syncFlags();
+ r.wv=!!s.wv;r.ih=Array.isArray(s.ih)?s.ih.slice(0,6).filter(h=>h&&okNum(h.x,HALF)&&okNum(h.z,HALF)).map(h=>({id:h.id|0,x:h.x,z:h.z})):null;syncHoles();r.lf=!!s.lf;r.k.noTracks=!!s.hg;r.k.dance=!!s.dn;r.fls=!!s.fls;r.fd=fdOk(s.fd);r.fl=Array.isArray(s.fl)?s.fl.slice(0,3).filter(f=>f&&typeof f.id==='string'&&f.id.length<90&&okNum(f.x,HALF)&&okNum(f.z,HALF)&&okNum(f.y,20)).map(f=>({id:f.id,x:f.x,y:f.y,z:f.z,d:fdOk(f.d)})):null;syncFlags();
  for(const e of Array.isArray(s.ch)?s.ch:[])if(e&&+e.id>r.seen.ch){r.seen.ch=+e.id;const t=cleanText(e.t);if(t&&started&&!muted.has(name.toLowerCase())&&Math.hypot(r.k.pos.x-P.pos.x,r.k.pos.z-P.pos.z)<HEAR){showBubble(r.k,t);logChat(name,t)}}
  const gl=s.gl;r.gl=gl&&okNum(gl.x,HALF)&&okNum(gl.z,HALF)&&okNum(gl.y,20)?{x:gl.x,y:gl.y,z:gl.z}:null;r.fz=!!s.fz;
  for(const e of Array.isArray(s.cp)?s.cp:[])if(e&&+e.id>r.seen.cp){r.seen.cp=+e.id;if(started&&e.u===uid&&myGlobe)loseAll(name,typeof e.ck==='string'?e.ck:null)}
@@ -989,7 +1010,7 @@ function runCmd(t){const parts=t.slice(1).trim().split(' '),c=(parts.shift()||''
  if(c==='me'){if(!arg)sys('Type /me and then what you are doing, like /me waves hello');else sayNear('* '+myName()+' '+arg);return}
  if(c==='roll'){sayNear(myName()+' rolled a dice and got '+(1+Math.floor(Math.random()*6)));return}
  if(c==='flip'){sayNear(myName()+' flipped a coin: '+(Math.random()<.5?'heads!':'tails!'));return}
- if(c==='unstuck'){if(frozenNow()){sys("You can't do that while frozen");return}if(onSled)toggleSled();P.pos.y=floorBelow(P.pos.x,P.pos.z,Y0+(NY-1)*SP-.1);P.vy=0;sys('Popped you up to the top of the snow');return}
+ if(c==='unstuck'){if(frozenNow()){sys("You can't do that while frozen");return}if(onSled)toggleSled();P.pos.y=floorAt(P.pos.x,P.pos.z,Y0+(NY-1)*SP-.1);P.vy=0;sys('Popped you up to the top of the snow');return}
  if(c==='home'){if(frozenNow()){sys("You can't do that while frozen");return}if(Date.now()<homeCD){sys('You can go home again in '+Math.ceil((homeCD-Date.now())/1000)+' seconds');return}
   if(onSled)toggleSled();P.pos.set((Math.random()-.5)*10,0,-6+Math.random()*8);P.pos.y=floorAt(P.pos.x,P.pos.z,7.2);P.vy=0;P.ivx=P.ivz=0;homeCD=Date.now()+30000;sys('Back at the start!');return}
  if(c==='mute'){if(!arg){sys('Type /mute and a player name');return}muted.add(arg.toLowerCase());sys('You will not see chat from '+arg);return}
@@ -1093,7 +1114,7 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
   if(r.sd){if(!r.sled)r.sled=makeSled(k.ci);const g=r.sled,gx=g.position.x,gz=g.position.z,tx=r.sl?k.pos.x:r.sd.x,ty=r.sl?k.pos.y:r.sd.y,tz=r.sl?k.pos.z:r.sd.z,fa=!g.visible||Math.hypot(tx-gx,tz-gz)>8?1:Math.min(1,dt*10);
    g.visible=true;g.position.set(gx+(tx-gx)*fa,g.position.y+(ty-g.position.y)*fa,gz+(tz-gz)*fa);g.rotation.y+=angTo(g.rotation.y,r.sd.a)*fa;r.svx=(g.position.x-gx)/dt;r.svz=(g.position.z-gz)/dt;showLoad(g,r.sd.l)}
   else if(r.sled)r.sled.visible=false;pose(k)}
- updThrowers(dt);updLift(dt);updGlobes(dt);updFlags(dt);updWeather(dt);updRace(dt);$('globeTip').classList.toggle('on',started&&!myGlobe&&!modal);
+ updThrowers(dt);updLift(dt);updHoles();updGlobes(dt);updFlags(dt);updWeather(dt);updRace(dt);$('globeTip').classList.toggle('on',started&&!myGlobe&&!modal);
  updBalls(dt);updFlakes(dt,time);
  {let nb=0;const lim=meshDirty.size>40?24:6;for(const c of meshDirty){meshDirty.delete(c);buildChunk(c);if(++nb>=lim)break}}
  if(playing&&!modal){const a=aimPoint();marker.visible=!!a;if(a){marker.position.set(a.x+a.n.x*.05,a.y+a.n.y*.05,a.z+a.n.z*.05);marker.quaternion.setFromUnitVectors(UP,a.n)}const mc=a&&editable(a)?0xff7a2f:0x8b97a8;mIn.material.color.set(mc);mDot.material.color.set(mc)}else marker.visible=false;
