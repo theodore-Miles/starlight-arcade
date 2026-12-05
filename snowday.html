@@ -144,8 +144,7 @@ button{font-family:inherit}
   <kbd>Right thumb</kbd><span>drag to look, tap to use your item</span>
   <kbd>Buttons</kbd><span>Use, Use 2, Item, Action, Jump, Crouch, Chat</span>
  </div>
- <p class="note">Hide your snow globe first, then hunt for everyone else's. Find globes to earn coins for the pavilion shop. Ride the ski lift up Mount Frosty and race your sled on the track!</p>
- <p class="note" id="snote">Hide your snow globe, then hunt for everyone else's! Get hit by a snowball and you're frozen for 3 seconds, then slow for 7.</p>
+ <p class="note" id="snote">Hide your snow globe first, then hunt for everyone else's. Find globes to earn coins for the pavilion shop. Ride the ski lift up Mount Frosty and race your sled on the track!</p>
  <button id="play" class="big">Let's play!</button>
  <div class="pauseRow" id="pauseRow"><button id="camBtn" class="plain">Switch camera view</button><button id="voteBtn2" class="plain">Vote for a new winter</button></div>
 </div></div>
@@ -801,7 +800,7 @@ function applyPeer(p){const s=p.presence||{};let r=remotes.get(p.peer);
  syncThrowers();
  if(db&&okNum(s.wi,1e6)&&s.wi>winter&&Date.now()-lastWiCheck>3000){lastWiCheck=Date.now();db.doc('world/state').get().then(sn=>{const d=sn.exists?sn.data():null,w=d&&okNum(d.winter,1e6)?Math.max(1,d.winter|0):1;if(w>winter)setWinter(w)}).catch(()=>{})}
  if(s.wi===winter)for(const e of Array.isArray(s.ac)?s.ac:[])if(e&&+e.id>r.seen.ac){r.seen.ac=+e.id;if(okNum(e.x,HALF)&&okNum(e.z,HALF)&&okNum(e.y,20)&&okNum(e.d,.6))brush(e.x,e.y,e.z,e.d,!s.sv&&amPersister())}}
-async function net(){if(!window.claude||typeof claude.use!=='function'){status();return}
+async function net(){if(!window.claude||typeof claude.use!=='function'){$('snote').textContent='This copy plays on your own computer, so nothing is saved and friends cannot join.';status();return}
  const get=n=>claude.use(n).catch(()=>null);const[rm,d,us]=await Promise.all([get('room'),get('db'),get('user')]);room=rm;db=d;
  if(us){try{uid=await us.id()}catch(e){}try{const w=await us.can('data.write');if(w===false)db&&(netNote="Watching only: ask the owner for edit access to save")}catch(e){}}
  if(!uid){uid=ls.get('sd-id');if(!uid){uid='anon'+Math.random().toString(36).slice(2,10);ls.set('sd-id',uid)}}
