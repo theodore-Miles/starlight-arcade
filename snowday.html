@@ -37,12 +37,17 @@ button{font-family:inherit}
 #cross{top:50%;left:50%;width:22px;height:22px;margin:-11px;border-radius:50%;border:2.5px solid rgba(255,255,255,.95);box-shadow:0 0 0 1.5px rgba(23,48,79,.35)}
 #tip{bottom:96px;left:50%;transform:translate(-50%,10px);opacity:0;transition:.25s;font-weight:700;font-size:18px;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
 #tip.show{opacity:1;transform:translate(-50%,0)}
-#liftTip{bottom:150px;left:50%;transform:translateX(-50%);font-weight:800;font-size:18px;white-space:nowrap;background:#9fd8ff;display:none}#liftTip kbd{font:inherit;background:var(--ink);color:#fff;border-radius:6px;padding:0 6px}#liftTip.on{display:block}
-#nearShop{bottom:150px;left:50%;transform:translateX(-50%);font-weight:800;font-size:18px;white-space:nowrap;background:#e8a317;display:none}
+#liftTip{bottom:110px;left:50%;transform:translateX(-50%);font-weight:800;font-size:18px;white-space:nowrap;background:#9fd8ff;display:none}#liftTip kbd{font:inherit;background:var(--ink);color:#fff;border-radius:6px;padding:0 6px}#liftTip.on{display:block}
+#nearShop{bottom:110px;left:50%;transform:translateX(-50%);font-weight:800;font-size:18px;white-space:nowrap;background:#e8a317;display:none}
 #nearShop kbd{font:inherit;background:var(--ink);color:#fff;border-radius:6px;padding:0 6px}
 #nearShop.on{display:block}
-@media (pointer:coarse){#nearShop kbd{display:none}}
-#keys{bottom:14px;left:50%;transform:translateX(-50%);font-size:14px;font-weight:600;white-space:nowrap}
+
+#hotbar{bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:6px;align-items:flex-end;flex-wrap:wrap;justify-content:center;max-width:96vw;pointer-events:auto}
+#hotbar .slot{position:relative;width:76px;height:56px;border-radius:12px;border:3px solid rgba(23,48,79,.35);background:rgba(246,250,254,.9);font:700 13px/1.1 "Baloo 2",sans-serif;color:var(--ink);cursor:pointer;padding:16px 2px 2px}
+#hotbar .slot i{position:absolute;top:2px;left:7px;font-style:normal;font-size:12px;opacity:.6}
+#hotbar .slot.sel{border-color:#e8a317;background:#fff;box-shadow:0 0 0 3px #e8a317}
+#hotbar .slot.lock{opacity:.45}
+#hotbar .hbHint{flex-basis:100%;text-align:center;font-weight:700;font-size:13px;background:rgba(246,250,254,.9);border-radius:10px;padding:2px 10px;order:-1;justify-self:center;margin:0 auto 2px;width:max-content;max-width:94vw}
 #keys kbd{font:inherit;background:var(--ink);color:#fff;border-radius:6px;padding:0 6px;margin-right:3px}
 #winter{bottom:14px;left:14px;pointer-events:auto;display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:600;max-width:230px}
 #winter b{font-size:17px}#net{opacity:.75;font-size:13px}
@@ -72,7 +77,8 @@ button{font-family:inherit}
 #globeTip.on{display:block}
 @media (pointer:coarse){#globeTip kbd{display:none}}
 @media(max-width:600px){#globeTip{top:auto;bottom:220px;font-size:14px}}
-@media(max-width:980px){#keys{display:none}}
+@media(max-width:600px){#hotbar .slot{width:54px;height:46px;font-size:11px;padding-top:14px}#hotbar .hbHint{font-size:11px}}
+@media (pointer:coarse){#hotbar{bottom:auto;top:8px;left:50%}#globeTip{top:auto;bottom:170px}#raceT{top:110px}}
 @media(max-width:600px){#board{min-width:120px}.row{font-size:13px}#ammo b{font-size:22px}#winter{bottom:auto;top:96px;max-width:170px}}
 </style>
 <div class="hud pill" id="ammo"><b id="ammoN">3</b><small>snowballs</small><div id="dots"></div><small id="sledN"></small><small id="coinN"></small><small id="kindN"></small></div>
@@ -80,9 +86,9 @@ button{font-family:inherit}
 <div class="hud pill" id="board"><h3>Splats this winter</h3></div>
 <div class="hud" id="cross"></div>
 <div class="hud pill" id="tip"></div>
-<div class="hud pill" id="liftTip">Ski lift! Press <kbd>R</kbd> to ride to the top</div>
-<div class="hud pill" id="nearShop">You're at the pavilion! Press <kbd>U</kbd> to shop</div>
-<div class="hud pill" id="keys"><kbd>E</kbd>hold to dig &nbsp;<kbd>Click</kbd>throw &nbsp;<kbd>B</kbd>hold to pile snow &nbsp;<kbd>C</kbd>crouch &nbsp;<kbd>P</kbd>camera &nbsp;<kbd>G</kbd>sled &nbsp;<kbd>L</kbd>load sled &nbsp;<kbd>T</kbd>chat &nbsp;<kbd>Y</kbd>shooter &nbsp;<kbd>Space</kbd>jump &nbsp;<kbd>V</kbd>vote</div>
+<div class="hud pill" id="liftTip">Ski lift! Press <kbd>E</kbd> or tap Action to ride up</div>
+<div class="hud pill" id="nearShop">You're at the pavilion! Press <kbd>E</kbd> or tap Action to shop</div>
+<div class="hud" id="hotbar"></div>
 <div class="hud pill" id="winter"><b id="wname">Winter 1</b><span id="net">Connecting…</span><span id="vcount"></span><button id="shbtn">Upgrade shop (U)</button><button id="vbtn">Vote for a new winter</button></div>
 <div class="hud" id="splat"></div>
 <div class="hud" id="water"></div>
@@ -90,7 +96,7 @@ button{font-family:inherit}
 <div class="hud pill" id="chatLog"></div>
 <form id="nameBox" class="hide chatlike"><input id="nameIn" maxlength="18" autocomplete="off" placeholder="Name your shooter" aria-label="Shooter name"><button>Save</button></form>
 <form id="chatBox" class="hide"><input id="chatIn" maxlength="120" autocomplete="off" placeholder="Say something, or type /help" aria-label="Chat message"><button>Send</button></form>
-<div class="hud pill" id="globeTip">Hide your snow globe! Dig a hiding spot, point the ring there and press <kbd>H</kbd></div>
+<div class="hud pill" id="globeTip">Hide your snow globe! Pick it (6), point the ring at a hiding spot and click</div>
 
 <style>
 .ov{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:16px;background:linear-gradient(180deg,rgba(23,48,79,.35),rgba(23,48,79,.6));overflow:auto}
@@ -112,6 +118,7 @@ button{font-family:inherit}
 .big{font:800 22px "Baloo 2",sans-serif;background:var(--red);color:#fff;border:0;border-radius:16px;padding:10px 28px;min-height:52px;cursor:pointer;box-shadow:0 5px 0 #a8292d;width:100%}
 .big:active{transform:translateY(3px);box-shadow:0 2px 0 #a8292d}
 .big:focus-visible,.plain:focus-visible,#vbtn:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+#pauseRow{display:none;gap:6px}#pauseRow.on{display:flex}#pauseRow .plain{flex:1}
 .plain{font:700 17px "Baloo 2",sans-serif;background:none;border:0;color:var(--ink);min-height:44px;width:100%;margin-top:6px;cursor:pointer;text-decoration:underline}
 .touchonly{display:none}
 @media (pointer:coarse){.touchonly{display:grid}.mouseonly{display:none}}
@@ -121,35 +128,26 @@ button{font-family:inherit}
  <p>Play in one snowy park with your friends. Dig into the snow, throw snowballs and pile snow into hills and forts. The ground you change and your scores stay saved until everyone playing votes for a new winter.</p>
  <div class="who"><label for="nick">Your name</label><input id="nick" maxlength="12" autocomplete="off" placeholder="Snowkid">
   <label>Your jacket</label><div id="sw"></div></div>
- <div class="ctl mouseonly">
+  <div class="ctl mouseonly">
   <kbd>W A S D</kbd><span>walk (hold Shift to run), mouse to look</span>
-  <kbd>Hold E</kbd><span>dig where the ring is: dig down for pits, or sideways into hills for tunnels and caves (every scoop makes a snowball)</span>
-  <kbd>Click</kbd><span>throw a snowball</span>
-  <kbd>Hold B</kbd><span>pile snow where the ring is: make hills and fort walls</span>
-  <kbd>Space</kbd><span>jump (climb on forts!)</span>
-  <kbd>Hold C</kbd><span>crouch to sneak and fit through low tunnels</span>
-  <kbd>P</kbd><span>switch between seeing through your eyes and seeing yourself from behind</span>
-  <kbd>1 2 3 4</kbd><span>pick your snowball: normal, icy, giant or slushy (buy the special ones at the shop)</span>
-  <kbd>O</kbd><span>(flashlight) turn your flashlight on at night</span>
-  <kbd>R</kbd><span>ride the ski lift to the top of Mount Frosty, the giant hill, then sled all the way down</span>
-  <kbd>Sled race</kbd><span>ride your sled through the green START gate on the big hill and down the winding track to the red FINISH gate. Beat the fastest time to win 60 coins!</span>
-  <kbd>T</kbd><span>chat with players who are close to you (Enter works too). Type /help in the chat to see commands like /dance, /roll and /home</span>
-  <kbd>J / K</kbd><span>(flag) wave your flag, or plant it where the ring is. Design your own flag at the shop</span>
-  <kbd>H</kbd><span>hide your snow globe. It goes where the orange ring is pointing. You can dig and pile snow to make a hiding spot first, but you can't throw until it's hidden. While you carry it you leave no footprints, and hiding it zooms you to the pavilion. You get 15 coins the first time you hide it. You're a bit faster near it. If someone finds it, you lose everything and start over</span>
-  <kbd>U</kbd><span>open the upgrade shop. You have to be inside the pavilion (red roof, gold light) to shop. Find other players' snow globes to earn coins (50 each), then buy a sled, skates, a snowball shooter or a snow blaster</span>
-  <kbd>G</kbd><span>(sled) hop on or off your sled. Hop off and it stays parked where you left it</span>
-  <kbd>Hold L</kbd><span>next to your sled: load your snowballs onto it (up to 30). On it or next to it, your throws use the sled's snowballs first</span>
-  <kbd>X</kbd><span>(snow blaster) switch between your hands and the blaster. Hold the mouse button to fire fast</span>
-  <kbd>Y</kbd><span>(snowball shooter) place an automatic snowball thrower in your colour (costs 5 snowballs, up to 3)</span>
-  <kbd>V</kbd><span>vote for a new winter</span>
+  <kbd>1 to 6</kbd><span>pick an item from the bar at the bottom (or roll the mouse wheel)</span>
+  <kbd>Left click</kbd><span>use your item: throw, dig, plant your flag, place a shooter, hide your globe</span>
+  <kbd>Right click</kbd><span>its second job: pile snow, change snowball type, load your sled, wave your flag</span>
+  <kbd>E</kbd><span>action: shop at the pavilion, ride the ski lift, hop on or off your sled</span>
+  <kbd>Space</kbd><span>jump</span>
+  <kbd>C</kbd><span>crouch</span>
+  <kbd>T</kbd><span>chat with nearby players (type /help for commands)</span>
+  <kbd>Esc</kbd><span>pause menu: switch camera view, vote for a new winter</span>
  </div>
  <div class="ctl touchonly">
   <kbd>Left thumb</kbd><span>drag to walk</span>
-  <kbd>Right thumb</kbd><span>drag to look, tap to throw</span>
-  <kbd>Buttons</kbd><span>Dig, Pile, Crouch, View, Shop, Sled, Load, Thrower, Jump</span>
+  <kbd>Right thumb</kbd><span>drag to look, tap to use your item</span>
+  <kbd>Buttons</kbd><span>Use, Use 2, Item, Action, Jump, Crouch, Chat</span>
  </div>
+ <p class="note">Hide your snow globe first, then hunt for everyone else's. Find globes to earn coins for the pavilion shop. Ride the ski lift up Mount Frosty and race your sled on the track!</p>
  <p class="note" id="snote">Hide your snow globe, then hunt for everyone else's! Get hit by a snowball and you're frozen for 3 seconds, then slow for 7.</p>
  <button id="play" class="big">Let's play!</button>
+ <div class="pauseRow" id="pauseRow"><button id="camBtn" class="plain">Switch camera view</button><button id="voteBtn2" class="plain">Vote for a new winter</button></div>
 </div></div>
 <style>
 .items{display:grid;gap:10px;margin:0 0 6px}
@@ -200,7 +198,7 @@ button{font-family:inherit}
 #tb button[data-a=throw]{background:var(--red);color:#fff}
 </style>
 <div id="touch"><div id="joy"><div id="knob"></div></div>
- <div id="tb"><button data-a="scoop">Dig</button><button data-a="build">Pile</button><button data-a="crouch">Crouch</button><button data-a="view">View</button><button data-a="globe">Hide globe</button><button data-a="chat">Chat</button><button data-a="ball">Ball type</button><button data-a="light">Light</button><button data-a="wave">Wave flag</button><button data-a="plant">Plant flag</button><button data-a="shop">Shop</button><button data-a="lift">Ski lift</button><button data-a="sled">Sled</button><button data-a="load">Load</button><button data-a="tower">Thrower</button><button data-a="jump">Jump</button><button data-a="throw">Throw</button></div></div>
+ <div id="tb"><button data-a="use">Use</button><button data-a="use2">Use 2</button><button data-a="item">Item</button><button data-a="act">Action</button><button data-a="jump">Jump</button><button data-a="crouch">Crouch</button><button data-a="chat">Chat</button></div></div>
 
 <script>
 // ======================================================================
@@ -508,13 +506,13 @@ function beamFor(k){if(k.beam)return k.beam;const c=new THREE.Mesh(new THREE.Con
  c.rotation.x=Math.PI/2;c.position.set(0,1.45,-3.5);k.mesh.add(c);k.beam=c;return c}
 function updWeather(dt){const f=daylight(),night=1-f;const bt=blizzardNow()?1:0;bl+=(bt-bl)*Math.min(1,dt*.35);
  if(bt&&!blTold&&started){blTold=true;toast('A blizzard is blowing in! Hard to see, and the wind pushes snowballs');tipT=4}if(!bt)blTold=false;
- if(f<.3&&!nightTold&&started){nightTold=true;toast(own.l?'Night is falling. Press O for your flashlight':'Night is falling! A flashlight from the shop would help');tipT=4}if(f>.6)nightTold=false;
+ if(f<.3&&!nightTold&&started){nightTold=true;toast(own.l?'Night is falling. Your flashlight switches on':'Night is falling! A flashlight from the shop would help');tipT=4}if(f>.6)nightTold=false;
  const wa=minuteRand(Math.floor(Date.now()/60000),2)*6.28;wind.x=Math.cos(wa)*bl;wind.z=Math.sin(wa)*bl;
  sun.intensity=.72*f*(1-bl*.5);hemi.intensity=.16+.42*f;hemi.color.setRGB(lerp(.43,.87,f),lerp(.53,.92,f),lerp(.78,.97,f));
  _sky.copy(NIGHTC).lerp(DAYC,f).lerp(BLIZC,bl*Math.max(.35,f));scene.background.copy(_sky);
  scene.fog.color.copy(NIGHTC).lerp(FOGDAY,f).lerp(BLIZC,bl*Math.max(.35,f));scene.fog.near=lerp(45,5,bl);scene.fog.far=lerp(lerp(170,320,f),48,bl);
  starMat.opacity=Math.max(0,night-.3)*(1-bl);moon.material.opacity=starMat.opacity;moon.position.set(cam.position.x-180,200,cam.position.z-260);stars.position.copy(cam.position);
- pavLight.intensity=night*1.6;flash.intensity=flashOn&&started?2.4:0;fmat.size=.16+bl*.12}
+ flashOn=!!own.l&&f<.45;pavLight.intensity=night*1.6;flash.intensity=flashOn&&started?2.4:0;fmat.size=.16+bl*.12}
 /* ---- sled race track ---- */
 let raceOn=false,raceT=0,prevAlong=-99,myBest=+(ls.get('sd-best')||0)||0;const raceRows=new Map();let boardTex=null;
 function bannerTex(txt,col){const c=document.createElement('canvas');c.width=512;c.height=96;const x=c.getContext('2d');x.fillStyle=col;x.fillRect(0,0,512,96);x.fillStyle='#fff';
@@ -577,7 +575,7 @@ function liftAt(u){const up=u<1,t=up?u:2-u,p=liftPos(t),s=up?1.25:-1.25;return{x
 function updLift(dt){liftU+=dt*LSPEED/LLEN;for(const c of chairs){const u=(c.u+liftU)%2,p=liftAt(u);c.g.position.set(p.x,p.y,p.z);c.g.rotation.y=Math.atan2(LD.x,LD.z)+(p.up?0:Math.PI)}
  const nb=started&&!lift&&Math.hypot(P.pos.x-LB.x,P.pos.z-LB.z)<4.5&&Math.abs(P.pos.y-LBY)<3;$('liftTip').classList.toggle('on',nb&&!modal)}
 function rideLift(){if(!playing||lift)return;if(frozenNow()){toast("You can't ride while frozen");return}
- if(!(Math.hypot(P.pos.x-LB.x,P.pos.z-LB.z)<4.5&&Math.abs(P.pos.y-LBY)<3)){toast('Walk to the ski lift at the bottom of Mount Frosty and press R');return}
+ if(!(Math.hypot(P.pos.x-LB.x,P.pos.z-LB.z)<4.5&&Math.abs(P.pos.y-LBY)<3)){toast('Walk to the ski lift at the bottom of Mount Frosty and press E');return}
  lift={t:0};crouch=false;toast(onSled?'Up you go, sled and all! Hold on tight':'Up you go to the top of Mount Frosty!');pushSoon()}
 function liftStep(dt){lift.t+=dt*LSPEED/LLEN;const p=liftAt(Math.min(1,lift.t));P.pos.set(p.x,p.y-2.05,p.z);P.vy=0;P.kx=P.kz=P.ivx=P.ivz=0;sv.x=sv.z=0;
  if(lift.t>=1){lift=null;P.pos.set(LT.x-LD.x*3,0,LT.z-LD.z*3);P.pos.y=floorAt(P.pos.x,P.pos.z,LTY+4);toast(onSled?'Top of Mount Frosty! Point your sled downhill and go!':'Top of Mount Frosty! Grab a sled and zoom down!');tipT=4;pushSoon()}}
@@ -685,15 +683,15 @@ let yaw=0,pitch=0,playing=false,started=false,usedLock=false,locked=false,scoopT
 const blMesh=new THREE.Group();{const body=new THREE.Mesh(new THREE.BoxGeometry(.12,.13,.34),L(0x2f8fd8)),tube=new THREE.Mesh(new THREE.CylinderGeometry(.05,.06,.34,12),L(0xdfe9f3)),grip=new THREE.Mesh(new THREE.BoxGeometry(.07,.16,.08),L(0x17304f)),hop=new THREE.Mesh(new THREE.SphereGeometry(.08,10,8),L(0xffffff));
  tube.rotation.x=Math.PI/2;tube.position.z=-.3;grip.position.set(0,-.12,.08);hop.position.set(0,.11,.02);blMesh.add(body,tube,grip,hop)}blMesh.position.set(.3,-.3,-.62);blMesh.visible=false;cam.add(blMesh);
 const held=new THREE.Mesh(new THREE.SphereGeometry(.085,14,10),ballMat);held.position.set(.32,-.28,-.6);cam.add(held);
-function doThrow(fast){if(!playing||(!fast&&P.cool>0))return;if(frozenNow()){toast("You're frozen! Wait a moment");return}if(needGlobe())return;const fromSled=nearMySled()&&S.load>0;if(!fromSled&&P.snow<1){toast('No snowballs! Hold E to scoop snow');return}
+function doThrow(fast){if(!playing||(!fast&&P.cool>0))return;if(frozenNow()){toast("You're frozen! Wait a moment");return}if(needGlobe())return;const fromSled=nearMySled()&&S.load>0;if(!fromSled&&P.snow<1){toast('No snowballs! Dig some snow with your shovel (2)');return}
  const dir=new THREE.Vector3(0,0,-1).applyQuaternion(cam.quaternion),p=cam.position.clone().addScaledVector(dir,camDist+.5);p.y-=.1;if(meK)meK.throwT=.35;
  if(fast){dir.x+=(Math.random()-.5)*.05;dir.y+=(Math.random()-.5)*.04;dir.z+=(Math.random()-.5)*.05;dir.normalize()}let kind=ballKind;if(kind===2&&(fromSled?S.load:P.snow)<2)kind=0;const v=dir.multiplyScalar(fast?31:kind===2?18:24);v.y+=fast?1.5:2.5;spawnBall(P,myPeer,p,v,kind);const cost=kind===2?2:1;if(fromSled)S.load-=cost;else P.snow-=cost;P.cool=fast?.12:.35;sfx('whoosh');
  const r3=a=>Math.round(a*100)/100;myTh.push({id:++thSeq,p:[r3(p.x),r3(p.y),r3(p.z)],v:[r3(v.x),r3(v.y),r3(v.z)],k:kind});if(myTh.length>6)myTh.shift();pushSoon();ammo();saveSoon()}
-function doBuild(){if(!playing)return;if(P.snow<1){toast('You need snow to build. Hold E to dig some!');return}const a=aimPoint();if(!a){toast('Point the ring at some snow');return}
+function doBuild(){if(!playing)return;if(P.snow<1){toast('You need snow to build. Dig some with your shovel!');return}const a=aimPoint();if(!a){toast('Point the ring at some snow');return}
  if(!editable(a)){toast("Can't pile snow there");return}if(!myEdit(a.x-a.dir.x*.5,a.y-a.dir.y*.5,a.z-a.dir.z*.5,.4)){toast("Can't pile any higher here");return}if(a.ice||waterAt(a.x,a.z)<-.6){const top=floorBelow(a.x,a.z,8);if(top>1.3)breakIce(a.x,a.z)}
  P.snow--;sfx('pack');ammo();saveSoon()}
 function jump(){if(!playing)return;if(P.pos.y<-1.25&&waterAt(P.pos.x,P.pos.z)<0){P.vy=inHole(P.pos.x,P.pos.z)?6.5:3.2;return}if(P.onGround)P.vy=5.6}
-function player(dt){if(lift){liftStep(dt);held.visible=false;return}P.cool-=dt;const fr=frozenNow();let ix=fr?0:joyV.x,iz=fr?0:joyV.y;
+function player(dt){if(lift){liftStep(dt);held.visible=false;return}P.cool-=dt;const fr=frozenNow();readUse(fr);let ix=fr?0:joyV.x,iz=fr?0:joyV.y;
  if(!modal&&!fr){if(keys.KeyW||keys.ArrowUp)iz-=1;if(keys.KeyS||keys.ArrowDown)iz+=1;if(keys.KeyA||keys.ArrowLeft)ix-=1;if(keys.KeyD||keys.ArrowRight)ix+=1}
  const m=Math.hypot(ix,iz);if(m>1){ix/=m;iz/=m}if(!modal&&(keys.KeyC||touchCrouch)&&!onSled)crouch=true;else if(crouch&&!solidAll(P.pos.x,P.pos.y+1.65,P.pos.z))crouch=false;
  const sp=(keys.ShiftLeft||keys.ShiftRight?6.5:4.2)*(scoopT>0?.3:1)*(crouch?.5:1)*(myGlobe&&Math.hypot(P.pos.x-myGlobe.x,P.pos.z-myGlobe.z)<10?1.3:1)*(slowNow()?.45:1)*(P.pos.y<-1.25&&waterAt(P.pos.x,P.pos.z)<0?.55:1);
@@ -704,14 +702,14 @@ function player(dt){if(lift){liftStep(dt);held.visible=false;return}P.cool-=dt;c
   if(P.ivx&&!tryPos(P.pos.x+P.ivx*dt,P.pos.z,P.ivx,0))P.ivx*=-.3;if(P.ivz&&!tryPos(P.pos.x,P.pos.z+P.ivz*dt,0,P.ivz))P.ivz*=-.3;
   bob=Math.hypot(P.ivx,P.ivz)>.5?bob+dt*3:bob*.9;if(!iceTold){iceTold=true;toast(own.k?'Skates on! Zoom across the ice!':'Whoa! The ice is slippery! (Ice skates in the shop help)')}}
  else{if(m)moveMe((-fx*iz+rx*ix)*sp*dt,(-fz*iz+rz*ix)*sp*dt);P.ivx=m?(-fx*iz+rx*ix)*sp:0;P.ivz=m?(-fz*iz+rz*ix)*sp:0;bob=m&&P.onGround?bob+dt*sp*2.4:bob*.9}
- if((keys.KeyE||touchScoop)&&!modal&&!fr&&scoopT<=0&&!onSled){if(P.snow>=MAXSNOW&&!(nearMySled()&&S.load<SLEDMAX))toast(S?'Your arms are full! Press L next to your sled to load it':'Your arms are full!');else if(!P.onGround)toast('Land first, then dig');else scoopT=.4}
+ if(digHeld&&scoopT<=0&&!onSled){if(P.snow>=MAXSNOW&&!(nearMySled()&&S.load<SLEDMAX))toast(S?'Your arms are full! Right-click with snowballs next to your sled to load it':'Your arms are full!');else if(!P.onGround)toast('Land first, then dig');else scoopT=.4}
  if(scoopT>0){scoopT-=dt;if(scoopT<=0){const a=aimPoint();if(!a)toast('Point the ring at some snow');else if(!editable(a))toast("Can't dig there");
   else if(a.ice&&P.pos.y<-1.4){if(breakIce(a.x,a.z))P.vy=1}
   else if(!myEdit(a.x+a.dir.x*.35,a.y+a.dir.y*.35,a.z+a.dir.z*.35,-.45))toast("Can't dig any deeper here");else{if(P.snow>=MAXSNOW&&nearMySled())S.load++;else P.snow++;puff(new THREE.Vector3(a.x,a.y,a.z),6);sfx('pack');ammo();saveSoon()}}}
- if(blasterOn&&!modal&&!fr&&myGlobe&&(mouseHeld||keys.KeyF||touchFire)){fireT-=dt;if(fireT<=0){fireT=.13;doThrow(true)}}else fireT=0;
- if((keys.KeyL||touchLoad)&&!modal&&!fr){loadT-=dt;if(loadT<=0){loadT=.15;if(!S)toast('Press G to get your sled first');else if(!nearMySled())toast('Go next to your sled to load it');
+ if(blasterOn&&myGlobe&&useL){fireT-=dt;if(fireT<=0){fireT=.13;doThrow(true)}}else fireT=0;
+ if(loadHeld){loadT-=dt;if(loadT<=0){loadT=.15;if(!S)toast('You need a sled first');else if(!nearMySled())toast('Go next to your sled to load it');
    else if(P.snow<1)toast('No snowballs to load. Dig some!');else if(S.load>=SLEDMAX)toast('Your sled is full!');else{P.snow--;S.load++;sfx('pack');ammo();saveSoon();pushSoon()}}}else loadT=0;
- if((keys.KeyB||keys.KeyQ||touchBuild)&&!modal&&!fr&&!onSled){buildT-=dt;if(buildT<=0){buildT=.22;doBuild()}}else buildT=0;
+ if(buildHeld&&!onSled){buildT-=dt;if(buildT<=0){buildT=.22;doBuild()}}else buildT=0;
  const fl=floorAt(P.pos.x,P.pos.z,P.pos.y+.45);P.vy-=G*(swim?.22:1)*dt;if(swim){P.vy=Math.max(P.vy,-2.2);if(keys.Space&&!modal){const up=inHole(P.pos.x,P.pos.z)?6.5:3.2;P.vy=Math.min(P.vy+18*dt,up)}}let ny=P.pos.y+P.vy*dt;if(P.vy>0&&solidAll(P.pos.x,ny+(crouch?1.15:1.75),P.pos.z)){P.vy=0;ny=P.pos.y}
  if(onSled&&P.onGround&&P.vy<=0&&ny>fl&&ny-fl<.3)ny=fl;
  if(ny<=fl){ny=fl;P.vy=0;P.onGround=true}else P.onGround=false;P.pos.y=ny;{let n=0;while(solid(P.pos.x,P.pos.y+.3,P.pos.z)&&n++<80)P.pos.y+=.1}
@@ -720,7 +718,7 @@ function player(dt){if(lift){liftStep(dt);held.visible=false;return}P.cool-=dt;c
 
 /* ---- HUD ---- */
 let tipT=0;function toast(s){const t=$('tip');t.textContent=s;t.classList.add('show');tipT=2}
-function ammo(){$('kindN').textContent=ballKind?'Throwing: '+BALLS[ballKind].n:'';$('coinN').textContent='Coins: '+coins;$('ammoN').textContent=P.snow;$('sledN').textContent=S?'On your sled: '+S.load+(nearMySled()?' (throws use these first)':''):'';$('dots').innerHTML=Array.from({length:MAXSNOW},(_,i)=>'<i'+(i<P.snow?' class="on"':'')+'></i>').join('')}
+function ammo(){renderHotbar();$('kindN').textContent=ballKind?'Throwing: '+BALLS[ballKind].n:'';$('coinN').textContent='Coins: '+coins;$('ammoN').textContent=P.snow;$('sledN').textContent=S?'On your sled: '+S.load+(nearMySled()?' (throws use these first)':''):'';$('dots').innerHTML=Array.from({length:MAXSNOW},(_,i)=>'<i'+(i<P.snow?' class="on"':'')+'></i>').join('')}
 const sw=$('sw');PAL.forEach((c,i)=>{const b=document.createElement('button');b.style.background=hex(c);b.setAttribute('aria-label','Jacket colour '+(i+1));b.setAttribute('aria-pressed',i===colorIdx);
  b.onclick=()=>{colorIdx=i;for(const x of sw.children)x.setAttribute('aria-pressed',x===b)};sw.appendChild(b)});
 $('nick').value=nick;
@@ -803,7 +801,7 @@ function applyPeer(p){const s=p.presence||{};let r=remotes.get(p.peer);
  syncThrowers();
  if(db&&okNum(s.wi,1e6)&&s.wi>winter&&Date.now()-lastWiCheck>3000){lastWiCheck=Date.now();db.doc('world/state').get().then(sn=>{const d=sn.exists?sn.data():null,w=d&&okNum(d.winter,1e6)?Math.max(1,d.winter|0):1;if(w>winter)setWinter(w)}).catch(()=>{})}
  if(s.wi===winter)for(const e of Array.isArray(s.ac)?s.ac:[])if(e&&+e.id>r.seen.ac){r.seen.ac=+e.id;if(okNum(e.x,HALF)&&okNum(e.z,HALF)&&okNum(e.y,20)&&okNum(e.d,.6))brush(e.x,e.y,e.z,e.d,!s.sv&&amPersister())}}
-async function net(){if(!window.claude||typeof claude.use!=='function'){$('snote').textContent='This copy plays on your own computer, so nothing is saved and friends cannot join.';status();return}
+async function net(){if(!window.claude||typeof claude.use!=='function'){status();return}
  const get=n=>claude.use(n).catch(()=>null);const[rm,d,us]=await Promise.all([get('room'),get('db'),get('user')]);room=rm;db=d;
  if(us){try{uid=await us.id()}catch(e){}try{const w=await us.can('data.write');if(w===false)db&&(netNote="Watching only: ask the owner for edit access to save")}catch(e){}}
  if(!uid){uid=ls.get('sd-id');if(!uid){uid='anon'+Math.random().toString(36).slice(2,10);ls.set('sd-id',uid)}}
@@ -831,15 +829,15 @@ function showLoad(g,n){g.userData.balls.forEach((b,i)=>b.visible=i<Math.min(15,n
 const SLEDMAX=30;
 let onSled=false,sledYaw=0,mySled=null,sledStep=0,S=null,loadT=0,touchLoad=false,svSX=0,svSZ=0;const sv={x:0,z:0};
 const nearMySled=()=>!!S&&(onSled||Math.hypot(S.x-P.pos.x,S.z-P.pos.z)<2.4&&Math.abs(S.y-P.pos.y)<1.5);
-function toggleSled(){if(!playing)return;if(frozenNow())return;if(!own.s&&!onSled){toast('Buy a sled in the upgrade shop (U)');return}
+function toggleSled(){if(!playing)return;if(frozenNow())return;if(!own.s&&!onSled){toast('Buy a sled at the pavilion shop');return}
  if(onSled){onSled=false;S.x=P.pos.x;S.y=P.pos.y;S.z=P.pos.z;S.a=sledYaw;S.vx=sv.x*.6;S.vz=sv.z*.6;
   const rx=Math.cos(sledYaw),rz=-Math.sin(sledYaw);if(!tryPos(P.pos.x+rx*.95,P.pos.z+rz*.95,rx,rz))tryPos(P.pos.x-rx*.95,P.pos.z-rz*.95,-rx,-rz);
-  toast('You left your sled here. Press G next to it to ride again');pushSoon();saveSoon();return}
+  toast('You left your sled here. Press E next to it to ride again');pushSoon();saveSoon();return}
  if(!P.onGround){toast('Land first, then hop on your sled');return}
  if(!S){S={x:P.pos.x,y:P.pos.y,z:P.pos.z,a:yaw,vx:0,vz:0,load:0};if(!mySled)mySled=makeSled(colorIdx)}
  else if(!nearMySled()){S.x=P.pos.x;S.y=P.pos.y;S.z=P.pos.z;S.vx=S.vz=0;toast('You pulled your sled over to you')}
  else if(!tryPos(S.x,S.z,(S.x-P.pos.x)||.01,S.z-P.pos.z)){toast("Something is in the way of your sled");return}
- onSled=true;crouch=false;sledYaw=S.a;sv.x=S.vx;sv.z=S.vz;mySled.visible=true;toast('On your sled! A/D steer, W push, S brake, G hop off');pushSoon()}
+ onSled=true;crouch=false;sledYaw=S.a;sv.x=S.vx;sv.z=S.vz;mySled.visible=true;toast('On your sled! A/D steer, W push, S brake, E hop off');pushSoon()}
 function normalAt(x,y,z){const e=.3,n=new THREE.Vector3(dens(x-e,y,z)-dens(x+e,y,z),dens(x,y-e,z)-dens(x,y+e,z),dens(x,y,z-e)-dens(x,y,z+e));if(n.lengthSq()<1e-8)n.set(0,1,0);return n.normalize()}
 /* bumping: anything that walks or slides into a sled pushes it */
 function pushersFor(selfIsMe){const list=[];if(!selfIsMe&&started&&!onSled)list.push({x:P.pos.x,y:P.pos.y,z:P.pos.z,vx:P.ivx,vz:P.ivz,r:.85});
@@ -900,7 +898,7 @@ function syncThrowers(){const want=new Map(),online=new Set();
  for(const [id,w] of want){let T=throwers.get(id);if(!T){T={id,ci:w.ci,n:w.n,x:w.x,y:w.y,z:w.z,yaw:0,dmg:0,cool:1+Math.random()*2,m:makeThrower(w.ci,w.n)};throwers.set(id,T)}
   T.mine=w.mine||null;if(!T.mine){T.x=w.x;T.z=w.z;T.y=w.y;if(w.a!==undefined)T.ta=w.a}}}
 function saveThrower(t){if(db&&canSave)db.doc('winters/'+winter+'/throwers/'+t.id).set({x:t.x,y:t.y,z:t.z,ci:colorIdx,n:myName(),nm:t.nm||'',u:uid}).catch(writeFailed)}
-function placeThrower(){if(!playing)return;if(frozenNow()||needGlobe())return;if(!own.t){toast('Buy the snowball shooter in the upgrade shop (U)');return}if(onSled){toast('Hop off your sled first');return}if(myThrowers.length>=3){toast('You can have 3 throwers at a time');return}
+function placeThrower(){if(!playing)return;if(frozenNow()||needGlobe())return;if(!own.t){toast('Buy the snowball shooter at the pavilion shop');return}if(onSled){toast('Hop off your sled first');return}if(myThrowers.length>=3){toast('You can have 3 throwers at a time');return}
  if(P.snow<5){toast('A thrower costs 5 snowballs. Dig more snow!');return}const a=aimPoint();
  if(!a||a.n.y<.6||!editable(a)){toast('Point the ring at flat snow to place a thrower');return}if(Math.hypot(a.x-P.pos.x,a.z-P.pos.z)<1){toast('Too close to you. Aim a little farther');return}
  const r2=v=>Math.round(v*100)/100,t={id:(uid||'me').slice(0,60)+'_'+Math.random().toString(36).slice(2,8),x:r2(a.x),y:r2(a.y),z:r2(a.z),a:yaw};
@@ -925,26 +923,26 @@ function updThrowers(dt){for(const T of throwers.values()){T.y=floorAt(T.x,T.z,T
 function throwerHit(b,p){for(const T of throwers.values()){if((p.x-T.x)**2+(p.z-T.z)**2<.3&&p.y>T.y&&p.y<T.y+1.35){
   if(T.mine&&!b.fromT&&++T.dmg>=5){puff(new THREE.Vector3(T.x,T.y+.8,T.z),24);removeMyThrower(T.id);toast(b.owner===P?'You knocked down your own shooter, '+T.n+'!':'Oh no! '+T.n+' got smashed')}return true}}return false}
 
-function toggleView(){if(!playing)return;third=!third;if(third&&!meK){meK=makeAvatar(myName(),colorIdx);meK.tag.visible=false;meK.pos.copy(P.pos)}toast(third?'Now you can see yourself. Press P to go back':'Back to seeing through your eyes')}
+function toggleView(){if(!started)return;third=!third;if(third&&!meK){meK=makeAvatar(myName(),colorIdx);meK.tag.visible=false;meK.pos.copy(P.pos)}toast(third?'Now you can see yourself':'Back to seeing through your eyes')}
 /* ---- input ---- */
 /* ---- coins and the upgrade shop ---- */
 let coins=0,own={},blasterOn=false,mouseHeld=false,touchFire=false,fireT=0;
-const ITEMS=[{k:'l',n:'Flashlight',p:25,d:'Light up the dark at night. Press O to turn it on or off.'},{k:'i',n:'Icy snowballs',p:40,d:'Freeze players for 5 seconds instead of 3. Press 2 to use them.'},{k:'g',n:'Giant snowballs',p:50,d:'Huge snowballs that knock players way back. Each one uses 2 snowballs. Press 3.'},{k:'w',n:'Slushy snowballs',p:45,d:'Leave a slippery slush puddle where they land. Press 4. (1 is normal snowballs)'},{k:'h',n:'Hot chocolate',p:30,d:'Warms you up: frozen for 1 second instead of 3, and slow for 2 seconds instead of 7.'},{k:'f',n:'Flag',p:20,d:'Design your own flag, wave it (J) or plant it in the snow (K).'},{k:'s',n:'Sled',p:15,d:'Ride down hills, park it anywhere and carry up to 30 snowballs. Press G.'},
+const ITEMS=[{k:'l',n:'Flashlight',p:25,d:'Lights up the dark at night. It turns on by itself.'},{k:'i',n:'Icy snowballs',p:40,d:'Freeze players for 5 seconds instead of 3. Right-click with snowballs to switch type.'},{k:'g',n:'Giant snowballs',p:50,d:'Huge snowballs that knock players way back. Each one uses 2 snowballs.'},{k:'w',n:'Slushy snowballs',p:45,d:'Leave a slippery slush puddle where they land.'},{k:'h',n:'Hot chocolate',p:30,d:'Warms you up: frozen for 1 second instead of 3, and slow for 2 seconds instead of 7.'},{k:'f',n:'Flag',p:20,d:'Design your own flag, then plant it or wave it (item 4).'},{k:'s',n:'Sled',p:15,d:'Ride down hills, park it anywhere and carry up to 30 snowballs. Press E to hop on.'},
  {k:'k',n:'Ice skates',p:40,d:'Zoom super fast across the frozen river and turn easily on the ice.'},
- {k:'t',n:'Snowball shooter',p:60,d:'Place up to 3 automatic shooters (Y) that throw at other players. Each one uses 5 snowballs.'},
- {k:'b',n:'Snow blaster',p:80,d:'A hand-held blaster that fires snowballs really fast. Hold the mouse button. X switches between it and your hands.'}];
+ {k:'t',n:'Snowball shooter',p:60,d:'Place up to 3 automatic shooters (item 5) that throw at other players. Each one uses 5 snowballs.'},
+ {k:'b',n:'Snow blaster',p:80,d:'A hand-held blaster that fires snowballs really fast (item 3). Hold the mouse button.'}];
 function renderShop(){$('coinsTxt').textContent='You have '+coins+' coins. Earn 50 coins for each snow globe you find. If someone finds yours, you lose everything!';
  const box=$('items');box.textContent='';for(const it of ITEMS){const row=document.createElement('div');row.className='item'+(own[it.k]?' own':'');const b=document.createElement('b');b.textContent=it.n;
   const sp=document.createElement('span');sp.textContent=it.d;const bt=document.createElement('button');
   if(own[it.k]&&it.k==='f'){bt.textContent='Design it';bt.className='use';bt.onclick=openFlagEd}
-  else if(own[it.k]&&it.k==='b'){bt.textContent=blasterOn?'Use hands':'Use blaster';bt.className='use';bt.onclick=()=>{toggleBlaster();renderShop()}}
+  else if(own[it.k]&&it.k==='zz'){bt.textContent=blasterOn?'Use hands':'Use blaster';bt.className='use';bt.onclick=()=>{toggleBlaster();renderShop()}}
   else if(own[it.k]){bt.textContent='Owned';bt.disabled=true}
   else{bt.textContent=coins>=it.p?'Buy for '+it.p:'Need '+it.p+' coins';bt.disabled=coins<it.p;bt.onclick=()=>buy(it)}
   row.append(b,bt,sp);box.appendChild(row)}}
 function buy(it){if(own[it.k]||coins<it.p)return;coins-=it.p;own[it.k]=true;sfx('pack');toast('You bought the '+it.n.toLowerCase()+'!');if(it.k==='b')blasterOn=true;ammo();saveSoon();renderShop()}
 function openShop(){if(!started)return;if(!nearShop()){toast('Upgrades are sold at the pavilion with the red roof and the gold light, next to where you start');return}modal=true;renderShop();$('shop').classList.remove('hide');if(document.pointerLockElement)document.exitPointerLock();$('sclose').focus()}
 function closeShop(){modal=false;$('shop').classList.add('hide')}
-function toggleBlaster(){if(!own.b){toast('Buy the snow blaster in the upgrade shop (U)');return}blasterOn=!blasterOn;toast(blasterOn?'Snow blaster ready! Hold to fire':'Back to throwing by hand')}
+function toggleBlaster(){if(!own.b){toast('Buy the snow blaster at the pavilion shop');return}blasterOn=!blasterOn;toast(blasterOn?'Snow blaster ready! Hold to fire':'Back to throwing by hand')}
 $('shbtn').onclick=openShop;$('sclose').onclick=closeShop;
 /* ---- snow globes: hide yours, hunt everyone else's ---- */
 let lastWiCheck=0,globeBonus=false,penalized=false,myGlobe=null,cpSeq=0,freezeUntil=+(ls.get('sd-frz')||0)||0,slowUntil=+(ls.get('sd-slow')||0)||0;const caughtRefresh=Date.now()<slowUntil;const myCp=[],globes=new Map(),dbGlobes=new Map(),capturedKeys=new Set();
@@ -970,9 +968,9 @@ function placeGlobe(){if(!playing)return;if(myGlobe){toast('Your snow globe is a
  for(const G of globes.values())if(Math.hypot(G.x-g.x,G.z-g.z)<4){toast("Too close to someone else's snow globe");return}
  const r2=v=>Math.round(v*100)/100;myGlobe={x:r2(g.x),y:r2(g.y),z:r2(g.z)};
  if(db&&canSave)db.doc('winters/'+winter+'/globes/'+uid).set({x:myGlobe.x,y:myGlobe.y,z:myGlobe.z,ci:colorIdx,n:myName(),u:uid,placed:true,cap:0}).catch(writeFailed);
- if(onSled)toggleSled();P.pos.set(PAVX+Math.sin(pavYaw)*2.2,0,PAVZ+Math.cos(pavYaw)*2.2);P.pos.y=floorAt(P.pos.x,P.pos.z,P.pos.y+6);P.vy=0;P.ivx=P.ivz=0;P.kx=P.kz=0;puff(new THREE.Vector3(P.pos.x,P.pos.y+1,P.pos.z),18);
+ slot=0;if(onSled)toggleSled();P.pos.set(PAVX+Math.sin(pavYaw)*2.2,0,PAVZ+Math.cos(pavYaw)*2.2);P.pos.y=floorAt(P.pos.x,P.pos.z,P.pos.y+6);P.vy=0;P.ivx=P.ivz=0;P.kx=P.kz=0;puff(new THREE.Vector3(P.pos.x,P.pos.y+1,P.pos.z),18);
  syncGlobes();pushSoon();saveSoon();sfx('pack');if(!globeBonus){globeBonus=true;coins+=15;ammo();toast("Snow globe hidden! Whoosh, you're at the pavilion! +15 coins")}else toast("Snow globe hidden! Whoosh, you're at the pavilion. Now go find other players' globes!")}
-function needGlobe(){if(myGlobe)return false;toast('Hide your snow globe before you can throw! Dig a hiding spot, then press H');return true}
+function needGlobe(){if(myGlobe)return false;toast('Hide your snow globe before you can throw! Pick the snow globe (6) and click a hiding spot');return true}
 function capture(G){const ck=uid+'-'+Date.now().toString(36);capturedKeys.add(gkey(G.u,G.x,G.z));coins+=50;toast('You found '+G.n+"'s snow globe! +50 coins");sfx('pack');puff(new THREE.Vector3(G.x,G.y+.5,G.z),20);
  myCp.push({id:++cpSeq,u:G.u,ck});if(myCp.length>6)myCp.shift();
  if(db&&canSave&&G.u)db.doc('winters/'+winter+'/globes/'+G.u).set({x:G.x,y:G.y,z:G.z,ci:G.ci,n:G.n,u:G.u,placed:true,cap:1,ck,byn:myName()}).catch(()=>{});
@@ -1008,7 +1006,7 @@ let danceUntil=0,homeCD=0;const muted=new Set();
 const sys=msg=>logChat('Game',msg);
 function sayNear(msg){myCh.push({id:++chSeq,t:msg});if(myCh.length>4)myCh.shift();logChat('You',msg);if(meK)showBubble(meK,msg);pushSoon();if(!playersNear(CHAT_NEAR))sys('(Nobody is close enough to hear you)')}
 function runCmd(t){const parts=t.slice(1).trim().split(' '),c=(parts.shift()||'').toLowerCase(),arg=parts.join(' ').trim();
- if(c==='help'||c===''){sys('Commands: /players  /time  /where  /dance  /me (action)  /roll  /flip  /unstuck  /home  /mute (name)  /unmute (name)  /rename (name)  /clear');return}
+ if(c==='help'||c===''){sys('Commands: /players  /time  /where  /dance  /me (action)  /roll  /flip  /unstuck  /home  /mute (name)  /unmute (name)  /rename (name)  /camera  /clear');return}
  if(c==='players'){const n=[...remotes.values()].map(r=>r.k.nick+(Math.hypot(r.k.pos.x-P.pos.x,r.k.pos.z-P.pos.z)<CHAT_NEAR?' (near you)':''));sys(n.length?'Playing now: you, '+n.join(', '):'Only you are here right now');return}
  if(c==='time'){const f=daylight();sys((f>.6?'It is daytime':f>.2?'The sun is going down or coming up':'It is night')+(blizzardNow()?', and a blizzard is blowing!':'.'));return}
  if(c==='where'){const dp=Math.round(Math.hypot(P.pos.x-PAVX,P.pos.z-PAVZ)),dr=Math.round(Math.hypot(P.pos.x-RS.x,P.pos.z-RS.z));sys('You are at '+Math.round(P.pos.x)+', '+Math.round(P.pos.z)+'. The pavilion is '+dp+' steps away and the race start is '+dr+' steps away.');return}
@@ -1023,6 +1021,7 @@ function runCmd(t){const parts=t.slice(1).trim().split(' '),c=(parts.shift()||''
  if(c==='unmute'){if(!arg){sys('Type /unmute and a player name');return}muted.delete(arg.toLowerCase());sys('You can see chat from '+arg+' again');return}
  if(c==='rename'){let best=null,bd=6;for(const t of myThrowers){const d=Math.hypot(t.x-P.pos.x,t.z-P.pos.z);if(d<bd){bd=d;best=t}}if(!best){sys('Stand next to one of your shooters to rename it');return}
   if(arg){best.nm=cleanText(arg).slice(0,18);saveThrower(best);syncThrowers();pushSoon();sys('Your shooter is now called '+best.nm)}else openNameBox(best);return}
+ if(c==='camera'){toggleView();return}
  if(c==='clear'){chatLog.length=0;renderChat();return}
  sys('I do not know /'+c+'. Type /help to see the commands')}
 $('chatBox').addEventListener('submit',e=>{e.preventDefault();const t=cleanText($('chatIn').value);closeChat();if(!t)return;if(t[0]==='/'){runCmd(t);return}
@@ -1049,7 +1048,7 @@ function makeFlag(d,small){const g=new THREE.Group(),h=small?1.1:2.3,w=small?.62
 function waveFlag(g,t,amt){const {cloth,base,w}=g.userData,a=cloth.geometry.attributes.position;for(let i=0;i<a.count;i++){const x=base[i*3];a.array[i*3+2]=Math.sin(x*5-t*6)*amt*(x/w)}a.needsUpdate=true}
 const fpFlag=makeFlag(flagD,true);scene.remove(fpFlag);fpFlag.position.set(-.42,-.85,-.75);fpFlag.rotation.z=.15;fpFlag.visible=false;cam.add(fpFlag);
 function refreshFpFlag(){fpFlag.userData.cloth.material.map=flagTex(flagD);fpFlag.userData.cloth.material.needsUpdate=true}
-function toggleWave(){if(!playing)return;if(!own.f){toast('Buy a flag at the pavilion shop first');return}waving=!waving;toast(waving?'Waving your flag! Press J to put it away':'Flag put away');pushSoon()}
+function toggleWave(){if(!playing)return;if(!own.f){toast('Buy a flag at the pavilion shop first');return}waving=!waving;toast(waving?'Waving your flag! Right-click again to put it away':'Flag put away');pushSoon()}
 function plantFlag(){if(!playing)return;if(!own.f){toast('Buy a flag at the pavilion shop first');return}if(frozenNow())return;const a=aimPoint();
  if(!a||a.n.y<.5||!editable(a)){toast('Point the ring at the top of some snow to plant your flag');return}
  const r2=v=>Math.round(v*100)/100,f={id:(uid||'me').slice(0,60)+'_f'+Math.random().toString(36).slice(2,7),x:r2(a.x),y:r2(a.y),z:r2(a.z),d:{...flagD}};
@@ -1076,22 +1075,47 @@ function renderFlagEd(){const sw2=(id,key)=>{const box=$(id);box.textContent='';
 $('fdT').addEventListener('input',()=>{flagD.t=cleanText($('fdT').value).slice(0,8).toUpperCase();drawFlag($('fdPrev'),flagD)});
 $('fdSave').onclick=()=>{flagD=fdOk(flagD);ls.set('sd-flag',JSON.stringify(flagD));refreshFpFlag();saveSoon();pushSoon();toast('Your flag looks great!');closeFlagEd()};
 try{const sv=JSON.parse(ls.get('sd-flag')||'null');if(sv)flagD=fdOk(sv)}catch(e){}refreshFpFlag();
+/* ---- the item bar: pick an item, left click uses it, right click does its second job ---- */
+const SLOTS=[{n:'Snowballs',l:'Click: throw',r:'Right-click: change snowball type, or load your sled next to it'},
+ {n:'Shovel',l:'Click: dig',r:'Right-click: pile snow'},
+ {n:'Blaster',k:'b',l:'Hold click: rapid fire'},
+ {n:'Flag',k:'f',l:'Click: plant your flag',r:'Right-click: wave it'},
+ {n:'Shooter',k:'t',l:'Click: place a snowball shooter'},
+ {n:'Snow globe',l:'Click: hide your globe where the ring points'}];
+let slot=5,mouseL=false,mouseR=false,touchUse=false,touchUse2=false,tapL=false,prevL=false,prevR=false,digHeld=false,buildHeld=false,loadHeld=false,useL=false,hbKey='';
+function slotOk(i){return i!==5||!myGlobe}
+function selectSlot(i){if(!slotOk(i))return;slot=i;const s2=SLOTS[i];if(s2.k&&!own[s2.k])toast('Buy the '+s2.n.toLowerCase()+' at the pavilion shop');renderHotbar()}
+function cycleSlot(d){let i=slot;for(let n=0;n<6;n++){i=(i+d+6)%6;if(slotOk(i))break}selectSlot(i)}
+function renderHotbar(){if(slot===5&&myGlobe)slot=0;const key=slot+'|'+JSON.stringify(own)+'|'+!!myGlobe;if(key===hbKey)return;hbKey=key;const box=$('hotbar');box.textContent='';
+ SLOTS.forEach((s2,i)=>{if(i===5&&myGlobe)return;const d=document.createElement('button');d.className='slot'+(i===slot?' sel':'')+(s2.k&&!own[s2.k]?' lock':'');d.setAttribute('aria-label',s2.n);
+  const n=document.createElement('i');n.textContent=i+1;const t=document.createElement('span');t.textContent=s2.n;d.append(n,t);d.onclick=e=>{e.stopPropagation();selectSlot(i)};box.appendChild(d)});
+ const h=document.createElement('div');h.className='hbHint';const s2=SLOTS[slot];h.textContent=s2.l+(s2.r?'   ·   '+s2.r:'');box.appendChild(h)}
+function readUse(fr){const L=(mouseL||touchUse||tapL)&&!modal&&!fr,R=(mouseR||touchUse2)&&!modal&&!fr,Lp=L&&!prevL,Rp=R&&!prevR;prevL=L&&!tapL;prevR=R;tapL=false;useL=L;
+ blasterOn=slot===2&&!!own.b;digHeld=slot===1&&L;buildHeld=slot===1&&R;loadHeld=slot===0&&R&&nearMySled();
+ if(slot===0){if(Lp)doThrow();if(Rp&&!nearMySled())nextBall()}
+ if(slot===2&&Lp&&!own.b)toast('Buy the snow blaster at the pavilion shop');
+ if(slot===3){if(Lp)plantFlag();if(Rp)toggleWave()}
+ if(slot===4&&Lp)placeThrower();
+ if(slot===5&&Lp)placeGlobe()}
+function interact(){if(!playing)return;if(nearShop()){openShop();return}if(Math.hypot(P.pos.x-LB.x,P.pos.z-LB.z)<4.5&&Math.abs(P.pos.y-LBY)<3){rideLift();return}
+ if(own.s||onSled){toggleSled();return}toast('Press E at the pavilion to shop, at the ski lift to ride, or next to your sled to hop on')}
 function openVote(){if(!started)return;modal=true;$('vote').classList.remove('hide');voteUI();if(document.pointerLockElement)document.exitPointerLock();$('vyes').focus()}
 function closeVote(){modal=false;$('vote').classList.add('hide')}
 $('vbtn').onclick=openVote;$('vclose').onclick=closeVote;
 $('vyes').onclick=()=>{myVote=myVote===winter?null:winter;pushPresence();checkVotes();if(myVote===winter)toast('You voted for a new winter')};
 addEventListener('keydown',e=>{if(e.target&&e.target.tagName==='INPUT')return;keys[e.code]=true;
  if(modal){if(e.code==='Escape'){closeNameBox();closeVote();if(!$('flagEd').classList.contains('hide'))closeFlagEd();closeShop();closeChat()}return}if(!playing)return;
- if(e.code==='KeyF'&&!blasterOn)doThrow();if(e.code==='KeyU')openShop();if(e.code==='KeyR')rideLift();if(e.code==='KeyO')toggleFlash();if(e.code==='Digit1')pickBall(0);if(e.code==='Digit2')pickBall(1);if(e.code==='Digit3')pickBall(2);if(e.code==='Digit4')pickBall(3);if(e.code==='Enter'){e.preventDefault();openChat()}if(e.code==='KeyJ')toggleWave();if(e.code==='KeyK')plantFlag();if(e.code==='KeyH')placeGlobe();if(e.code==='KeyX')toggleBlaster();if(e.code==='KeyP')toggleView();if(e.code==='KeyG')toggleSled();if(e.code==='KeyY'){e.preventDefault();placeThrower()}if(e.code==='KeyT'){e.preventDefault();openChat()}if(e.code==='KeyV')openVote();if(e.code==='Space'){jump();e.preventDefault()}});
+ if(e.code==='Escape'&&!locked){playing=false;$('play').textContent='Keep playing';$('pauseRow').classList.add('on');$('start').classList.remove('hide');return}const dg=/^Digit([1-6])$/.exec(e.code);if(dg)selectSlot(+dg[1]-1);if(e.code==='KeyE')interact();if(e.code==='Enter'||e.code==='KeyT'){e.preventDefault();openChat()}if(e.code==='Space'){jump();e.preventDefault()}});
 addEventListener('keyup',e=>{keys[e.code]=false});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 function lock(){if(matchMedia('(pointer:coarse)').matches)return;try{const r=cvs.requestPointerLock();if(r&&r.catch)r.catch(()=>{})}catch(e){}}
 let drag=null;
-cvs.addEventListener('mousedown',e=>{if(!playing||modal)return;if(locked){if(e.button===0){if(blasterOn)mouseHeld=true;else doThrow()}if(e.button===2)doBuild()}else if(usedLock){lock()}else{if(e.button===2)doBuild();else drag={x:e.clientX,y:e.clientY,m:0}}});
+cvs.addEventListener('mousedown',e=>{if(!playing||modal)return;if(locked){if(e.button===0)mouseL=true;if(e.button===2)mouseR=true}else if(usedLock){lock()}else{if(e.button===2)mouseR=true;else drag={x:e.clientX,y:e.clientY,m:0}}});
+addEventListener('wheel',e=>{if(playing&&!modal&&locked)cycleSlot(e.deltaY>0?1:-1)},{passive:true});
 addEventListener('mousemove',e=>{if(!playing)return;if(locked){yaw-=e.movementX*.0022;pitch-=e.movementY*.0022}else if(drag){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;drag.m+=Math.abs(dx)+Math.abs(dy);yaw-=dx*.005;pitch-=dy*.005}pitch=Math.max(-1.45,Math.min(1.45,pitch))});
-addEventListener('mouseup',()=>{mouseHeld=false;if(drag&&drag.m<6)doThrow();drag=null});
+addEventListener('mouseup',e=>{if(e.button===0)mouseL=false;if(e.button===2)mouseR=false;if(drag&&drag.m<6)tapL=true;drag=null});
 cvs.addEventListener('contextmenu',e=>e.preventDefault());
-document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===cvs;if(locked)usedLock=true;else if(usedLock&&playing&&!modal){playing=false;$('play').textContent='Keep playing';$('start').classList.remove('hide')}});
+document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===cvs;if(locked)usedLock=true;else if(usedLock&&playing&&!modal){playing=false;$('play').textContent='Keep playing';$('pauseRow').classList.add('on');$('start').classList.remove('hide')}});
 const joyEl=$('joy'),knob=$('knob'),joy={id:null},look={id:null};
 cvs.addEventListener('touchstart',e=>{e.preventDefault();if(!playing||modal)return;for(const t of e.changedTouches){
  if(t.clientX<innerWidth*.45&&joy.id===null){joy.id=t.identifier;joy.ox=t.clientX;joy.oy=t.clientY;joyEl.style.display='block';joyEl.style.left=t.clientX+'px';joyEl.style.top=t.clientY+'px'}
@@ -1099,11 +1123,13 @@ cvs.addEventListener('touchstart',e=>{e.preventDefault();if(!playing||modal)retu
 cvs.addEventListener('touchmove',e=>{e.preventDefault();for(const t of e.changedTouches){
  if(t.identifier===joy.id){let dx=(t.clientX-joy.ox)/50,dy=(t.clientY-joy.oy)/50;const l=Math.hypot(dx,dy);if(l>1){dx/=l;dy/=l}joyV.x=dx;joyV.y=dy;knob.style.transform='translate('+dx*32+'px,'+dy*32+'px)'}
  else if(t.identifier===look.id){const dx=t.clientX-look.x,dy=t.clientY-look.y;look.x=t.clientX;look.y=t.clientY;look.m+=Math.abs(dx)+Math.abs(dy);yaw-=dx*.006;pitch=Math.max(-1.45,Math.min(1.45,pitch-dy*.006))}}},{passive:false});
-const tend=e=>{for(const t of e.changedTouches){if(t.identifier===joy.id){joy.id=null;joyV.x=joyV.y=0;joyEl.style.display='none';knob.style.transform=''}else if(t.identifier===look.id){if(look.m<8)doThrow();look.id=null}}};
+const tend=e=>{for(const t of e.changedTouches){if(t.identifier===joy.id){joy.id=null;joyV.x=joyV.y=0;joyEl.style.display='none';knob.style.transform=''}else if(t.identifier===look.id){if(look.m<8)tapL=true;look.id=null}}};
 cvs.addEventListener('touchend',tend);cvs.addEventListener('touchcancel',tend);
 for(const bt of document.querySelectorAll('#tb button')){const a=bt.dataset.a;
- bt.addEventListener('pointerdown',e=>{e.preventDefault();if(a==='throw'){if(blasterOn)touchFire=true;else doThrow()}if(a==='shop')openShop();if(a==='globe')placeGlobe();if(a==='chat')openChat();if(a==='ball')nextBall();if(a==='light')toggleFlash();if(a==='wave')toggleWave();if(a==='plant')plantFlag();if(a==='build')touchBuild=true;if(a==='jump')jump();if(a==='sled')toggleSled();if(a==='lift')rideLift();if(a==='load')touchLoad=true;if(a==='view')toggleView();if(a==='crouch'){touchCrouch=!touchCrouch;bt.style.background=touchCrouch?'#17304f':'';bt.style.color=touchCrouch?'#fff':''}if(a==='tower')placeThrower();if(a==='scoop')touchScoop=true});
- const up=()=>{if(a==='throw')touchFire=false;if(a==='load')touchLoad=false;if(a==='scoop')touchScoop=false;if(a==='build')touchBuild=false};bt.addEventListener('pointerup',up);bt.addEventListener('pointerleave',up);bt.addEventListener('pointercancel',up)}
+ bt.addEventListener('pointerdown',e=>{e.preventDefault();if(a==='use')touchUse=true;if(a==='use2')touchUse2=true;if(a==='item')cycleSlot(1);if(a==='act')interact();if(a==='shop')openShop();if(a==='globe')placeGlobe();if(a==='chat')openChat();if(a==='ball')nextBall();if(a==='light')toggleFlash();if(a==='wave')toggleWave();if(a==='plant')plantFlag();if(a==='build')touchBuild=true;if(a==='jump')jump();if(a==='sled')toggleSled();if(a==='lift')rideLift();if(a==='load')touchLoad=true;if(a==='view')toggleView();if(a==='crouch'){touchCrouch=!touchCrouch;bt.style.background=touchCrouch?'#17304f':'';bt.style.color=touchCrouch?'#fff':''}if(a==='tower')placeThrower();if(a==='scoop')touchScoop=true});
+ const up=()=>{if(a==='use')touchUse=false;if(a==='use2')touchUse2=false;if(a==='load')touchLoad=false;if(a==='scoop')touchScoop=false;if(a==='build')touchBuild=false};bt.addEventListener('pointerup',up);bt.addEventListener('pointerleave',up);bt.addEventListener('pointercancel',up)}
+$('camBtn').onclick=()=>{toggleView();$('camBtn').textContent=third?'See through your eyes':'Switch camera view'};
+$('voteBtn2').onclick=()=>{$('start').classList.add('hide');playing=true;openVote()};
 $('play').addEventListener('click',()=>{if(caughtRefresh&&Date.now()<slowUntil&&!started)setTimeout(()=>{toast('Nice try! Refreshing does not unfreeze you. Still frozen!');tipT=4},300);nick=$('nick').value.replace(/\s+/g,' ').trim().slice(0,12);ls.set('sd-nick',nick);ls.set('sd-color',colorIdx);
  if(mySled&&S){scene.remove(mySled);mySled=makeSled(colorIdx)}initAudio();if(ac&&ac.state==='suspended')ac.resume();$('start').classList.add('hide');playing=started=true;pushPresence();saveSoon();board();lock()});
 $('nick').addEventListener('keydown',e=>{if(e.key==='Enter')$('play').click()});
