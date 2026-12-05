@@ -700,9 +700,9 @@ function doThrow(fast){if(!playing||(!fast&&P.cool>0))return;if(frozenNow()){toa
  const dir=new THREE.Vector3(0,0,-1).applyQuaternion(cam.quaternion),p=cam.position.clone().addScaledVector(dir,camDist+.5);p.y-=.1;if(meK)meK.throwT=.35;
  if(fast){dir.x+=(Math.random()-.5)*.05;dir.y+=(Math.random()-.5)*.04;dir.z+=(Math.random()-.5)*.05;dir.normalize()}let kind=ballKind;if(kind===2&&(fromSled?S.load:P.snow)<2)kind=0;const v=dir.multiplyScalar(fast?31:kind===2?18:24);v.y+=fast?1.5:2.5;spawnBall(P,myPeer,p,v,kind);const cost=kind===2?2:1;if(fromSled)S.load-=cost;else P.snow-=cost;P.cool=fast?.12:.35;sfx('whoosh');
  const r3=a=>Math.round(a*100)/100;myTh.push({id:++thSeq,p:[r3(p.x),r3(p.y),r3(p.z)],v:[r3(v.x),r3(v.y),r3(v.z)],k:kind});if(myTh.length>6)myTh.shift();pushSoon();ammo();saveSoon()}
-function doBuild(){if(!playing)return;if(P.snow<1){toast('You need snow to build. Dig some with your shovel!');return}const a=aimPoint();if(!a){toast('Point the ring at some snow');return}
+function doBuild(){if(!playing)return;if(snowHave()<1){toast('You need snow to build. Dig some, or bring your sled closer!');return}const a=aimPoint();if(!a){toast('Point the ring at some snow');return}
  if(!editable(a)){toast("Can't pile snow there");return}if(!myEdit(a.x-a.dir.x*.5,a.y-a.dir.y*.5,a.z-a.dir.z*.5,.4)){toast("Can't pile any higher here");return}if(a.ice||waterAt(a.x,a.z)<-.6){const top=floorBelow(a.x,a.z,8);if(top>1.3)breakIce(a.x,a.z)}
- P.snow--;sfx('pack');ammo();saveSoon()}
+ useSnow(1);sfx('pack')}
 function jump(){if(!playing)return;if(P.pos.y<-1.25&&waterAt(P.pos.x,P.pos.z)<0){P.vy=inHole(P.pos.x,P.pos.z)?6.5:3.2;return}if(P.onGround)P.vy=5.6}
 function player(dt){if(lift){liftStep(dt);held.visible=false;return}P.cool-=dt;const fr=frozenNow();readUse(fr);let ix=fr?0:joyV.x,iz=fr?0:joyV.y;
  if(!modal&&!fr){if(keys.KeyW||keys.ArrowUp)iz-=1;if(keys.KeyS||keys.ArrowDown)iz+=1;if(keys.KeyA||keys.ArrowLeft)ix-=1;if(keys.KeyD||keys.ArrowRight)ix+=1}
@@ -722,8 +722,8 @@ function player(dt){if(lift){liftStep(dt);held.visible=false;return}P.cool-=dt;c
    if(nBricks&&brickAt(a.x,top-.1,a.z))toast('The level shovel only works on snow, not bricks');
    else if(top>h+.12){if(P.snow>=MAXSNOW&&!(nearMySled()&&S.load<SLEDMAX))toast('Your arms are full! Throw or build with some snow first');
     else if(myEdit(a.x,top,a.z,-Math.min(.45,top-h))){shovAcc+=1;while(shovAcc>=1){shovAcc-=1;if(P.snow<MAXSNOW)P.snow++;else if(nearMySled()&&S.load<SLEDMAX)S.load++}puff(new THREE.Vector3(a.x,top,a.z),6);sfx('pack');ammo();saveSoon()}}
-   else if(top<h-.12){if(P.snow<1)toast('You need snow to fill this hole. Dig some first!');
-    else if(myEdit(a.x,top,a.z,Math.min(.45,h-top))){P.snow--;puff(new THREE.Vector3(a.x,top,a.z),6);sfx('pack');ammo();saveSoon()}}
+   else if(top<h-.12){if(snowHave()<1)toast('You need snow to fill this hole. Dig some, or bring your sled closer!');
+    else if(myEdit(a.x,top,a.z,Math.min(.45,h-top))){useSnow(1);puff(new THREE.Vector3(a.x,top,a.z),6);sfx('pack');ammo();saveSoon()}}
    else toast('Nice and flat here!')}
   else{const SH=SHOV[shovOk(shovKind)?shovKind:0],cx=a.x+a.dir.x*.35,cy=a.y+a.dir.y*.35,cz=a.z+a.dir.z*.35,pts=[[cx,cy,cz]];
    if(SH.wide){const hl=Math.hypot(a.dir.x,a.dir.z)||1,px=-a.dir.z/hl,pz=a.dir.x/hl;pts.push([cx+px*.9,cy,cz+pz*.9],[cx-px*.9,cy,cz-pz*.9])}
@@ -858,6 +858,9 @@ function showLoad(g,n){g.userData.balls.forEach((b,i)=>b.visible=i<Math.min(15,n
 const SLEDMAX=30;
 let onSled=false,sledYaw=0,mySled=null,sledStep=0,S=null,loadT=0,touchLoad=false,svSX=0,svSZ=0;const sv={x:0,z:0};
 const nearMySled=()=>!!S&&(onSled||Math.hypot(S.x-P.pos.x,S.z-P.pos.z)<2.4&&Math.abs(S.y-P.pos.y)<1.5);
+const sledReach=()=>!!S&&(onSled||Math.hypot(S.x-P.pos.x,S.z-P.pos.z)<6&&Math.abs(S.y-P.pos.y)<3);
+const snowHave=()=>P.snow+(sledReach()?S.load:0);
+function useSnow(n){if(snowHave()<n)return false;const a=Math.min(P.snow,n);P.snow-=a;n-=a;if(n>0){S.load-=n;if(!onSled)puff(new THREE.Vector3(S.x,S.y+.4,S.z),4);pushSoon()}ammo();saveSoon();return true}
 function toggleSled(){if(!playing)return;if(frozenNow())return;if(!own.s&&!onSled){toast('Buy a sled at the pavilion shop');return}
  if(onSled){onSled=false;S.x=P.pos.x;S.y=P.pos.y;S.z=P.pos.z;S.a=sledYaw;S.vx=sv.x*.6;S.vz=sv.z*.6;
   const rx=Math.cos(sledYaw),rz=-Math.sin(sledYaw);if(!tryPos(P.pos.x+rx*.95,P.pos.z+rz*.95,rx,rz))tryPos(P.pos.x-rx*.95,P.pos.z-rz*.95,-rx,-rz);
@@ -1176,8 +1179,8 @@ function brickOk(b){if(b.i<1||b.k<1||b.i>=NX-4||b.k>=NX-4||b.j<1||b.j>=NY-3)retu
 function placeBrick(){if(!playing||frozenNow())return;const b=brickSpot();if(!b){toast('Point the ring at the snow or at a brick to build');return}
  if(myBricks.length>=MYBRICKS){toast('You have used all '+MYBRICKS+' of your bricks. Right-click to take some back');return}
  if(!brickOk(b)){toast("A brick doesn't fit there");return}
- if(P.snow<BRCOST){toast('A snow brick costs '+BRCOST+' snowballs. Dig some snow with your shovel!');return}
- P.snow-=BRCOST;ammo();saveSoon();myBricks.push(b);rebuildBricks();sfx('pack');saveBricks()}
+ if(!useSnow(BRCOST)){toast('A snow brick costs '+BRCOST+' snowballs. Dig some snow, or bring your sled closer!');return}
+myBricks.push(b);rebuildBricks();sfx('pack');saveBricks()}
 function removeBrick(){if(!playing||frozenNow())return;const a=aimPoint();if(!a){toast('Point the ring at one of your bricks');return}
  const b=brickAt(a.x-a.n.x*.1,a.y-a.n.y*.1,a.z-a.n.z*.1);if(!b){toast('Point the ring at one of your bricks to take it back');return}
  if(b.u!==uid){const o=dbBricks.get(b.u);toast('That brick belongs to '+(o?o.n:'someone else')+'. Only they can take it away');return}
