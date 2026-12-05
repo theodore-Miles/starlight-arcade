@@ -1045,7 +1045,7 @@ function makeFlag(d,small){const g=new THREE.Group(),h=small?1.1:2.3,w=small?.62
  const geo=new THREE.PlaneGeometry(w,fh,10,1);geo.translate(w/2,0,0);const cloth=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({map:flagTex(d),side:THREE.DoubleSide}));
  cloth.position.y=h-fh/2-.03;cloth.castShadow=true;g.add(cloth);g.userData={cloth,base:geo.attributes.position.array.slice(),w};return g}
 function waveFlag(g,t,amt){const {cloth,base,w}=g.userData,a=cloth.geometry.attributes.position;for(let i=0;i<a.count;i++){const x=base[i*3];a.array[i*3+2]=Math.sin(x*5-t*6)*amt*(x/w)}a.needsUpdate=true}
-const fpFlag=makeFlag(flagD,true);scene.remove(fpFlag);fpFlag.position.set(-.42,-.85,-.75);fpFlag.rotation.z=.15;fpFlag.visible=false;cam.add(fpFlag);
+const fpFlag=makeFlag(flagD,true);scene.remove(fpFlag);fpFlag.position.set(-.38,-.32,-.85);fpFlag.rotation.z=.15;fpFlag.visible=false;cam.add(fpFlag);
 function refreshFpFlag(){fpFlag.userData.cloth.material.map=flagTex(flagD);fpFlag.userData.cloth.material.needsUpdate=true}
 function toggleWave(){if(!playing)return;if(!own.f){toast('Buy a flag at the pavilion shop first');return}waving=!waving;toast(waving?'Waving your flag! Right-click again to put it away':'Flag put away');pushSoon()}
 function plantFlag(){if(!playing)return;if(!own.f){toast('Buy a flag at the pavilion shop first');return}if(frozenNow())return;const a=aimPoint();
@@ -1059,12 +1059,12 @@ function syncFlags(){const want=new Map(),online=new Set();
  for(const [id,f] of dbFlags)if(f.u!==uid&&!online.has(f.u))want.set(id,f);
  for(const f of myFlags)want.set(f.id,f);
  for(const [id,F] of flagsShown){const w=want.get(id);if(!w||JSON.stringify(w.d)!==F.dk||w.x!==F.x||w.z!==F.z){scene.remove(F.g);flagsShown.delete(id)}}
- for(const [id,w] of want)if(!flagsShown.has(id)){const g=makeFlag(w.d,false);g.position.set(w.x,w.y,w.z);g.rotation.y=Math.random()*6;flagsShown.set(id,{g,x:w.x,z:w.z,dk:JSON.stringify(w.d),y:w.y})}}
+ for(const [id,w] of want)if(!flagsShown.has(id)){const g=makeFlag(w.d,false);g.position.set(w.x,w.y,w.z);g.rotation.y=Math.random()*6;scene.add(g);flagsShown.set(id,{g,x:w.x,z:w.z,dk:JSON.stringify(w.d),y:w.y})}}
 function updFlags(dt){for(const F of flagsShown.values()){F.y=floorAt(F.x,F.z,F.y+.4);F.g.position.y=F.y;waveFlag(F.g,time+F.x,.12)}
- fpFlag.visible=waving&&!third&&started;if(fpFlag.visible){waveFlag(fpFlag,time,.1);fpFlag.rotation.z=.15+Math.sin(time*5)*.35}
+ fpFlag.visible=waving&&!third&&started;if(fpFlag.visible){waveFlag(fpFlag,time,.1);fpFlag.rotation.z=.2+Math.sin(time*5)*.4}
  const all=[...remotes.values()].map(r=>[r.k,r.wv,r.fd]);if(meK)all.push([meK,waving,flagD]);
- for(const [k,wv,fd] of all){const key=wv?JSON.stringify(fd):'';if(k.flagKey!==key){if(k.flag){k.mesh.remove(k.flag);k.flag=null}if(wv){k.flag=makeFlag(fd,true);scene.remove(k.flag);k.flag.position.set(-.45,.9,0);k.mesh.add(k.flag)}k.flagKey=key}
-  if(k.flag){waveFlag(k.flag,time+k.pos.x,.1);k.flag.rotation.z=Math.sin(time*5)*.4}
+ for(const [k,wv,fd] of all){const key=wv?JSON.stringify(fd):'';if(k.flagKey!==key){if(k.flag){k.mesh.remove(k.flag);k.flag=null}if(wv){k.flag=makeFlag(fd,true);scene.remove(k.flag);k.flag.position.set(-.3,1.7,0);k.mesh.add(k.flag)}k.flagKey=key}
+  if(k.flag){waveFlag(k.flag,time+k.pos.x,.1);k.flag.rotation.z=.15+Math.sin(time*5)*.45}
   if(k.bubble){k.bubbleT-=dt;if(k.bubbleT<=0){k.mesh.remove(k.bubble);k.bubble=null}}}}
 function openFlagEd(){$('shop').classList.add('hide');$('flagEd').classList.remove('hide');renderFlagEd()}
 function closeFlagEd(){$('flagEd').classList.add('hide');$('shop').classList.remove('hide');renderShop()}
