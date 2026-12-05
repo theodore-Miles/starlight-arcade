@@ -650,7 +650,9 @@ function updBalls(dt){for(let i=balls.length-1;i>=0;i--){const b=balls[i],p=b.m.
  if(!done)for(const r of remotes.values())if(r.k!==b.owner&&near(r.k)){puff(p,12);sfx('splat',p);done=true;break}
  if(!done&&throwerHit(b,p)){puff(p);sfx('thud',p);done=true}
  if(!done){
-  if(inDeck(p.x,p.y,p.z)||(p.y<-1.17&&p.y>-1.5&&onLid(p.x,p.z))){puff(p);sfx('thud',p);done=true}
+  const hb=nBricks?brickAt(p.x,p.y,p.z):null;
+  if(hb){hitBrick(hb,b);sfx('thud',p);done=true}
+  else if(inDeck(p.x,p.y,p.z)||(p.y<-1.17&&p.y>-1.5&&onLid(p.x,p.z))){puff(p);sfx('thud',p);done=true}
   else if(dens(p.x,p.y,p.z)>0){if(b.kind===3)addSlush(p.x,p.y,p.z);else if(!(p.y<-1&&onIce(p.x,p.z)))splatMark(p.x,p.y,p.z);puff(p);sfx('thud',p);done=true}
   else if(b.life<0||Math.abs(p.x)>HALF+30||Math.abs(p.z)>HALF+30)done=true;
   else for(const o of obst)if(p.y<o.h&&p.y>o.b-.3&&(p.x-o.x)**2+(p.z-o.z)**2<o.br*o.br*(1-(p.y-o.b)/(o.h-o.b)*.6)){puff(p);done=true;break}}
@@ -1105,16 +1107,15 @@ $('fdT').addEventListener('input',()=>{flagD.t=cleanText($('fdT').value).slice(0
 $('fdSave').onclick=()=>{flagD=fdOk(flagD);ls.set('sd-flag',JSON.stringify(flagD));refreshFpFlag();saveSoon();pushSoon();toast('Your flag looks great!');closeFlagEd()};
 try{const sv=JSON.parse(ls.get('sd-flag')||'null');if(sv)flagD=fdOk(sv)}catch(e){}refreshFpFlag();
 /* ---- bricks: build walls, forts and towers. Each brick is 1 long, half tall, half thick ---- */
-const BRC=[['Snow','#f6f9fd']],BRCOST=2;
+const BRC=[['Snow','#ffffff']],BRCOST=2,BRHP=6;
 const MYBRICKS=300,BRMAX=6000;var brickColor=0,myBricks=[],brRestored=false,brSaveT=null;const dbBricks=new Map();
-function packBricks(l){return l.map(b=>b.i+'.'+b.j+'.'+b.k+'.'+b.a+'.'+b.c).join(',')}
-function unpackBricks(str,u){const out=[];if(typeof str!=='string')return out;for(const t of str.split(',').slice(0,MYBRICKS)){const v=t.split('.').map(Number);if(v.length!==5||v.some(n=>!Number.isInteger(n)))continue;
-  const [i,j,k,a,c]=v;if(i<1||k<1||i>=NX-4||k>=NX-4||j<1||j>=NY-3||(a!==0&&a!==1)||c!==0)continue;out.push({i,j,k,a,c,u})}return out}
+function packBricks(l){return l.map(b=>b.i+'.'+b.j+'.'+b.k+'.'+b.a+'.'+b.c+'.'+(b.hp??BRHP)).join(',')}
+function unpackBricks(str,u){const out=[];if(typeof str!=='string')return out;for(const t of str.split(',').slice(0,MYBRICKS)){const v=t.split('.').map(Number);if((v.length!==5&&v.length!==6)||v.some(n=>!Number.isInteger(n)))continue;
+  const [i,j,k,a,c]=v,hp=v.length===6?Math.max(1,Math.min(BRHP,v[5])):BRHP;if(i<1||k<1||i>=NX-4||k>=NX-4||j<1||j>=NY-3||(a!==0&&a!==1)||c!==0)continue;out.push({i,j,k,a,c,u,hp})}return out}
 const brCells=b=>{const o=[],nx=b.a?2:3,nz=b.a?3:2;for(let di=0;di<nx;di++)for(let dj=0;dj<2;dj++)for(let dk=0;dk<nz;dk++)o.push([b.i+di,b.j+dj,b.k+dk]);return o};
 const brKey=(i,j,k)=>(k*NY+j)*NX+i;
 const brTex=(()=>{const c=document.createElement('canvas');c.width=128;c.height=64;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,128,64);
- for(let n=0;n<220;n++){x.fillStyle='rgba(90,120,160,'+(Math.random()*.08)+')';x.fillRect(Math.random()*128,Math.random()*64,3,3)}
- x.strokeStyle='rgba(120,150,185,.45)';x.lineWidth=4;x.strokeRect(2,2,124,60);const t=new THREE.CanvasTexture(c);return t})();
+ x.strokeStyle='rgba(225,232,240,.6)';x.lineWidth=2;x.strokeRect(1,1,126,62);const t=new THREE.CanvasTexture(c);return t})();
 const brGeo=new THREE.BoxGeometry(1.5,1,1),brMesh=new THREE.InstancedMesh(brGeo,new THREE.MeshLambertMaterial({map:brTex}),BRMAX);
 brMesh.castShadow=true;brMesh.receiveShadow=true;brMesh.frustumCulled=false;brMesh.count=0;brMesh.setColorAt(0,new THREE.Color(1,1,1));scene.add(brMesh);
 const brGhost=new THREE.Mesh(brGeo,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.35,depthWrite:false}));brGhost.visible=false;scene.add(brGhost);
@@ -1123,7 +1124,7 @@ function brCenter(b,v){return v.set((b.i+(b.a?1:1.5))*SP-W/2,Y0+(b.j+1)*SP,(b.k+
 function rebuildBricks(){brickCell.clear();brickCol.fill(0);nBricks=0;let n=0;
  const add=b=>{const c=brCells(b);for(const [i,j,k] of c)if(brickCell.has(brKey(i,j,k)))return;if(n>=BRMAX)return;
   for(const [i,j,k] of c){brickCell.set(brKey(i,j,k),b);brickCol[k*NX+i]++}nBricks++;
-  brCenter(b,brV);brM.compose(brV,b.a?brQz:brQ,brS);brMesh.setMatrixAt(n,brM);brMesh.setColorAt(n,brCol.set(BRC[b.c][1]));n++};
+  const fr=Math.max(0,Math.min(1,(b.hp??BRHP)/BRHP));brCenter(b,brV);brS.setScalar(.78+.22*fr);brM.compose(brV,b.a?brQz:brQ,brS);brS.setScalar(1);brMesh.setMatrixAt(n,brM);brMesh.setColorAt(n,brCol.setScalar(.86+.14*fr));n++};
  for(const b of myBricks)add(b);
  for(const [id,d] of dbBricks)if(id!==uid)for(const b of d.b)add(b);
  brMesh.count=n;brMesh.instanceMatrix.needsUpdate=true;if(brMesh.instanceColor)brMesh.instanceColor.needsUpdate=true}
@@ -1132,7 +1133,7 @@ function brickSpot(){const a=aimPoint();if(!a)return null;const px=a.x+a.n.x*.26
  const fx=-Math.sin(yaw),fz=-Math.cos(yaw),ax=Math.abs(fx)>Math.abs(fz)?1:0;
  const gx=(px+W/2)/SP,gz=(pz+W/2)/SP,j=Math.floor((py-Y0)/SP);let i=Math.floor(gx),k=Math.floor(gz);
  if(ax===0){i--;k=Math.round(gz)-1}else{k--;i=Math.round(gx)-1}
- const b={i,j,k,a:ax,c:brickColor,u:uid};return b}
+ const b={i,j,k,a:ax,c:brickColor,u:uid,hp:BRHP};return b}
 function brickOk(b){if(b.i<1||b.k<1||b.i>=NX-4||b.k>=NX-4||b.j<1||b.j>=NY-3)return false;
  for(const [i,j,k] of brCells(b)){if(brickCell.has(brKey(i,j,k))||colLock[k*NX+i]===1)return false;
   const x0=i*SP-W/2,z0=k*SP-W/2,y0=Y0+j*SP,cx=Math.max(x0,Math.min(x0+SP,P.pos.x)),cz=Math.max(z0,Math.min(z0+SP,P.pos.z));
@@ -1148,6 +1149,12 @@ function removeBrick(){if(!playing||frozenNow())return;const a=aimPoint();if(!a)
  const b=brickAt(a.x-a.n.x*.1,a.y-a.n.y*.1,a.z-a.n.z*.1);if(!b){toast('Point the ring at one of your bricks to take it back');return}
  if(b.u!==uid){const o=dbBricks.get(b.u);toast('That brick belongs to '+(o?o.n:'someone else')+'. Only they can take it away');return}
  myBricks=myBricks.filter(m=>m!==b);P.snow=Math.min(MAXSNOW,P.snow+BRCOST);ammo();saveSoon();rebuildBricks();puff(brCenter(b,new THREE.Vector3()),8);sfx('pack');saveBricks()}
+const brOthersT=new Map();
+function hitBrick(br,ball){const dmg=ball.kind===2?3:1;br.hp=(br.hp??BRHP)-dmg;const broke=br.hp<=0,c=brCenter(br,new THREE.Vector3());puff(c,broke?26:6);if(broke)sfx('splat',c);
+ if(br.u===uid){if(broke){myBricks=myBricks.filter(m=>m!==br);toast('One of your snow bricks got smashed!')}rebuildBricks();saveBricks();return}
+ const o=dbBricks.get(br.u);if(o&&broke)o.b=o.b.filter(m=>m!==br);rebuildBricks();
+ const ownerOn=[...remotes.values()].some(r=>r.u===br.u);
+ if(o&&ball.owner===P&&!ownerOn&&db&&canSave){clearTimeout(brOthersT.get(br.u));brOthersT.set(br.u,setTimeout(()=>{const cur=dbBricks.get(br.u);if(cur)db.doc('winters/'+winter+'/bricks/'+br.u).set({n:cur.n,b2:packBricks(cur.b)}).catch(()=>{})},900))}}
 function updBricks(){brGhost.visible=false;if(slot!==6||!playing||!started||lift)return;const b=brickSpot();if(!b||!brickOk(b))return;
  brCenter(b,brGhost.position);brGhost.rotation.y=b.a?Math.PI/2:0;brGhost.material.color.set(BRC[brickColor][1]);brGhost.visible=true}
 /* ---- the item bar: pick an item, left click uses it, right click does its second job ---- */
@@ -1157,7 +1164,7 @@ const SLOTS=[{n:'Snowballs',l:'Click: throw',r:'Right-click: change snowball typ
  {n:'Flag',k:'f',l:'Click: plant your flag',r:'Right-click: wave it'},
  {n:'Shooter',k:'t',l:'Click: place a snowball shooter'},
  {n:'Snow globe',l:'Click: hide your globe where the ring points'},
- {n:'Snow bricks',l:'Click: place a snow brick (2 snowballs)',r:'Right-click: take one back (get 2 snowballs)'}];
+ {n:'Snow bricks',l:'Click: place a snow brick (2 snowballs). Snowballs can smash them!',r:'Right-click: take one back (get 2 snowballs)'}];
 let slot=5,mouseL=false,mouseR=false,touchUse=false,touchUse2=false,tapL=false,prevL=false,prevR=false,digHeld=false,buildHeld=false,loadHeld=false,useL=false,hbKey='';
 function slotOk(i){return i!==5||!myGlobe}
 function selectSlot(i){if(!slotOk(i))return;slot=i;if(i===6)toast('Snow bricks! Each one costs '+BRCOST+' snowballs');const s2=SLOTS[i];if(s2.k&&!own[s2.k])toast('Buy the '+s2.n.toLowerCase()+' at the pavilion shop');renderHotbar()}
