@@ -1118,16 +1118,24 @@ const brTex=(()=>{const c=document.createElement('canvas');c.width=128;c.height=
  x.strokeStyle='rgba(225,232,240,.6)';x.lineWidth=2;x.strokeRect(1,1,126,62);const t=new THREE.CanvasTexture(c);return t})();
 const brGeo=new THREE.BoxGeometry(1.5,1,1),brMesh=new THREE.InstancedMesh(brGeo,new THREE.MeshLambertMaterial({map:brTex}),BRMAX);
 brMesh.castShadow=true;brMesh.receiveShadow=true;brMesh.frustumCulled=false;brMesh.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(BRMAX*3).fill(1),3);brMesh.count=0;scene.add(brMesh);
+function crackTex(level){const c=document.createElement('canvas');c.width=256;c.height=128;const x=c.getContext('2d');x.lineCap='round';x.lineJoin='round';
+ let seed=level*131+7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+ const crack=(sx,sy,len,w)=>{x.lineWidth=w;x.beginPath();x.moveTo(sx,sy);let px=sx,py=sy,a=rnd()*6.28;
+  for(let n=0;n<len;n++){a+=(rnd()-.5)*1.3;px+=Math.cos(a)*10;py+=Math.sin(a)*6;x.lineTo(px,py);if(rnd()<.25&&w>1.5){const bx=px,by=py;x.stroke();crack(bx,by,3+(rnd()*3|0),w*.6);x.lineWidth=w;x.beginPath();x.moveTo(bx,by)}}x.stroke()};
+ x.strokeStyle='rgba(70,95,125,.85)';const n=[0,2,4,7][level];for(let i=0;i<n;i++)crack(70+rnd()*116,35+rnd()*58,3+level*2,1.6+level*.8);
+ return new THREE.CanvasTexture(c)}
+const crMesh=[1,2,3].map(l=>{const m=new THREE.InstancedMesh(brGeo,new THREE.MeshLambertMaterial({map:crackTex(l),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),BRMAX);m.frustumCulled=false;m.count=0;scene.add(m);return m});
 const brGhost=new THREE.Mesh(brGeo,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.35,depthWrite:false}));brGhost.visible=false;scene.add(brGhost);
 const brM=new THREE.Matrix4(),brQ=new THREE.Quaternion(),brQz=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),Math.PI/2),brV=new THREE.Vector3(),brS=new THREE.Vector3(1,1,1),brCol=new THREE.Color();
 function brCenter(b,v){return v.set((b.i+(b.a?1:1.5))*SP-W/2,Y0+(b.j+1)*SP,(b.k+(b.a?1.5:1))*SP-W/2)}
-function rebuildBricks(){brickCell.clear();brickCol.fill(0);nBricks=0;let n=0;
+function rebuildBricks(){brickCell.clear();brickCol.fill(0);nBricks=0;let n=0;const cn=[0,0,0];
  const add=b=>{const c=brCells(b);for(const [i,j,k] of c)if(brickCell.has(brKey(i,j,k)))return;if(n>=BRMAX)return;
   for(const [i,j,k] of c){brickCell.set(brKey(i,j,k),b);brickCol[k*NX+i]++}nBricks++;
-  const fr=Math.max(0,Math.min(1,(b.hp??BRHP)/BRHP));brCenter(b,brV);brS.setScalar(.78+.22*fr);brM.compose(brV,b.a?brQz:brQ,brS);brS.setScalar(1);brMesh.setMatrixAt(n,brM);brMesh.setColorAt(n,brCol.setScalar(.86+.14*fr));n++};
+  const lost=BRHP-(b.hp??BRHP),lv=lost<=0?0:lost<=2?1:lost<=4?2:3;brCenter(b,brV);brM.compose(brV,b.a?brQz:brQ,brS);brMesh.setMatrixAt(n,brM);brMesh.setColorAt(n,brCol.setScalar(1));n++;
+  if(lv){brS.setScalar(1.004);brM.compose(brV,b.a?brQz:brQ,brS);brS.setScalar(1);crMesh[lv-1].setMatrixAt(cn[lv-1]++,brM)}};
  for(const b of myBricks)add(b);
  for(const [id,d] of dbBricks)if(id!==uid)for(const b of d.b)add(b);
- brMesh.count=n;brMesh.instanceMatrix.needsUpdate=true;if(brMesh.instanceColor)brMesh.instanceColor.needsUpdate=true}
+ brMesh.count=n;brMesh.instanceMatrix.needsUpdate=true;crMesh.forEach((m,l)=>{m.count=cn[l];m.instanceMatrix.needsUpdate=true});if(brMesh.instanceColor)brMesh.instanceColor.needsUpdate=true}
 function saveBricks(){if(!(db&&canSave))return;clearTimeout(brSaveT);brSaveT=setTimeout(()=>{db.doc('winters/'+winter+'/bricks/'+uid).set({n:myName(),b2:packBricks(myBricks)}).catch(writeFailed)},700)}
 function brickSpot(){const a=aimPoint();if(!a)return null;const px=a.x+a.n.x*.26,py=a.y+a.n.y*.26,pz=a.z+a.n.z*.26;
  const fx=-Math.sin(yaw),fz=-Math.cos(yaw),ax=Math.abs(fx)>Math.abs(fz)?1:0;
@@ -1148,7 +1156,7 @@ function placeBrick(){if(!playing||frozenNow())return;const b=brickSpot();if(!b)
 function removeBrick(){if(!playing||frozenNow())return;const a=aimPoint();if(!a){toast('Point the ring at one of your bricks');return}
  const b=brickAt(a.x-a.n.x*.1,a.y-a.n.y*.1,a.z-a.n.z*.1);if(!b){toast('Point the ring at one of your bricks to take it back');return}
  if(b.u!==uid){const o=dbBricks.get(b.u);toast('That brick belongs to '+(o?o.n:'someone else')+'. Only they can take it away');return}
- myBricks=myBricks.filter(m=>m!==b);P.snow=Math.min(MAXSNOW,P.snow+BRCOST);ammo();saveSoon();rebuildBricks();puff(brCenter(b,new THREE.Vector3()),8);sfx('pack');saveBricks()}
+ myBricks=myBricks.filter(m=>m!==b);rebuildBricks();puff(brCenter(b,new THREE.Vector3()),8);sfx('pack');saveBricks()}
 const brOthersT=new Map();
 function hitBrick(br,ball){const dmg=ball.kind===2?3:1;br.hp=(br.hp??BRHP)-dmg;const broke=br.hp<=0,c=brCenter(br,new THREE.Vector3());puff(c,broke?26:6);if(broke)sfx('splat',c);
  if(br.u===uid){if(broke){myBricks=myBricks.filter(m=>m!==br);toast('One of your snow bricks got smashed!')}rebuildBricks();saveBricks();return}
@@ -1164,7 +1172,7 @@ const SLOTS=[{n:'Snowballs',l:'Click: throw',r:'Right-click: change snowball typ
  {n:'Flag',k:'f',l:'Click: plant your flag',r:'Right-click: wave it'},
  {n:'Shooter',k:'t',l:'Click: place a snowball shooter'},
  {n:'Snow globe',l:'Click: hide your globe where the ring points'},
- {n:'Snow bricks',l:'Click: place a snow brick (2 snowballs). Snowballs can smash them!',r:'Right-click: take one back (get 2 snowballs)'}];
+ {n:'Snow bricks',l:'Click: place a snow brick (2 snowballs). Snowballs can smash them!',r:'Right-click: take one of your bricks away'}];
 let slot=5,mouseL=false,mouseR=false,touchUse=false,touchUse2=false,tapL=false,prevL=false,prevR=false,digHeld=false,buildHeld=false,loadHeld=false,useL=false,hbKey='';
 function slotOk(i){return i!==5||!myGlobe}
 function selectSlot(i){if(!slotOk(i))return;slot=i;if(i===6)toast('Snow bricks! Each one costs '+BRCOST+' snowballs');const s2=SLOTS[i];if(s2.k&&!own[s2.k])toast('Buy the '+s2.n.toLowerCase()+' at the pavilion shop');renderHotbar()}
