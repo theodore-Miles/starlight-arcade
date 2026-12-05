@@ -324,7 +324,9 @@ const CH0={x:-48,z:riverZ(-48)},CH1={x:LKX+6,z:LKZ-14};
 function chanD(x,z){const sx=CH1.x-CH0.x,sz=CH1.z-CH0.z,t=Math.max(0,Math.min(1,((x-CH0.x)*sx+(z-CH0.z)*sz)/(sx*sx+sz*sz)));return Math.hypot(x-CH0.x-sx*t,z-CH0.z-sz*t)-4.5}
 const pondD=(x,z)=>Math.min(lakeD(x,z),chanD(x,z));
 const waterAt=(x,z)=>Math.min(Math.abs(x)<ICEX-1?Math.abs(z-riverZ(x))-RIVW:99,pondD(x,z)),HR=1.7;
-const holesAll=[];const inHole=(x,z)=>{for(const g of holesAll)if((x-g.x)**2+(z-g.z)**2<HR*HR)return true;return false};
+const HN=24,holesAll=[];
+function holeR(g,a){if(!g.rs)return HR;const f=((a/(Math.PI*2))%1+1)%1*HN,i=Math.floor(f)%HN,t=f-Math.floor(f);return g.rs[i]*(1-t)+g.rs[(i+1)%HN]*t}
+const inHole=(x,z)=>{for(const g of holesAll){const dx=x-g.x,dz=z-g.z,d2=dx*dx+dz*dz;if(d2>12.5)continue;const r=holeR(g,Math.atan2(dz,dx));if(d2<r*r)return true}return false};
 const onLid=(x,z)=>waterAt(x,z)<0&&!inHole(x,z);
 function natH(x,z){let h=1.7*Math.sin(x*.045+1.3)*Math.cos(z*.05-.4)+1.2*Math.sin(x*.09-z*.07+2)+.6*Math.sin(x*.21+.5)*Math.sin(z*.17)+1.1*Math.cos(x*.023-1)*Math.sin(z*.031+.7)+.9;
  h=lerp(.3,h,smooth((Math.hypot(x,z+2)-8)/8));h=lerp(.3,h,smooth((Math.hypot(x-PAVX,z-PAVZ)-6.5)/5));
@@ -584,13 +586,17 @@ let holeSeq=0,myHoles=[],wasBliz=false;const holeMeshes=new Map();
 function clearPileAt(x,z){const R=2.6,i0=Math.max(0,Math.floor((x-R+W/2)/SP)),i1=Math.min(NX-1,Math.ceil((x+R+W/2)/SP)),k0=Math.max(0,Math.floor((z-R+W/2)/SP)),k1=Math.min(NX-1,Math.ceil((z+R+W/2)/SP));let any=false;
  for(let k=k0;k<=k1;k++)for(let i=i0;i<=i1;i++){if(colLock[k*NX+i]!==2||(i*SP-W/2-x)**2+(k*SP-W/2-z)**2>R*R)continue;for(let j=1;j<NY-1;j++){if(Y0+j*SP<-.9)continue;const a=FI(i,j,k),b=BASE(i,j,k);if(F[a]!==b){F[a]=b;any=true}}}
  if(any){markMesh(i0,i1,k0,k1,0,NY-2);clearDecalsNear(x,-1,z,R+1);for(let sk=k0>>4;sk<=k1>>4;sk++)for(let si=i0>>4;si<=i1>>4;si++)if(canSave)dirtyS.add(sk*SC+si)}}
-function breakIce(x,z){if(waterAt(x,z)>-.6||inHole(x,z))return false;const r2=v=>Math.round(v*100)/100;myHoles.push({id:++holeSeq,x:r2(x),z:r2(z)});if(myHoles.length>6)myHoles.shift();
+function holeShape(x,z){const rs=[],pile=dens(x,-.7,z)>0;for(let i=0;i<HN;i++){const a=i/HN*Math.PI*2,cx=Math.cos(a),cz=Math.sin(a);let r=1.1+Math.random()*.5;
+  if(pile){r=.5;while(r<3&&dens(x+cx*r,-.7,z+cz*r)>0)r+=.1;r=Math.max(1.05,r+.45)}r*=.86+Math.random()*.28;rs.push(Math.round(Math.max(.9,Math.min(3.4,r))*10)/10)}return rs}
+function breakIce(x,z){if(waterAt(x,z)>-.6||inHole(x,z))return false;const r2=v=>Math.round(v*100)/100;myHoles.push({id:++holeSeq,x:r2(x),z:r2(z),rs:holeShape(x,z)});if(myHoles.length>6)myHoles.shift();
  clearPileAt(x,z);puff(new THREE.Vector3(x,-1,z),26);sfx('thud',{x,z});syncHoles();pushSoon();return true}
 function syncHoles(){const want=new Map();for(const h of myHoles)want.set('me'+h.id,h);for(const r of remotes.values())for(const h of r.ih||[])want.set(r.peer+':'+h.id,h);
  for(const [k,m] of holeMeshes)if(!want.has(k)){scene.remove(m);holeMeshes.delete(k)}
  holesAll.length=0;for(const h of want.values())holesAll.push(h);
- for(const [k,h] of want)if(!holeMeshes.has(k)){const g=new THREE.Group();const w=new THREE.Mesh(new THREE.CircleGeometry(HR,28),new THREE.MeshBasicMaterial({color:0x14324f}));w.rotation.x=-Math.PI/2;g.add(w);
-  const rim=new THREE.Mesh(new THREE.TorusGeometry(HR,.12,6,28),new THREE.MeshLambertMaterial({color:0xe4f4ff}));rim.rotation.x=Math.PI/2;g.add(rim);const sky=new THREE.Mesh(new THREE.CircleGeometry(HR,28),new THREE.MeshBasicMaterial({color:0xd8f0ff}));sky.rotation.x=Math.PI/2;sky.position.y=-.05;g.add(sky);g.position.set(h.x,-1.15,h.z);scene.add(g);holeMeshes.set(k,g);
+ for(const [k,h] of want)if(!holeMeshes.has(k)){const g=new THREE.Group(),shape=(grow,jit)=>{const pts=[];for(let i=0;i<HN;i++){const a=i/HN*Math.PI*2,r=holeR(h,a)+grow+(jit?(Math.sin(i*7.3+h.x)*.5+.5)*jit:0);pts.push(new THREE.Vector2(Math.cos(a)*r,-Math.sin(a)*r))}return new THREE.ShapeGeometry(new THREE.Shape(pts))};
+  const rim=new THREE.Mesh(shape(.22,.18),new THREE.MeshLambertMaterial({color:0xe4f4ff}));rim.rotation.x=-Math.PI/2;rim.position.y=-.004;g.add(rim);
+  const w=new THREE.Mesh(shape(0,0),new THREE.MeshBasicMaterial({color:0x14324f}));w.rotation.x=-Math.PI/2;g.add(w);
+  const sky=new THREE.Mesh(shape(0,0),new THREE.MeshBasicMaterial({color:0xd8f0ff,side:THREE.BackSide}));sky.rotation.x=-Math.PI/2;sky.position.y=-.05;g.add(sky);g.position.set(h.x,-1.15,h.z);scene.add(g);holeMeshes.set(k,g);
   if(!k.startsWith('me'))clearPileAt(h.x,h.z)}}
 function updHoles(){const bz=blizzardNow();if(bz&&!wasBliz&&(myHoles.length||holeMeshes.size)){myHoles=[];for(const r of remotes.values())r.ih=null;syncHoles();pushSoon()}wasBliz=bz;
  const cw=cam.position.y<-1.2&&waterAt(cam.position.x,cam.position.z)<0;$('water').style.opacity=cw?'1':'0'}
@@ -786,7 +792,7 @@ function applyPeer(p){const s=p.presence||{};let r=remotes.get(p.peer);
  for(const e of Array.isArray(s.th)?s.th:[])if(e&&+e.id>r.seen.th){r.seen.th=+e.id;const a=e.p,v=e.v;
   if(Array.isArray(a)&&Array.isArray(v)&&a.length===3&&v.length===3&&a.every(n=>okNum(n,60))&&v.every(n=>okNum(n,60))){{const nb=spawnBall(r.k,p.peer,new THREE.Vector3(...a),new THREE.Vector3(...v),Math.max(0,Math.min(3,e.k|0)));if(typeof e.tn==='string'){const tn=cleanText(e.tn).slice(0,18);if(tn)nb.tn=tn}}if(Math.hypot(a[0]-r.k.pos.x,a[2]-r.k.pos.z)<1.5)r.k.throwT=.35;sfx('whoosh',{x:a[0],z:a[2]})}}
  if(r.seen.gv===undefined)r.seen.gv=maxId(s.gv);if(r.seen.cp===undefined)r.seen.cp=maxId(s.cp);if(r.seen.ch===undefined)r.seen.ch=maxId(s.ch);
- r.wv=!!s.wv;r.ih=Array.isArray(s.ih)?s.ih.slice(0,6).filter(h=>h&&okNum(h.x,HALF)&&okNum(h.z,HALF)).map(h=>({id:h.id|0,x:h.x,z:h.z})):null;syncHoles();r.lf=!!s.lf;r.k.noTracks=!!s.hg;r.k.dance=!!s.dn;r.fls=!!s.fls;r.fd=fdOk(s.fd);r.fl=Array.isArray(s.fl)?s.fl.slice(0,3).filter(f=>f&&typeof f.id==='string'&&f.id.length<90&&okNum(f.x,HALF)&&okNum(f.z,HALF)&&okNum(f.y,20)).map(f=>({id:f.id,x:f.x,y:f.y,z:f.z,d:fdOk(f.d)})):null;syncFlags();
+ r.wv=!!s.wv;r.ih=Array.isArray(s.ih)?s.ih.slice(0,6).filter(h=>h&&okNum(h.x,HALF)&&okNum(h.z,HALF)).map(h=>({id:h.id|0,x:h.x,z:h.z,rs:Array.isArray(h.rs)&&h.rs.length===HN&&h.rs.every(v=>okNum(v,3.5))?h.rs.map(v=>Math.max(.6,v)):null})):null;syncHoles();r.lf=!!s.lf;r.k.noTracks=!!s.hg;r.k.dance=!!s.dn;r.fls=!!s.fls;r.fd=fdOk(s.fd);r.fl=Array.isArray(s.fl)?s.fl.slice(0,3).filter(f=>f&&typeof f.id==='string'&&f.id.length<90&&okNum(f.x,HALF)&&okNum(f.z,HALF)&&okNum(f.y,20)).map(f=>({id:f.id,x:f.x,y:f.y,z:f.z,d:fdOk(f.d)})):null;syncFlags();
  for(const e of Array.isArray(s.ch)?s.ch:[])if(e&&+e.id>r.seen.ch){r.seen.ch=+e.id;const t=cleanText(e.t);if(t&&started&&!muted.has(name.toLowerCase())&&Math.hypot(r.k.pos.x-P.pos.x,r.k.pos.z-P.pos.z)<HEAR){showBubble(r.k,t);logChat(name,t)}}
  const gl=s.gl;r.gl=gl&&okNum(gl.x,HALF)&&okNum(gl.z,HALF)&&okNum(gl.y,20)?{x:gl.x,y:gl.y,z:gl.z}:null;r.fz=!!s.fz;
  for(const e of Array.isArray(s.cp)?s.cp:[])if(e&&+e.id>r.seen.cp){r.seen.cp=+e.id;if(started&&e.u===uid&&myGlobe)loseAll(name,typeof e.ck==='string'?e.ck:null)}
