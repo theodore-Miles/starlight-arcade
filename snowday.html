@@ -1134,17 +1134,25 @@ function renderFlagEd(){const sw2=(id,key)=>{const box=$(id);box.textContent='';
 $('fdT').addEventListener('input',()=>{flagD.t=cleanText($('fdT').value).slice(0,8).toUpperCase();drawFlag($('fdPrev'),flagD)});
 $('fdSave').onclick=()=>{flagD=fdOk(flagD);ls.set('sd-flag',JSON.stringify(flagD));refreshFpFlag();saveSoon();pushSoon();toast('Your flag looks great!');closeFlagEd()};
 try{const sv=JSON.parse(ls.get('sd-flag')||'null');if(sv)flagD=fdOk(sv)}catch(e){}refreshFpFlag();
-/* ---- bricks: build walls, forts and towers. Each brick is 1 long, half tall, half thick ---- */
+/* ---- bricks: build walls, forts and towers in different sizes, and turn them ---- */
 const BRC=[['Snow','#ffffff']],BRCOST=2,BRHP=6;
-const MYBRICKS=300,BRMAX=6000;var brickColor=0,myBricks=[],brRestored=false,brSaveT=null;const dbBricks=new Map();
-function packBricks(l){return l.map(b=>b.i+'.'+b.j+'.'+b.k+'.'+b.a+'.'+b.c+'.'+(b.hp??BRHP)).join(',')}
+// sizes in half-metre cells: [long, tall, thick]. Index 0 must stay the normal brick (older saves use it)
+const BSZ=[{n:'Normal',d:[3,2,2],cost:2,hp:6},{n:'Small',d:[2,1,1],cost:1,hp:3},{n:'Long',d:[6,2,2],cost:4,hp:9},{n:'Slab',d:[4,1,4],cost:4,hp:7},{n:'Big block',d:[4,4,4],cost:8,hp:14}];
+const ROTN=['across','pointing away','standing up'];
+const MYBRICKS=300,BRMAX=6000;var brickColor=0,brSize=0,brRot=0,myBricks=[],brRestored=false,brSaveT=null;const dbBricks=new Map();
+try{brSize=Math.max(0,Math.min(BSZ.length-1,+localStorage.getItem('sd-bsz')||0));brRot=Math.max(0,Math.min(2,+localStorage.getItem('sd-brot')||0))}catch(e){}
+const brMaxHp=b=>(BSZ[b.c]||BSZ[0]).hp;
+// a = which way it lies: 0 long along x, 1 long along z, 2 standing (thin along z), 3 standing (thin along x)
+function brDims(b){const [L,H,T]=(BSZ[b.c]||BSZ[0]).d;return b.a===1?[T,H,L]:b.a===2?[T,L,H]:b.a===3?[H,L,T]:[L,H,T]}
+function packBricks(l){return l.map(b=>b.i+'.'+b.j+'.'+b.k+'.'+b.a+'.'+b.c+'.'+(b.hp??brMaxHp(b))).join(',')}
 function unpackBricks(str,u){const out=[];if(typeof str!=='string')return out;for(const t of str.split(',').slice(0,MYBRICKS)){const v=t.split('.').map(Number);if((v.length!==5&&v.length!==6)||v.some(n=>!Number.isInteger(n)))continue;
-  const [i,j,k,a,c]=v,hp=v.length===6?Math.max(1,Math.min(BRHP,v[5])):BRHP;if(i<1||k<1||i>=NX-4||k>=NX-4||j<1||j>=NY-3||(a!==0&&a!==1)||c!==0)continue;out.push({i,j,k,a,c,u,hp})}return out}
-const brCells=b=>{const o=[],nx=b.a?2:3,nz=b.a?3:2;for(let di=0;di<nx;di++)for(let dj=0;dj<2;dj++)for(let dk=0;dk<nz;dk++)o.push([b.i+di,b.j+dj,b.k+dk]);return o};
+  const [i,j,k,a,c]=v;if(a<0||a>3||c<0||c>=BSZ.length)continue;const b={i,j,k,a,c,u};const [nx,ny,nz]=brDims(b);
+  if(i<1||k<1||j<1||i+nx>NX-2||k+nz>NX-2||j+ny>NY-2)continue;b.hp=v.length===6?Math.max(1,Math.min(brMaxHp(b),v[5])):brMaxHp(b);out.push(b)}return out}
+const brCells=b=>{const o=[],[nx,ny,nz]=brDims(b);for(let di=0;di<nx;di++)for(let dj=0;dj<ny;dj++)for(let dk=0;dk<nz;dk++)o.push([b.i+di,b.j+dj,b.k+dk]);return o};
 const brKey=(i,j,k)=>(k*NY+j)*NX+i;
-const brTex=(()=>{const c=document.createElement('canvas');c.width=128;c.height=64;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,128,64);
- x.strokeStyle='rgba(225,232,240,.6)';x.lineWidth=2;x.strokeRect(1,1,126,62);const t=new THREE.CanvasTexture(c);return t})();
-const brGeo=new THREE.BoxGeometry(1.5,1,1),brMesh=new THREE.InstancedMesh(brGeo,new THREE.MeshLambertMaterial({map:brTex}),BRMAX);
+const brTex=(()=>{const c=document.createElement('canvas');c.width=128;c.height=128;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,128,128);
+ x.strokeStyle='rgba(225,232,240,.6)';x.lineWidth=2;x.strokeRect(1,1,126,126);const t=new THREE.CanvasTexture(c);return t})();
+const brGeo=new THREE.BoxGeometry(1,1,1),brMesh=new THREE.InstancedMesh(brGeo,new THREE.MeshLambertMaterial({map:brTex}),BRMAX);
 brMesh.castShadow=true;brMesh.receiveShadow=true;brMesh.frustumCulled=false;brMesh.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(BRMAX*3).fill(1),3);brMesh.count=0;scene.add(brMesh);
 function crackTex(level){const c=document.createElement('canvas');c.width=256;c.height=128;const x=c.getContext('2d');x.lineCap='round';x.lineJoin='round';
  let seed=level*131+7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
@@ -1154,45 +1162,54 @@ function crackTex(level){const c=document.createElement('canvas');c.width=256;c.
  return new THREE.CanvasTexture(c)}
 const crMesh=[1,2,3].map(l=>{const m=new THREE.InstancedMesh(brGeo,new THREE.MeshLambertMaterial({map:crackTex(l),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),BRMAX);m.frustumCulled=false;m.count=0;scene.add(m);return m});
 const brGhost=new THREE.Mesh(brGeo,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.35,depthWrite:false}));brGhost.visible=false;scene.add(brGhost);
-const brM=new THREE.Matrix4(),brQ=new THREE.Quaternion(),brQz=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),Math.PI/2),brV=new THREE.Vector3(),brS=new THREE.Vector3(1,1,1),brCol=new THREE.Color();
-function brCenter(b,v){return v.set((b.i+(b.a?1:1.5))*SP-W/2,Y0+(b.j+1)*SP,(b.k+(b.a?1.5:1))*SP-W/2)}
+const brM=new THREE.Matrix4(),brQ=new THREE.Quaternion(),brV=new THREE.Vector3(),brS=new THREE.Vector3(1,1,1),brCol=new THREE.Color();
+function brCenter(b,v){const [nx,ny,nz]=brDims(b);return v.set((b.i+nx/2)*SP-W/2,Y0+(b.j+ny/2)*SP,(b.k+nz/2)*SP-W/2)}
+function brScale(b,v,m){const [nx,ny,nz]=brDims(b);return v.set(nx*SP*m,ny*SP*m,nz*SP*m)}
 function rebuildBricks(){brickCell.clear();brickCol.fill(0);nBricks=0;let n=0;const cn=[0,0,0];
  const add=b=>{const c=brCells(b);for(const [i,j,k] of c)if(brickCell.has(brKey(i,j,k)))return;if(n>=BRMAX)return;
   for(const [i,j,k] of c){brickCell.set(brKey(i,j,k),b);brickCol[k*NX+i]++}nBricks++;
-  const lost=BRHP-(b.hp??BRHP),lv=lost<=0?0:lost<=2?1:lost<=4?2:3;brCenter(b,brV);brM.compose(brV,b.a?brQz:brQ,brS);brMesh.setMatrixAt(n,brM);brMesh.setColorAt(n,brCol.setScalar(1));n++;
-  if(lv){brS.setScalar(1.004);brM.compose(brV,b.a?brQz:brQ,brS);brS.setScalar(1);crMesh[lv-1].setMatrixAt(cn[lv-1]++,brM)}};
+  const fr=(b.hp??brMaxHp(b))/brMaxHp(b),lv=fr>=1?0:fr>.66?1:fr>.33?2:3;brCenter(b,brV);brM.compose(brV,brQ,brScale(b,brS,1));brMesh.setMatrixAt(n,brM);brMesh.setColorAt(n,brCol.setScalar(1));n++;
+  if(lv){brM.compose(brV,brQ,brScale(b,brS,1.004));crMesh[lv-1].setMatrixAt(cn[lv-1]++,brM)}};
  for(const b of myBricks)add(b);
  for(const [id,d] of dbBricks)if(id!==uid)for(const b of d.b)add(b);
  brMesh.count=n;brMesh.instanceMatrix.needsUpdate=true;crMesh.forEach((m,l)=>{m.count=cn[l];m.instanceMatrix.needsUpdate=true});if(brMesh.instanceColor)brMesh.instanceColor.needsUpdate=true}
 function saveBricks(){if(!(db&&canSave))return;clearTimeout(brSaveT);brSaveT=setTimeout(()=>{db.doc('winters/'+winter+'/bricks/'+uid).set({n:myName(),b2:packBricks(myBricks)}).catch(writeFailed)},700)}
 function brickSpot(){const a=aimPoint();if(!a)return null;const px=a.x+a.n.x*.26,py=a.y+a.n.y*.26,pz=a.z+a.n.z*.26;
- const fx=-Math.sin(yaw),fz=-Math.cos(yaw),ax=Math.abs(fx)>Math.abs(fz)?1:0;
- const gx=(px+W/2)/SP,gz=(pz+W/2)/SP,j=Math.floor((py-Y0)/SP);let i=Math.floor(gx),k=Math.floor(gz);
- if(ax===0){i--;k=Math.round(gz)-1}else{k--;i=Math.round(gx)-1}
- const b={i,j,k,a:ax,c:brickColor,u:uid,hp:BRHP};return b}
-function brickOk(b){if(b.i<1||b.k<1||b.i>=NX-4||b.k>=NX-4||b.j<1||b.j>=NY-3)return false;
+ const fx=-Math.sin(yaw),fz=-Math.cos(yaw),viewX=Math.abs(fx)>Math.abs(fz);
+ const ax=brRot===0?(viewX?1:0):brRot===1?(viewX?0:1):(viewX?3:2);
+ const b={i:0,j:0,k:0,a:ax,c:brSize,u:uid};b.hp=brMaxHp(b);const [nx,ny,nz]=brDims(b);
+ b.i=Math.round((px+W/2)/SP-nx/2);b.k=Math.round((pz+W/2)/SP-nz/2);b.j=Math.floor((py-Y0)/SP);
+ // building on the side or bottom of something: push the brick out so it touches instead of overlapping
+ if(Math.abs(a.n.x)>.7&&a.n.x<0)b.i=Math.floor((px+W/2)/SP)-nx+1;else if(Math.abs(a.n.x)>.7)b.i=Math.floor((px+W/2)/SP);
+ if(Math.abs(a.n.z)>.7&&a.n.z<0)b.k=Math.floor((pz+W/2)/SP)-nz+1;else if(Math.abs(a.n.z)>.7)b.k=Math.floor((pz+W/2)/SP);
+ if(a.n.y<-.7)b.j=Math.floor((py-Y0)/SP)-ny+1;
+ return b}
+function brickOk(b){const [nx,ny,nz]=brDims(b);if(b.i<1||b.k<1||b.j<1||b.i+nx>NX-2||b.k+nz>NX-2||b.j+ny>NY-2)return false;
  for(const [i,j,k] of brCells(b)){if(brickCell.has(brKey(i,j,k))||colLock[k*NX+i]===1)return false;
   const x0=i*SP-W/2,z0=k*SP-W/2,y0=Y0+j*SP,cx=Math.max(x0,Math.min(x0+SP,P.pos.x)),cz=Math.max(z0,Math.min(z0+SP,P.pos.z));
   if(Math.hypot(cx-P.pos.x,cz-P.pos.z)<.36&&y0<P.pos.y+(crouch?1.2:1.8)&&y0+SP>P.pos.y)return false;
   if(dens((i+.5)*SP-W/2,Y0+(j+.5)*SP,(k+.5)*SP-W/2)>.9)return false}
- if(Math.abs(brCenter(b,brV).x-PAVX)<6&&Math.abs(brV.z-PAVZ)<6)return false;return true}
+ if(Math.abs(brCenter(b,brV).x-PAVX)<6+nx*SP/2&&Math.abs(brV.z-PAVZ)<6+nz*SP/2)return false;return true}
+function brickHint(){const z=BSZ[brSize];return z.n+' brick, '+ROTN[brRot]+' ('+z.cost+' snowball'+(z.cost>1?'s':'')+')'}
+function nextBrickSize(){brSize=(brSize+1)%BSZ.length;try{localStorage.setItem('sd-bsz',brSize)}catch(e){}toast(brickHint());hbKey='';renderHotbar()}
+function turnBrick(){brRot=(brRot+1)%3;try{localStorage.setItem('sd-brot',brRot)}catch(e){}toast('Brick turned: '+ROTN[brRot]);hbKey='';renderHotbar()}
 function placeBrick(){if(!playing||frozenNow())return;const b=brickSpot();if(!b){toast('Point the ring at the snow or at a brick to build');return}
  if(myBricks.length>=MYBRICKS){toast('You have used all '+MYBRICKS+' of your bricks. Right-click to take some back');return}
- if(!brickOk(b)){toast("A brick doesn't fit there");return}
- if(!useSnow(BRCOST)){toast('A snow brick costs '+BRCOST+' snowballs. Dig some snow, or bring your sled closer!');return}
-myBricks.push(b);rebuildBricks();sfx('pack');saveBricks()}
+ if(!brickOk(b)){toast("That brick doesn't fit there. Try turning it (R) or a smaller size");return}
+ const cost=BSZ[b.c].cost;if(!useSnow(cost)){toast('A '+BSZ[b.c].n.toLowerCase()+' brick costs '+cost+' snowball'+(cost>1?'s':'')+'. Dig some snow, or bring your sled closer!');return}
+ myBricks.push(b);rebuildBricks();sfx('pack');saveBricks()}
 function removeBrick(){if(!playing||frozenNow())return;const a=aimPoint();if(!a){toast('Point the ring at one of your bricks');return}
- const b=brickAt(a.x-a.n.x*.1,a.y-a.n.y*.1,a.z-a.n.z*.1);if(!b){toast('Point the ring at one of your bricks to take it back');return}
+ const b=brickAt(a.x-a.n.x*.1,a.y-a.n.y*.1,a.z-a.n.z*.1);if(!b){toast('Point the ring at one of your bricks to take it away');return}
  if(b.u!==uid){const o=dbBricks.get(b.u);toast('That brick belongs to '+(o?o.n:'someone else')+'. Only they can take it away');return}
  myBricks=myBricks.filter(m=>m!==b);rebuildBricks();puff(brCenter(b,new THREE.Vector3()),8);sfx('pack');saveBricks()}
 const brOthersT=new Map();
-function hitBrick(br,ball){const dmg=ball.kind===2?3:1;br.hp=(br.hp??BRHP)-dmg;const broke=br.hp<=0,c=brCenter(br,new THREE.Vector3());puff(c,broke?26:6);if(broke)sfx('splat',c);
+function hitBrick(br,ball){const dmg=ball.kind===2?3:1;br.hp=(br.hp??brMaxHp(br))-dmg;const broke=br.hp<=0,c=brCenter(br,new THREE.Vector3());puff(c,broke?26:6);if(broke)sfx('splat',c);
  if(br.u===uid){if(broke){myBricks=myBricks.filter(m=>m!==br);toast('One of your snow bricks got smashed!')}rebuildBricks();saveBricks();return}
  const o=dbBricks.get(br.u);if(o&&broke)o.b=o.b.filter(m=>m!==br);rebuildBricks();
  const ownerOn=[...remotes.values()].some(r=>r.u===br.u);
  if(o&&ball.owner===P&&!ownerOn&&db&&canSave){clearTimeout(brOthersT.get(br.u));brOthersT.set(br.u,setTimeout(()=>{const cur=dbBricks.get(br.u);if(cur)db.doc('winters/'+winter+'/bricks/'+br.u).set({n:cur.n,b2:packBricks(cur.b)}).catch(()=>{})},900))}}
-function updBricks(){brGhost.visible=false;if(slot!==6||!playing||!started||lift)return;const b=brickSpot();if(!b||!brickOk(b))return;
- brCenter(b,brGhost.position);brGhost.rotation.y=b.a?Math.PI/2:0;brGhost.material.color.set(BRC[brickColor][1]);brGhost.visible=true}
+function updBricks(){brGhost.visible=false;if(slot!==6||!playing||!started||lift)return;const b=brickSpot();if(!b)return;const ok=brickOk(b);
+ brCenter(b,brGhost.position);brScale(b,brGhost.scale,1.01);brGhost.material.color.set(ok?0xffffff:0xff6a5a);brGhost.material.opacity=ok?.35:.25;brGhost.visible=true}
 /* ---- the item bar: pick an item, left click uses it, right click does its second job ---- */
 const SLOTS=[{n:'Snowballs',l:'Click: throw',r:'Right-click: change snowball type, or load your sled next to it'},
  {n:'Shovel',l:'Click: dig',r:'Right-click: pile snow'},
@@ -1200,15 +1217,16 @@ const SLOTS=[{n:'Snowballs',l:'Click: throw',r:'Right-click: change snowball typ
  {n:'Flag',k:'f',l:'Click: plant your flag',r:'Right-click: wave it'},
  {n:'Shooter',k:'t',l:'Click: place a snowball shooter'},
  {n:'Snow globe',l:'Click: hide your globe where the ring points'},
- {n:'Snow bricks',l:'Click: place a snow brick (2 snowballs). Snowballs can smash them!',r:'Right-click: take one of your bricks away'}];
+ {n:'Snow bricks',l:'Click: place a snow brick',r:'Right-click: take one of your bricks away'}];
 let slot=5,mouseL=false,mouseR=false,touchUse=false,touchUse2=false,tapL=false,prevL=false,prevR=false,digHeld=false,buildHeld=false,loadHeld=false,useL=false,hbKey='';
 function slotOk(i){return i!==5||!myGlobe}
-function selectSlot(i){if(!slotOk(i))return;if(i===1&&slot===1){nextShovel();return}slot=i;if(i===6)toast('Snow bricks! Each one costs '+BRCOST+' snowballs');const s2=SLOTS[i];if(s2.k&&!own[s2.k])toast('Buy the '+s2.n.toLowerCase()+' at the pavilion shop');renderHotbar()}
+function selectSlot(i){if(!slotOk(i))return;if(i===1&&slot===1){nextShovel();return}if(i===6&&slot===6){nextBrickSize();return}slot=i;if(i===6)toast('Snow bricks! Press 7 again to change size, R to turn. Snowballs can smash them!');const s2=SLOTS[i];if(s2.k&&!own[s2.k])toast('Buy the '+s2.n.toLowerCase()+' at the pavilion shop');renderHotbar()}
 function cycleSlot(d){const N=SLOTS.length;let i=slot;for(let n=0;n<N;n++){i=(i+d+N)%N;if(slotOk(i))break}selectSlot(i)}
-function renderHotbar(){if(slot===5&&myGlobe)slot=0;const key=slot+'|'+JSON.stringify(own)+'|'+!!myGlobe+'|'+brickColor+'|'+shovKind;if(key===hbKey)return;hbKey=key;const box=$('hotbar');box.textContent='';
+function renderHotbar(){if(slot===5&&myGlobe)slot=0;const key=slot+'|'+JSON.stringify(own)+'|'+!!myGlobe+'|'+brSize+'|'+brRot+'|'+shovKind;if(key===hbKey)return;hbKey=key;const box=$('hotbar');box.textContent='';
  SLOTS.forEach((s2,i)=>{if(i===5&&myGlobe)return;const d=document.createElement('button');d.className='slot'+(i===slot?' sel':'')+(s2.k&&!own[s2.k]?' lock':'');d.setAttribute('aria-label',s2.n);
   const n=document.createElement('i');n.textContent=i+1;const t=document.createElement('span');t.textContent=s2.n;d.append(n,t);d.onclick=e=>{e.stopPropagation();selectSlot(i)};box.appendChild(d)});
- const h=document.createElement('div');h.className='hbHint';const s2=SLOTS[slot];h.textContent=(slot===1?'Click: dig with your '+SHOV[shovOk(shovKind)?shovKind:0].n.toLowerCase():s2.l)+(s2.r?'   ·   '+s2.r:'')+(slot===1?'   ·   Press 2 again: change shovel':'');box.appendChild(h)}
+ const h=document.createElement('div');h.className='hbHint';const s2=SLOTS[slot];h.textContent=(slot===1?'Click: dig with your '+SHOV[shovOk(shovKind)?shovKind:0].n.toLowerCase():slot===6?'Click: place a '+brickHint().toLowerCase():s2.l)+(s2.r?'   ·   '+s2.r:'')+(slot===1?'   ·   Press 2 again: change shovel':'')+(slot===6?'   ·   Press 7 again: size   ·   R: turn':'');box.appendChild(h);
+ if(slot===6){const tb=document.createElement('button');tb.className='slot';tb.textContent='↻ Turn';tb.setAttribute('aria-label','Turn brick');tb.style.padding='2px';tb.onclick=e=>{e.stopPropagation();turnBrick()};box.insertBefore(tb,h)}}
 function readUse(fr){const L=(mouseL||touchUse||tapL)&&!modal&&!fr,R=(mouseR||touchUse2)&&!modal&&!fr,Lp=L&&!prevL,Rp=R&&!prevR;prevL=L&&!tapL;prevR=R;tapL=false;useL=L;
  blasterOn=slot===2&&!!own.b;digHeld=slot===1&&L;buildHeld=slot===1&&R;loadHeld=slot===0&&R&&nearMySled();
  if(slot===0){if(Lp)doThrow();if(Rp&&!nearMySled())nextBall()}
@@ -1226,7 +1244,7 @@ $('vbtn').onclick=openVote;$('vclose').onclick=closeVote;
 $('vyes').onclick=()=>{myVote=myVote===winter?null:winter;pushPresence();checkVotes();if(myVote===winter)toast('You voted for a new winter')};
 addEventListener('keydown',e=>{if(e.target&&e.target.tagName==='INPUT')return;keys[e.code]=true;
  if(modal){if(e.code==='Escape'){closeNameBox();closeVote();if(!$('flagEd').classList.contains('hide'))closeFlagEd();closeShop();closeChat()}return}if(!playing)return;
- if(e.code==='Escape'&&!locked){playing=false;$('play').textContent='Keep playing';$('pauseRow').classList.add('on');$('start').classList.remove('hide');return}const dg=/^Digit([1-7])$/.exec(e.code);if(dg)selectSlot(+dg[1]-1);if(e.code==='KeyE')interact();if(e.code==='Enter'||e.code==='KeyT'){e.preventDefault();openChat()}if(e.code==='Space'){jump();e.preventDefault()}});
+ if(e.code==='Escape'&&!locked){playing=false;$('play').textContent='Keep playing';$('pauseRow').classList.add('on');$('start').classList.remove('hide');return}const dg=/^Digit([1-7])$/.exec(e.code);if(dg)selectSlot(+dg[1]-1);if(e.code==='KeyE')interact();if(e.code==='KeyR'&&slot===6)turnBrick();if(e.code==='Enter'||e.code==='KeyT'){e.preventDefault();openChat()}if(e.code==='Space'){jump();e.preventDefault()}});
 addEventListener('keyup',e=>{keys[e.code]=false});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 function lock(){if(matchMedia('(pointer:coarse)').matches)return;try{const r=cvs.requestPointerLock();if(r&&r.catch)r.catch(()=>{})}catch(e){}}
