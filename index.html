@@ -1295,7 +1295,9 @@ function updateWorld(dt){
   const len=Math.hypot(dx,dz);
   if(len){dx/=len;dz/=len;const nx=me.x+dx*sp,nz=me.z+dz*sp;
     const stuck=blocked(me.x,me.z);   // e.g. you grew back to normal size inside something: let you walk out
-    if(!blocked(nx,me.z,stuck))me.x=nx;if(!blocked(me.x,nz,stuck))me.z=nz;me.bob+=dt*(run?14:10);}
+    if(!blocked(nx,me.z,stuck))me.x=nx;if(!blocked(me.x,nz,stuck))me.z=nz;me.bob+=dt*(run?14:10);
+    // walk into a sleeping (AFK) player to push them along
+    if(typeof bumpAfk==='function')bumpAfk(dx,dz,run);}
   me.moving=!!len;
   me.push=0;
   if(level===0&&me.y<.5&&len&&Math.abs(me.x+15.5)<1.25){const rel=me.z-pushArc.col.z;
@@ -2907,6 +2909,14 @@ function afkDecor(e,now){
 }
 function nearAfkPeer(facing){let best=null,bd=1.8;for(const [id,e] of peers){if(!e.afk||e.lv!==level)continue;const d=Math.hypot(e.tx-me.x,e.tz-me.z);
   if(d<bd&&facing(e.tx,e.tz)>.4){bd=d;best={id,e};}}return best;}
+// bumping into an AFK player while walking pushes them where you're walking
+let lastBump=0;
+function bumpAfk(dx,dz,run){const now=performance.now();if(now-lastBump<220)return;
+  for(const [id,e] of peers){if(!e.afk||e.lv!==level)continue;const ox=e.tx-me.x,oz=e.tz-me.z,d=Math.hypot(ox,oz);
+    if(d<.85&&(ox*dx+oz*dz)/(d||1)>.3){lastBump=now;const f=run?.8:.5;
+      me.shoveSend=[id,+(dx*f).toFixed(2),+(dz*f).toFixed(2),Date.now()];sendPresence(true);
+      if(!e.bumpToast||now-e.bumpToast>4000){e.bumpToast=now;toast('👐 You are pushing '+(e.nm||'the sleeping player')+'!');}
+      break;}}}
 function shovePeer(t){const fx=Math.sin(me.ry),fz=Math.cos(me.ry);me.shoveSend=[t.id,+(fx*1.4).toFixed(2),+(fz*1.4).toFixed(2),Date.now()];sendPresence(true);
   toast('👐 You pushed '+(t.e.nm||'them')+'!');}
 // typing a note
@@ -2918,7 +2928,7 @@ afkNoteIn.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'
     if(t&&afkNoteFor){me.noteSend=[afkNoteFor.id,t,Date.now()];sendPresence(true);toast('📝 You stuck a note on '+(afkNoteFor.e.nm||'them')+'! It stays until they come back.');}afkNoteFor=null;}});
 function openAfkNote(t){afkNoteFor=t;afkNoteIn.value='';afkNoteIn.style.display='block';unlockMouse();setTimeout(()=>afkNoteIn.focus(),30);}
 // ----- NEW UPDATE notice: tell players on an old version to refresh -----
-const BUILD_ID=1796659572124;let updShown=false;
+const BUILD_ID=1796664457199;let updShown=false;
 function showUpdate(){if(updShown)return;updShown=true;const d=document.createElement('div');
   d.style.cssText='position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:90;background:linear-gradient(90deg,#6b2bd9,#ff3df2);color:#fff;font:bold 18px system-ui;padding:12px 18px;border-radius:12px;box-shadow:0 6px 24px #0008;display:flex;gap:12px;align-items:center';
   d.innerHTML='🎉 There is a NEW UPDATE for the arcade! <button style="font:bold 16px system-ui;padding:6px 14px;border:0;border-radius:8px;background:#fff;color:#6b2bd9;cursor:pointer">🔄 Refresh</button><span style="cursor:pointer;opacity:.8">✕</span>';
