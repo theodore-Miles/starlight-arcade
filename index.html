@@ -608,7 +608,14 @@ function makeAvatar(color,name){
 function animAvatar(a,moving,dt){const u=a.userData;if(moving)u.phase+=dt*11;else u.phase*=.85;
   const s=Math.sin(u.phase)*.65;u.legs[0].rotation.x=s;u.legs[1].rotation.x=-s;u.arms[0].rotation.x=-s;u.arms[1].rotation.x=s;
   const r=u.rig;r.position.set(0,0,0);r.rotation.set(0,0,0);for(const l of [...u.arms,...u.legs])l.rotation.z=0;
-  const em=u.em;if(!em||typeof EMOTES==='undefined')return;const E=EMOTES[em.k],t=(performance.now()-em.t)/1000;if(!E||t*1000>E.d){u.em=null;return;}
+  // 🎵 when the jukebox plays, anyone standing still dances to the music, going through all the moves
+  if(typeof EMOTES!=='undefined'&&typeof JUKE!=='undefined'){
+    const music=JUKE.song>=0&&u.canDance;
+    if(music&&!moving){u.idle=(u.idle||0)+dt;
+      if(u.idle>1.2&&(!u.em||u.em.auto)){if(u.seed===undefined)u.seed=Math.random()*10|0;const D=EMOTES.filter(E=>E.id!=='sit'),slot=Math.floor(Date.now()/3200),k=EMOTES.indexOf(D[(slot+u.seed)%D.length]);
+        if(!u.em||u.em.slot!==slot)u.em={k,t:performance.now(),auto:true,slot};u.em.t=Math.min(u.em.t,performance.now());}}
+    else{u.idle=0;if(u.em&&u.em.auto)u.em=null;}}
+  const em=u.em;if(!em||typeof EMOTES==='undefined')return;const E=EMOTES[em.k],t=(performance.now()-em.t)/1000;if(!E||(!em.auto&&t*1000>E.d)){u.em=null;return;}
   const A=u.arms,L=u.legs,sn=Math.sin;
   switch(E.id){
     case 'wave':A[1].rotation.x=0;A[1].rotation.z=2.6+sn(t*12)*.4;break;
@@ -2906,7 +2913,7 @@ afkNoteIn.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'
     if(t&&afkNoteFor){me.noteSend=[afkNoteFor.id,t,Date.now()];sendPresence(true);toast('📝 You stuck a note on '+(afkNoteFor.e.nm||'them')+'! It stays until they come back.');}afkNoteFor=null;}});
 function openAfkNote(t){afkNoteFor=t;afkNoteIn.value='';afkNoteIn.style.display='block';unlockMouse();setTimeout(()=>afkNoteIn.focus(),30);}
 // ----- NEW UPDATE notice: tell players on an old version to refresh -----
-const BUILD_ID=1796658682032;let updShown=false;
+const BUILD_ID=1796659348764;let updShown=false;
 function showUpdate(){if(updShown)return;updShown=true;const d=document.createElement('div');
   d.style.cssText='position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:90;background:linear-gradient(90deg,#6b2bd9,#ff3df2);color:#fff;font:bold 18px system-ui;padding:12px 18px;border-radius:12px;box-shadow:0 6px 24px #0008;display:flex;gap:12px;align-items:center';
   d.innerHTML='🎉 There is a NEW UPDATE for the arcade! <button style="font:bold 16px system-ui;padding:6px 14px;border:0;border-radius:8px;background:#fff;color:#6b2bd9;cursor:pointer">🔄 Refresh</button><span style="cursor:pointer;opacity:.8">✕</span>';
@@ -3902,7 +3909,7 @@ const SONGS=[
    lead:[77,0,0,81,0,0,84,0,82,0,0,79,0,0,0,0, 77,0,0,76,0,0,72,0,74,0,0,72,0,0,0,0],
    drums:'k...h...k...h...'},
 ];
-const JUKE={x:-32.55,z:0,song:-1,t:0,playing:-1,startT:0,step:0,next:0,master:null,noise:null,scr:null,scrTex:null,lights:[],drawn:''};
+var JUKE={x:-32.55,z:0,song:-1,t:0,playing:-1,startT:0,step:0,next:0,master:null,noise:null,scr:null,scrTex:null,lights:[],drawn:''};
 function getAC(){if(!window._ac)window._ac=new (window.AudioContext||window.webkitAudioContext)();return window._ac;}
 addEventListener('pointerdown',()=>{try{if(window._ac&&window._ac.state==='suspended')window._ac.resume();}catch(e){}});
 addEventListener('keydown',()=>{try{if(window._ac&&window._ac.state==='suspended')window._ac.resume();}catch(e){}});
@@ -4386,7 +4393,7 @@ function loop(){
   // keep telling everyone you're still here, even while playing a machine game
   if(started&&room&&performance.now()-lastSendT>1500){beat=(beat+1)%1000;sendPresence(true);}
   // my avatar
-  meAv.position.set(me.x,me.y,me.z);meAv.rotation.y=me.ry;meAv.rotation.z=performance.now()<(me.revUntil||0)?Math.PI:0;animAvatar(meAv,me.moving,dt);
+  meAv.position.set(me.x,me.y,me.z);meAv.rotation.y=me.ry;meAv.rotation.z=performance.now()<(me.revUntil||0)?Math.PI:0;meAv.userData.canDance=!game&&!me.afk&&!me.crouch&&!me.inVent&&level===0&&me.z>-40&&!me.hiding;animAvatar(meAv,me.moving,dt);
   // other players
   const now=performance.now();
   for(const e of peers.values()){try{
@@ -4407,7 +4414,7 @@ function loop(){
       if(f<1){const q=Math.max(.03,f*f);e.av.scale.y*=q;e.av.scale.x=e.av.scale.z=.5+.5*q+Math.sin(now/25)*.08*(1-f);}
       else{e.matStart=0;e.av.scale.x=e.av.scale.z=e.fx?e.fx[2]:1;}}
     e.av.userData.label.visible=!e.hid&&!e.cr;
-    animAvatar(e.av,e.mv,dt);
+    e.av.userData.canDance=!e.afk&&!e.cr&&!e.v&&e.lv===0&&e.tz>-40&&!e.hid;animAvatar(e.av,e.mv,dt);
   }catch(err){}}
   for(const av of [meAv,...[...peers.values()].map(e=>e.av)])if(av.userData.bubble.visible&&now>av.userData.bubbleUntil)av.userData.bubble.visible=false;
   // animations
