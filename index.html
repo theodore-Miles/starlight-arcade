@@ -1390,7 +1390,7 @@ let lastSent='',lastSendT=0,beat=0;
 function sendPresence(force){
   if(!room)return;const now=performance.now();
   if(!force&&now-lastSendT<70)return;
-  const p={x:+me.x.toFixed(2),y:+me.y.toFixed(2),z:+me.z.toFixed(2),ry:+me.ry.toFixed(2),lv:level,c:me.color,mv:me.moving?1:0,v:me.inVent?1:0,cr:me.crouch?1:0,st:me.stars,say:me.say,sayAt:me.sayAt,pu:me.push||0,hp:me.holding??-1,pb:(game&&game.isPool)?game.balls().map(b=>[Math.round(b.x),Math.round(b.y),b.ci|0]):null,pp:PLANTS.map(p=>[+p.x.toFixed(2),+p.z.toFixed(2),p.t,+p.y.toFixed(2)]),lt:[lights.on?1:0,lights.t],cl:[closet.open?1:0,closet.t],dw:[DRAWERS.reduce((m,d,i)=>m|(d.open?1<<i:0),0),drawerT],bb:[bbState.open?1:0,bbState.t],hid:me.hiding||'',sf:[safe.open?1:0,safe.t],sp:me.spraying?1:0,hb:me.lastHit,dr:me.lastDart,ds:me.dartPts,nm:me.name||'',wh:me.lastWhisper||null,pg:(game&&game.isPool)?game.pg():null,tv:me.tv||null,gv:me.lastGive||null,gs:me.lastSoda||null,hk:me.lastHackSend||null,tp:me.tpAt||0,bv:BUILD_ID,hc:me.hHeld==null?-1:me.hHeld,bx:me.bx||null,hd:me.hDrops.map(d=>[d.id,d.x,d.z,d.y,d.k]),hg:me.hGrab||null,fx:[performance.now()<(me.rainbowUntil||0)?1:0,performance.now()<(me.ghostUntil||0)?1:0,+mySize().toFixed(2),performance.now()<(me.revUntil||0)?1:0],afk:me.afk?(me.afkAt||1):0,em:me.emote||null,pe:me.puppet||null,ck:me.chalk,nt:(me.afkNotes||[]).map(n=>[n[0],n[1]]),sv:me.shoveSend||null,ns:me.noteSend||null,sc:me.score,th:me.lastThrow,az:pushArc.synced?+pushArc.z.toFixed(3):null,vm:[VEND.open?1:0,VEND.t],sr:[STORE.open?1:0,STORE.t],sd:[SECRETS[0].open?1:0,SECRETS[1].open?1:0,secretsT],ah:(game&&game.isHockey)?game.net():null,jb:[JUKE.song,JUKE.t],vo:VOICE.on?1:0,vg:VOICE.gen,rt:VOICE.out,k:beat};
+  const p={x:+me.x.toFixed(2),y:+me.y.toFixed(2),z:+me.z.toFixed(2),ry:+me.ry.toFixed(2),lv:level,c:me.color,mv:me.moving?1:0,v:me.inVent?1:0,cr:me.crouch?1:0,st:me.stars,say:me.say,sayAt:me.sayAt,pu:me.push||0,hp:me.holding??-1,pb:(game&&game.isPool)?game.balls().map(b=>[Math.round(b.x),Math.round(b.y),b.ci|0]):null,pp:PLANTS.map(p=>[+p.x.toFixed(2),+p.z.toFixed(2),p.t,+p.y.toFixed(2)]),lt:[lights.on?1:0,lights.t],cl:[closet.open?1:0,closet.t],dw:[DRAWERS.reduce((m,d,i)=>m|(d.open?1<<i:0),0),drawerT],bb:[bbState.open?1:0,bbState.t],hid:me.hiding||'',sf:[safe.open?1:0,safe.t],sp:me.spraying?1:0,hb:me.lastHit,dr:me.lastDart,ds:me.dartPts,nm:me.name||'',wh:me.lastWhisper||null,pg:(game&&game.isPool)?game.pg():null,tv:me.tv||null,gv:me.lastGive||null,gs:me.lastSoda||null,hk:me.lastHackSend||null,tp:me.tpAt||0,bv:BUILD_ID,hc:me.hHeld==null?-1:me.hHeld,bx:me.bx||null,hd:me.hDrops.map(d=>[d.id,d.x,d.z,d.y,d.k]),hg:me.hGrab||null,fx:[performance.now()<(me.rainbowUntil||0)?1:0,performance.now()<(me.ghostUntil||0)?1:0,+mySize().toFixed(2),performance.now()<(me.revUntil||0)?1:0],afk:me.afk?(me.afkAt||1):0,er:me.eraseSend||null,em:me.emote||null,pe:me.puppet||null,ck:me.chalk,nt:(me.afkNotes||[]).map(n=>[n[0],n[1]]),sv:me.shoveSend||null,ns:me.noteSend||null,sc:me.score,th:me.lastThrow,az:pushArc.synced?+pushArc.z.toFixed(3):null,vm:[VEND.open?1:0,VEND.t],sr:[STORE.open?1:0,STORE.t],sd:[SECRETS[0].open?1:0,SECRETS[1].open?1:0,secretsT],ah:(game&&game.isHockey)?game.net():null,jb:[JUKE.song,JUKE.t],vo:VOICE.on?1:0,vg:VOICE.gen,rt:VOICE.out,k:beat};
   const s=JSON.stringify(p);if(s===lastSent)return;lastSent=s;lastSendT=now;
   room.presence(p).catch(()=>{});
 }
@@ -1471,6 +1471,9 @@ function upsertPeer(p){
       b:Array.isArray(q.b)?q.b.slice(0,24).filter(x=>Array.isArray(x)&&x.length===5&&x.every(v=>typeof v==='number'&&isFinite(v))).map(x=>[x[0]|0,x[1],x[2],clamp(x[3]|0,0,3),x[4]|0]):[]};}
     e.bx=o;}
   if(typeof pr.bv==='number'&&pr.bv>BUILD_ID&&pr.bv<BUILD_ID+31536e6)showUpdate();
+  if(Array.isArray(pr.er)&&pr.er.length===3&&pr.er.every(v=>typeof v==='number'&&isFinite(v))){
+    if(e.erT===undefined)e.erT=pr.er[2];else if(pr.er[2]!==e.erT){e.erT=pr.er[2];gotErase(pr.er[0],pr.er[1]);}}
+  else if(e.erT===undefined)e.erT=0;
   e.afk=typeof pr.afk==='number'&&pr.afk>0;if(e.afk&&!e.afkSince)e.afkSince=Date.now();if(!e.afk)e.afkSince=0;
   e.ck=Array.isArray(pr.ck)?pr.ck.slice(0,6).filter(c=>Array.isArray(c)&&c.length===4&&c.every(v=>typeof v==='number'&&isFinite(v))).map(c=>[clamp(c[0],-40,30),clamp(c[1],-70,40),c[2],c[3]]):[];
   if(Array.isArray(pr.em)&&pr.em.length===2&&Number.isInteger(pr.em[0])&&pr.em[0]>=0&&pr.em[0]<EMOTES.length&&typeof pr.em[1]==='number'){
@@ -1986,7 +1989,7 @@ function updateTools(dt){
   }
 }
 function doSwing(pw){
-  const tool=PLANTS[me.holding];tool.swing=.3;swingCool=.25;
+  const tool=PLANTS[me.holding];tool.swing=.3;swingCool=.25;if(tool.kind==='mop'&&level===0)try{mopErase(false);}catch(e){}
   const fx=Math.sin(me.ry),fz=Math.cos(me.ry),power=(tool.kind==='mop'?12:9)*(.3+.7*pw);
   let hitOne=false;
   for(const b of flying){
@@ -2928,7 +2931,7 @@ afkNoteIn.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'
     if(t&&afkNoteFor){me.noteSend=[afkNoteFor.id,t,Date.now()];sendPresence(true);toast('📝 You stuck a note on '+(afkNoteFor.e.nm||'them')+'! It stays until they come back.');}afkNoteFor=null;}});
 function openAfkNote(t){afkNoteFor=t;afkNoteIn.value='';afkNoteIn.style.display='block';unlockMouse();setTimeout(()=>afkNoteIn.focus(),30);}
 // ----- NEW UPDATE notice: tell players on an old version to refresh -----
-const BUILD_ID=1796664737242;let updShown=false;
+const BUILD_ID=1796664991667;let updShown=false;
 // keep your coins and stuff when the game refreshes itself
 function saveCarry(){try{sessionStorage.setItem('starlight_carry',JSON.stringify({t:Date.now(),started,score:me.score,bag:me.sodaBag||[],found:me.found||[],photos:me.photos||[],cam:!!me.hasCam,
   color:me.color,x:me.x,z:me.z,ry:me.ry,lv:level}));}catch(e){}}
@@ -3118,6 +3121,27 @@ function updateChalkDraw(){
       if(p.length>=150){const st=CHALK.cur;CHALK.cur={c:st.c,p:[p[p.length-2],p[p.length-1]],t:Date.now()};saveStroke(st);}}}
   else if(CHALK.cur){const st=CHALK.cur;CHALK.cur=null;saveStroke(st);}
 }
+// 🧹 MOP: swing it (or hold the mouse and walk around with it) to scrub chalk drawings off the floor
+let lastMop=0;
+function mopErase(quiet){const fx=Math.sin(me.ry),fz=Math.cos(me.ry),x=me.x+fx*1.1,z=me.z+fz*1.1,R=1.05,R2=R*R;let n=0;
+  // saved drawings: cut out the scrubbed part, keep the rest
+  for(const [id,st] of [...CHALK.strokes]){const p=st.p;let hit=false;for(let i=0;i<p.length;i+=2)if((p[i]-x)**2+(p[i+1]-z)**2<R2){hit=true;break;}
+    if(!hit)continue;n++;const runs=[];let cur=[];
+    for(let i=0;i<p.length;i+=2){if((p[i]-x)**2+(p[i+1]-z)**2<R2){if(cur.length>=4)runs.push(cur);cur=[];}else cur.push(p[i],p[i+1]);}
+    if(cur.length>=4)runs.push(cur);
+    const first=runs.shift();
+    if(first){st.p=first;st.t=Date.now();if(CHALK.db)CHALK.db.doc('chalk/'+id).set({c:st.c,p:first,t:st.t}).catch(()=>{});}
+    else{CHALK.strokes.delete(id);if(CHALK.db)CHALK.db.doc('chalk/'+id).set({c:0,p:[],t:Date.now()}).catch(()=>{});}   // all scrubbed away
+    for(const r of runs)saveStroke({c:st.c,p:r,t:Date.now()});}
+  // chalk outlines around sleeping players: mine go right away, everyone else's get scrubbed on their screen
+  const before=me.chalk.length;me.chalk=me.chalk.filter(c=>(c[0]-x)**2+(c[1]-z)**2>R2*1.6);if(me.chalk.length!==before)n++;
+  for(const [id,e] of peers)if(e.ck&&e.ck.some(c=>(c[0]-x)**2+(c[1]-z)**2<R2*1.6))n++;
+  me.eraseSend=[+x.toFixed(2),+z.toFixed(2),Date.now()];sendPresence(true);
+  if(n){chalkRedraw();if(!quiet||performance.now()-lastMop>1500){lastMop=performance.now();toast('🧹 Scrub scrub! Chalk wiped away ✨');}}}
+function gotErase(x,z){const R2=1.05*1.05*1.6,b=me.chalk.length;me.chalk=me.chalk.filter(c=>(c[0]-x)**2+(c[1]-z)**2>R2);if(me.chalk.length!==b)sendPresence(true);}
+let mopScrubT=0;
+function updateMopScrub(){const hp=me.holding!=null?PLANTS[me.holding]:null;if(!hp||hp.kind!=='mop'||level!==0)return;
+  if(toolCharge.on&&me.moving&&performance.now()-mopScrubT>300){mopScrubT=performance.now();mopErase(true);}}
 function openSodaBag(){if(!me.sodaBag||!me.sodaBag.length){toast('🥤 You have no drinks saved. Buy some at the Hacker Soda machine in the Code Cave!');return;}startGame(SodaBag());}
 function SodaBag(){
   let sel=0;
@@ -4481,7 +4505,7 @@ function loop(){
   updateDarts(dt);
   updateCamera(dt);
   updateSpray(dt);
-  try{updateHCan(dt);updateHDrops();updateChalk();updateChalkDraw();}catch(e){}
+  try{updateHCan(dt);updateHDrops();updateChalk();updateChalkDraw();updateMopScrub();}catch(e){}
   updateTools(dt);
   updateHelp();
   updateVend();updateSecrets();updateStore();updateVoiceVolumes();updateJuke();updateHockey3D();
