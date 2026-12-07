@@ -2928,11 +2928,30 @@ afkNoteIn.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'
     if(t&&afkNoteFor){me.noteSend=[afkNoteFor.id,t,Date.now()];sendPresence(true);toast('📝 You stuck a note on '+(afkNoteFor.e.nm||'them')+'! It stays until they come back.');}afkNoteFor=null;}});
 function openAfkNote(t){afkNoteFor=t;afkNoteIn.value='';afkNoteIn.style.display='block';unlockMouse();setTimeout(()=>afkNoteIn.focus(),30);}
 // ----- NEW UPDATE notice: tell players on an old version to refresh -----
-const BUILD_ID=1796664457199;let updShown=false;
+const BUILD_ID=1796664737242;let updShown=false;
+// keep your coins and stuff when the game refreshes itself
+function saveCarry(){try{sessionStorage.setItem('starlight_carry',JSON.stringify({t:Date.now(),started,score:me.score,bag:me.sodaBag||[],found:me.found||[],photos:me.photos||[],cam:!!me.hasCam,
+  color:me.color,x:me.x,z:me.z,ry:me.ry,lv:level}));}catch(e){}}
+function loadCarry(){let c=null;try{c=JSON.parse(sessionStorage.getItem('starlight_carry')||'null');sessionStorage.removeItem('starlight_carry');}catch(e){}
+  if(!c||typeof c!=='object'||Date.now()-c.t>120000||!c.started)return;
+  if(typeof c.color==='string'&&/^#[0-9a-f]{6}$/i.test(c.color)){me.color=c.color;meAv.userData.mat.color.set(c.color);}
+  setTimeout(()=>{if(started)return;document.getElementById('go').click();
+    setTimeout(()=>{if(typeof c.score==='number'&&isFinite(c.score))me.score=Math.max(0,Math.floor(c.score));
+      if(Array.isArray(c.bag))me.sodaBag=c.bag.filter(k=>Number.isInteger(k)&&k>=0&&k<HSODAS.length).slice(0,10);
+      if(Array.isArray(c.found))me.found=c.found.filter(x=>typeof x==='string').slice(0,12);
+      if(Array.isArray(c.photos))me.photos=c.photos.filter(u=>typeof u==='string'&&u.startsWith('data:image/jpeg')).slice(0,4);
+      me.hasCam=!!c.cam;if(typeof boardCam!=='undefined')boardCam.visible=!me.hasCam;
+      if(c.lv===0&&typeof c.x==='number'&&typeof c.z==='number'&&!blocked(c.x,c.z)){me.x=c.x;me.z=c.z;me.ry=+c.ry||0;snapCam=true;}
+      updInv();sendPresence(true);toast('🎉 You are on the NEW version! Your coins and stuff came with you');},300);},400);}
+setTimeout(loadCarry,600);
 function showUpdate(){if(updShown)return;updShown=true;const d=document.createElement('div');
   d.style.cssText='position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:90;background:linear-gradient(90deg,#6b2bd9,#ff3df2);color:#fff;font:bold 18px system-ui;padding:12px 18px;border-radius:12px;box-shadow:0 6px 24px #0008;display:flex;gap:12px;align-items:center';
-  d.innerHTML='🎉 There is a NEW UPDATE for the arcade! <button style="font:bold 16px system-ui;padding:6px 14px;border:0;border-radius:8px;background:#fff;color:#6b2bd9;cursor:pointer">🔄 Refresh</button><span style="cursor:pointer;opacity:.8">✕</span>';
-  d.querySelector('button').onclick=()=>location.reload();d.querySelector('span').onclick=()=>d.remove();document.body.appendChild(d);}
+  // everyone refreshes by themselves after a short countdown (your coins and stuff are kept)
+  const msg=document.createElement('span'),btn=document.createElement('button');btn.textContent='🔄 Refresh now';
+  btn.style.cssText='font:bold 16px system-ui;padding:6px 14px;border:0;border-radius:8px;background:#fff;color:#6b2bd9;cursor:pointer';
+  d.append(msg,btn);document.body.appendChild(d);
+  const go=()=>{saveCarry();location.reload();};btn.onclick=go;let n=10;
+  const tick=()=>{msg.textContent='🎉 NEW UPDATE! The arcade refreshes in '+n+'…';if(n<=0){go();return;}n--;setTimeout(tick,1000);};tick();}
 // on the website: check every minute whether the page on the server is newer
 if(/^https?:/.test(location.protocol))setInterval(()=>{if(updShown||document.hidden)return;
   fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=/const BUILD_ID=(\d+);/.exec(t);if(m&&+m[1]>BUILD_ID)showUpdate();}).catch(()=>{});},60000);
