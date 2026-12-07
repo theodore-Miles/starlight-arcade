@@ -2663,8 +2663,11 @@ const HACKS=[
   {n:'Giant burp',e:'🍇',go:()=>SODAS[3].go()},
   {n:'Silly talk',e:'🤪',go:()=>{const t=SILLY[Math.random()*SILLY.length|0];me.say=t;me.sayAt=Date.now();addChat(me.name||'You',me.color,t);sendPresence(true);toast('🤪 You got hacked into saying something silly!');}},
   {n:'Mystery',e:'❓',go:()=>HACKS[Math.random()*5|0].go()},
-  {n:'CUSTOM silly talk (🪙 10)',e:'✏️',go:(t)=>{t=cleanSilly(t);if(!t)return;me.say=t;me.sayAt=Date.now();addChat(me.name||'You',me.color,t);sendPresence(true);toast('🤪 You got hacked into saying: '+t);}},
+  {n:'CUSTOM silly talk (🪙 10)',e:'✏️',go:(t)=>{t=cleanSilly(t);if(!t)return;
+    if(t.startsWith('/')){if(hackableCmd(t)){toast('💻 You got hacked into typing '+t.split(/\s+/)[0]+'!');runCommand(t);}return;}me.say=t;me.sayAt=Date.now();addChat(me.name||'You',me.color,t);sendPresence(true);toast('🤪 You got hacked into saying: '+t);}},
 ];
+// commands someone can hack you into doing (never ones that give away your coins or turn on your mic)
+function hackableCmd(t){const c=String(t).trim().split(/\s+/)[0].toLowerCase();return /^\/(code|cave|kode|hack|haker|hacer)/.test(c)||c==='/whisper'||c==='/w'||c==='/mute';}
 function cleanSilly(t){return typeof t==='string'?t.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu,'').trim().slice(0,60):'';}
 // a text box for typing the custom silly thing
 const sillyIn=document.createElement('input');sillyIn.maxLength=60;sillyIn.placeholder='Type what they will say…';
@@ -2702,6 +2705,7 @@ function HackPlayer(){
       if(btn(330,530,300,52,left>0?'⏳ Recharging '+left+'s':'🚀 HACK!  (🪙 '+cost+')',left<=0,'#ff3df2')&&left<=0){
         const t=L[who],said=pw===6?cleanSilly(sillyIn.value):'';
         if(pw===6&&!said){msg='✏️ Type what they should say first!';sillyIn.focus();}
+        else if(pw===6&&said.startsWith('/')&&!hackableCmd(said)){msg='🚫 That command can\'t be hacked (no stealing coins or turning on mics!). Try /codecave or /whisper';}
         else pay(cost,()=>{LOUNGE.lastHackP=Date.now();const nm=pw>=100?'a '+HSODAS[pw-100].name+' '+HSODAS[pw-100].emo:pw===6?'saying "'+said+'"':HACKS[pw].n+' '+HACKS[pw].e;
           if(!t.id){getHacked(pw,'You',said);msg='You hacked yourself 😄';}
           else{me.lastHackSend=pw===6?[t.id,pw,Date.now(),said]:[t.id,pw,Date.now()];sendPresence(true);msg='✅ ACCESS GRANTED — '+t.nm+' got '+nm;}
@@ -2922,7 +2926,7 @@ afkNoteIn.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'
     if(t&&afkNoteFor){me.noteSend=[afkNoteFor.id,t,Date.now()];sendPresence(true);toast('📝 You stuck a note on '+(afkNoteFor.e.nm||'them')+'! It stays until they come back.');}afkNoteFor=null;}});
 function openAfkNote(t){afkNoteFor=t;afkNoteIn.value='';afkNoteIn.style.display='block';unlockMouse();setTimeout(()=>afkNoteIn.focus(),30);}
 // ----- NEW UPDATE notice: tell players on an old version to refresh -----
-const BUILD_ID=1796672942840;let updShown=false;
+const BUILD_ID=1796672987746;let updShown=false;
 // keep your coins and stuff when the game refreshes itself
 function saveCarry(){try{sessionStorage.setItem('starlight_carry',JSON.stringify({t:Date.now(),started,score:me.score,bag:me.sodaBag||[],found:me.found||[],photos:me.photos||[],cam:!!me.hasCam,
   color:me.color,x:me.x,z:me.z,ry:me.ry,lv:level}));}catch(e){}}
