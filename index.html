@@ -2298,11 +2298,12 @@ function renderBoardMenu(){
   const np=mk('button','margin:4px',poll?'📊 New vote':'📊 Make a vote');np.className='btn ghost';
   np.onclick=()=>{if(!ready){toast('📊 You need 📄 paper, 🖊 a pen and 📌 a pin (counter + drawer)');return;}pollMaking=true;renderBoardMenu();};
   box.append(note,np);
-  {const bp=boardPhotos();if(bp.length){const vb=mk('button','margin:4px','🖼 Look at the pinned photos ('+bp.length+')');vb.className='btn ghost';vb.onclick=()=>{closeLink();openPhotoView(bp,0);};box.append(vb);}}
+  {const bp=wallPhotos().concat(boardPhotos());if(bp.length){const vb=mk('button','margin:4px','🖼 Look at the pinned photos ('+bp.length+')');vb.className='btn ghost';vb.onclick=()=>{closeLink();openPhotoView(bp,0);};box.append(vb);}}
   {const cb=mk('button','margin:4px',me.hasCam?'📷 Hang the camera back up':'📷 Take the camera');cb.className='btn ghost';
     cb.onclick=()=>{me.hasCam=!me.hasCam;me.selfie=false;if(typeof boardCam!=='undefined')boardCam.visible=!me.hasCam;updInv();
       toast(me.hasCam?'📷 You took the camera! P = take a picture · Y = switch to 🤳 selfie':'📷 You hung the camera back on the board');renderBoardMenu();};box.append(cb);}
   if(me.photos&&me.photos.length){const row=mk('div','display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center');row.append(mk('div','font-weight:800;width:100%','📸 Pin one of your photos:'));
+    row.append(mk('div','font-size:12px;opacity:.75;width:100%','(they go on the 📸 PHOTO WALL next to this board)'));
     me.photos.forEach((u,k)=>{const im=document.createElement('img');im.src=u;im.style.cssText='width:120px;height:75px;border-radius:6px;border:3px solid #fff;cursor:pointer;box-shadow:0 3px 10px #0008';im.title='Pin this photo';
       im.onclick=()=>{pinPhoto(k);closeLink();};row.append(im);});box.append(row);}
   else box.append(mk('div','font-size:13px;opacity:.75;margin-top:8px',me.hasCam?'📸 Press P to take a photo (Y = selfie), then come back here to pin it!':'📷 Take the camera, then press P to take photos and pin them here!'));
@@ -2931,7 +2932,7 @@ afkNoteIn.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'
     if(t&&afkNoteFor){me.noteSend=[afkNoteFor.id,t,Date.now()];sendPresence(true);toast('📝 You stuck a note on '+(afkNoteFor.e.nm||'them')+'! It stays until they come back.');}afkNoteFor=null;}});
 function openAfkNote(t){afkNoteFor=t;afkNoteIn.value='';afkNoteIn.style.display='block';unlockMouse();setTimeout(()=>afkNoteIn.focus(),30);}
 // ----- NEW UPDATE notice: tell players on an old version to refresh -----
-const BUILD_ID=1796664991667;let updShown=false;
+const BUILD_ID=1796672325563;let updShown=false;
 // keep your coins and stuff when the game refreshes itself
 function saveCarry(){try{sessionStorage.setItem('starlight_carry',JSON.stringify({t:Date.now(),started,score:me.score,bag:me.sodaBag||[],found:me.found||[],photos:me.photos||[],cam:!!me.hasCam,
   color:me.color,x:me.x,z:me.z,ry:me.ry,lv:level}));}catch(e){}}
@@ -3045,14 +3046,56 @@ function takePhoto(){
     showPhotoPreview(url,me.selfie?'🤳 selfie!':'📸 click!');
   }catch(e){toast('📸 The camera jammed! Try again');}}
 addEventListener('keydown',e=>{if(document.activeElement&&document.activeElement.tagName==='INPUT')return;if(!started||game||chatting||linkOpen||emOpen)return;if(e.code==='KeyP')takePhoto();if(e.code==='KeyY')toggleSelfie();});
-async function pinPhoto(i){const url=me.photos[i];if(!url)return;
-  let slot=-1;for(let k=0;k<10;k++)if(!notesData[k]){slot=k;break;}
-  if(slot<0){slot=0;for(let k=1;k<10;k++)if(notesData[k].t<notesData[slot].t)slot=k;}
-  const data={img:url,text:'📸 '+(me.name||'someone'),ci:0,rot:+((Math.random()-.5)*.25).toFixed(3),t:Date.now()};
-  me.photos.splice(i,1);updInv();renderNote(slot,Object.assign({local:!notesDb},data));toast('📌 Photo pinned to the bulletin board!');
-  if(notesDb){try{await notesDb.doc('notes/s'+slot).set(data);}catch(e){if(notesData[slot])notesData[slot].local=true;toast("📌 Your photo is only on your screen — this board can't save it for everyone");}}}
-
 // ======================================================================
+// 📸 PHOTO WALL: pinned photos are SAVED, so they stay up even after the player who pinned them leaves
+// ======================================================================
+const PHOTOS={data:new Array(8).fill(null),slots:[]};
+const photoWall=new THREE.Group();photoWall.position.set(-3,2.3,11.38);photoWall.rotation.y=Math.PI;house.add(photoWall);
+(function(){
+  const fr=new THREE.Mesh(new THREE.BoxGeometry(3.9,2.5,.1),std(0x2a2f3d,{roughness:.6}));photoWall.add(fr);
+  const felt=canvasTex(512,320,(g,w,h)=>{g.fillStyle='#1d2433';g.fillRect(0,0,w,h);for(let k=0;k<900;k++){g.fillStyle=k%2?'rgba(255,255,255,.04)':'rgba(0,0,0,.12)';g.fillRect(Math.random()*w,Math.random()*h,2,2);}});
+  const f=new THREE.Mesh(new THREE.PlaneGeometry(3.6,2.2),std(0xffffff,{map:felt,roughness:1}));f.position.z=.06;photoWall.add(f);
+  const t=canvasTex(512,64,(g,w,h)=>{g.clearRect(0,0,w,h);g.font='bold 44px system-ui';g.textAlign='center';g.fillStyle='#ffd36e';g.shadowColor='#ff9f1c';g.shadowBlur=14;g.fillText('📸 PHOTO WALL',w/2,48);});
+  const tm=new THREE.Mesh(new THREE.PlaneGeometry(2.4,.3),new THREE.MeshBasicMaterial({map:t,transparent:true}));tm.position.set(0,1.42,.07);photoWall.add(tm);
+  for(let k=0;k<8;k++){const c=document.createElement('canvas');c.width=256;c.height=200;const tex=new THREE.CanvasTexture(c);
+    const m=new THREE.Mesh(new THREE.PlaneGeometry(.8,.625),std(0xffffff,{map:tex,roughness:.8}));m.position.set(-1.29+(k%4)*.86,.5-Math.floor(k/4)*.95,.08);m.visible=false;photoWall.add(m);
+    const pin=new THREE.Mesh(new THREE.SphereGeometry(.035,10,8),std([0xff3b3b,0x46f3ff,0xffd36e,0x7dff7a][k%4]));pin.position.set(0,.27,.03);m.add(pin);
+    PHOTOS.slots.push({c,tex,m});}
+  houseInter.push({x:-3,z:10.3,verb:'Look at the 📸 photo wall',act:()=>openPhotoWall()});
+})();
+function renderPhoto(k,d){const sl=PHOTOS.slots[k];if(!sl)return;
+  const img=d&&typeof d.img==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(d.img)&&d.img.length<40000?d.img:null;
+  if(!img){PHOTOS.data[k]=null;sl.m.visible=false;return;}
+  const text=String(d.text||'').replace(/[\p{Cc}\p{Cf}]/gu,'').slice(0,26),t=typeof d.t==='number'?d.t:0;
+  PHOTOS.data[k]={img,text,t,local:!!d.local};sl.m.visible=true;sl.m.rotation.z=typeof d.rot==='number'?clamp(d.rot,-.2,.2):0;
+  const g=sl.c.getContext('2d');g.fillStyle='#fdfdfd';g.fillRect(0,0,256,200);g.fillStyle='#222';g.fillRect(14,12,228,142);
+  g.font='bold 20px "Comic Sans MS",cursive';g.textAlign='center';g.fillStyle='#333';g.fillText(text,128,180,236);sl.tex.needsUpdate=true;
+  const im=new Image();im.onload=()=>{if(PHOTOS.data[k]&&PHOTOS.data[k].img===img){g.drawImage(im,14,12,228,142);sl.tex.needsUpdate=true;}};im.src=img;}
+async function connectPhotos(){for(let i=0;i<40&&!notesDb;i++)await new Promise(r=>setTimeout(r,300));if(!notesDb)return;
+  try{notesDb.collection('photos').onSnapshot(snap=>{const seen=new Set();
+    for(const doc of snap.docs){const m=/^p(\d)$/.exec(doc.id);if(!m||+m[1]>7)continue;seen.add(+m[1]);renderPhoto(+m[1],doc.data());}
+    for(let k=0;k<8;k++)if(!seen.has(k)&&PHOTOS.data[k]&&!PHOTOS.data[k].local)renderPhoto(k,null);},()=>{});}catch(e){}}
+connectPhotos();
+// shrink a photo so it fits in the save
+function shrinkPhoto(url,w,h,q){return new Promise(res=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);res(c.toDataURL('image/jpeg',q));};im.onerror=()=>res(null);im.src=url;});}
+async function pinPhoto(i){const url=me.photos[i];if(!url)return;
+  let slot=-1;for(let k=0;k<8;k++)if(!PHOTOS.data[k]){slot=k;break;}
+  if(slot<0){slot=0;for(let k=1;k<8;k++)if(PHOTOS.data[k].t<PHOTOS.data[slot].t)slot=k;}   // wall full: the oldest photo comes down
+  let img=await shrinkPhoto(url,224,140,.6);if(img&&img.length>17000)img=await shrinkPhoto(url,192,120,.45);if(!img)img=url;
+  const data={img,text:'📸 '+(me.name||'someone'),rot:+((Math.random()-.5)*.2).toFixed(3),t:Date.now()};
+  me.photos.splice(i,1);updInv();renderPhoto(slot,Object.assign({local:!notesDb},data));toast('📌 Photo pinned on the 📸 PHOTO WALL — it stays up for everyone!');
+  if(notesDb){try{await notesDb.doc('photos/p'+slot).set(data);}catch(e){if(PHOTOS.data[slot])PHOTOS.data[slot].local=true;toast("📸 Hmm, your photo couldn't be saved for everyone — try again");}}}
+function wallPhotos(){return PHOTOS.data.filter(Boolean).sort((a,b)=>b.t-a.t).map(d=>({url:d.img,cap:d.text,t:d.t}));}
+function openPhotoWall(){
+  if(me.photos&&me.photos.length){unlockMouse();boardMenu=false;const lt=document.getElementById('lt'),ld=document.getElementById('ld'),box=document.getElementById('lbtns');
+    lt.textContent='📸 PHOTO WALL';lt.style.color='#ffd36e';box.textContent='';ld.textContent='Click one of your photos to pin it on the wall. It stays up for everyone, even after you leave!';
+    linkp.style.display='block';linkOpen=true;
+    const row=document.createElement('div');row.style.cssText='display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin:10px 0';
+    me.photos.forEach((u,k)=>{const im=document.createElement('img');im.src=u;im.style.cssText='width:150px;height:94px;border:4px solid #fff;border-radius:4px;cursor:pointer;box-shadow:0 3px 12px #0008';im.onclick=()=>{pinPhoto(k);closeLink();};row.append(im);});box.append(row);
+    const wp=wallPhotos();const b1=document.createElement('button');b1.className='btn ghost';b1.textContent='🖼 Look at the wall ('+wp.length+')';b1.onclick=()=>{closeLink();openPhotoView(wp,0);};if(wp.length)box.append(b1);
+    const b2=document.createElement('button');b2.className='btn ghost';b2.textContent='Close';b2.onclick=closeLink;box.append(b2);return;}
+  const wp=wallPhotos();if(!wp.length){toast(me.hasCam?'📸 No photos yet — press P to take one, then pin it here!':'📸 No photos yet. Get the 📷 camera from the bulletin board!');return;}
+  openPhotoView(wp,0);}
 // ✏️ CHALK: draw a chalk outline around a sleeping (AFK) player — it stays on the floor
 // ======================================================================
 me.chalk=[];const chalkMeshes=new Map();let chalkTex=null;
