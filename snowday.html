@@ -764,7 +764,9 @@ function player(dt){if(lift){liftStep(dt);held.visible=false;return}P.cool-=dt;c
    let ok=false;for(const q of pts)if(myEdit(q[0],q[1],q[2],SH.d))ok=true;
    if(!ok)toast("Can't dig any deeper here");else{shovAcc+=SH.g;while(shovAcc>=1){shovAcc-=1;if(P.snow<MAXSNOW)P.snow++;else if(nearMySled()&&S.load<SLEDMAX)S.load++}puff(new THREE.Vector3(a.x,a.y,a.z),SH.wide||SH.deep?14:6);sfx('pack');ammo();saveSoon()}}}}
  if(blasterOn&&myGlobe&&useL){fireT-=dt;if(fireT<=0){fireT=.13;doThrow(true)}}else fireT=0;
- if(loadHeld){loadT-=dt;if(loadT<=0){loadT=.15;if(!S)toast('You need a sled first');else if(!nearMySled())toast('Go next to your sled to load it');
+ if(loadHeld){loadT-=dt;if(loadT<=0){loadT=.15;const os=!nearMySled()&&nearOtherSled();if(os){if(P.snow<1)toast('No snowballs to load. Dig some!');else if((os.sd.l|0)>=45)toast(os.k.nick+"'s sled is full!");
+   else{P.snow--;os.sd.l=(os.sd.l|0)+1;myLd.push({id:++ldSeq,to:os.u});if(myLd.length>20)myLd.shift();sfx('pack');ammo();saveSoon();pushSoon();if(Date.now()>ldTold){ldTold=Date.now()+5000;toast('Loading snow onto '+os.k.nick+"'s sled")}}}
+   else if(!S)toast('You need a sled first');else if(!nearMySled())toast('Go next to your sled to load it');
    else if(P.snow<1)toast('No snowballs to load. Dig some!');else if(S.load>=SLEDMAX)toast('Your sled is full!');else{P.snow--;S.load++;sfx('pack');ammo();saveSoon();pushSoon()}}}else loadT=0;
  if(buildHeld&&!onSled){buildT-=dt;if(buildT<=0){buildT=.22;doBuild()}}else buildT=0;
  const fl=floorAt(P.pos.x,P.pos.z,P.pos.y+.45);P.vy-=G*(swim?.22:1)*dt;if(swim){P.vy=Math.max(P.vy,-2.2);if(keys.Space&&!modal){const up=inHole(P.pos.x,P.pos.z)?6.5:3.2;P.vy=Math.min(P.vy+18*dt,up)}}let ny=P.pos.y+P.vy*dt;if(P.vy>0&&solidAll(P.pos.x,ny+(crouch?1.15:1.75),P.pos.z)){P.vy=0;ny=P.pos.y}
@@ -797,7 +799,7 @@ const okNum=(v,lim)=>typeof v==='number'&&isFinite(v)&&Math.abs(v)<=lim;
 function pushSoon(){pushDue=true}
 function saveSoon(){saveDue=true}
 function pushPresence(){if(!room)return;const r2=a=>Math.round(a*100)/100;lastPush=performance.now();pushDue=false;
- room.presence({on:started,n:myName(),ci:colorIdx,u:uid,x:r2(P.pos.x),y:r2(P.pos.y),z:r2(P.pos.z),yw:r2(yaw),s:P.snow,h:P.hits,sc:scoopT>0,w:myVote,wi:winter,sv:canSave,th:myTh,hl:myHl,ac:myAc,gv:myGv,cp:myCp,tf:myTf,gm:myGm,fls:flashOn?1:0,ih:myHoles,lf:lift?1:0,hg:started&&!myGlobe?1:0,dn:Date.now()<danceUntil?1:0,bt:myBounty>0?1:0,ch:myCh,wv:waving?1:0,fd:waving?flagD:null,fl:myFlags,fz:frozenNow()?1:0,gl:myGlobe,sl:onSled?1:0,cr:crouch?1:0,sd:S?{x:r2(S.x),y:r2(S.y),z:r2(S.z),a:r2(S.a),l:S.load}:null,tw:myThrowers.map(t=>({id:t.id,x:t.x,y:t.y,z:t.z,a:t.a,nm:t.nm||''}))}).catch(()=>{})}
+ room.presence({on:started,n:myName(),ci:colorIdx,u:uid,x:r2(P.pos.x),y:r2(P.pos.y),z:r2(P.pos.z),yw:r2(yaw),s:P.snow,h:P.hits,sc:scoopT>0,w:myVote,wi:winter,sv:canSave,th:myTh,hl:myHl,ac:myAc,gv:myGv,cp:myCp,tf:myTf,gm:myGm,ld:myLd,fls:flashOn?1:0,ih:myHoles,lf:lift?1:0,hg:started&&!myGlobe?1:0,dn:Date.now()<danceUntil?1:0,bt:myBounty>0?1:0,ch:myCh,wv:waving?1:0,fd:waving?flagD:null,fl:myFlags,fz:frozenNow()?1:0,gl:myGlobe,sl:onSled?1:0,cr:crouch?1:0,sd:S?{x:r2(S.x),y:r2(S.y),z:r2(S.z),a:r2(S.a),l:S.load}:null,tw:myThrowers.map(t=>({id:t.id,x:t.x,y:t.y,z:t.z,a:t.a,nm:t.nm||''}))}).catch(()=>{})}
 function writeFailed(e){if(e&&e.code==='invalid_argument'){canSave=false;netNote="Can't save: ask the owner to give you edit access";status();pushSoon()}}
 async function saveMe(){if(!db||!canSave||!uid||saveBusy||!started)return;saveBusy=true;saveDue=false;lastSave=performance.now();svX=P.pos.x;svZ=P.pos.z;if(S){svSX=S.x;svSZ=S.z}
  try{await db.doc('winters/'+winter+'/players/'+uid).set({n:myName(),c:colorIdx,hits:P.hits,snow:P.snow,coins,gb:globeBonus,fd:flagD,own:{s:!!own.s,k:!!own.k,t:!!own.t,b:!!own.b,h:!!own.h,f:!!own.f,l:!!own.l,i:!!own.i,g:!!own.g,w:!!own.w,v:!!own.v,q:!!own.q,x:!!own.x,y:!!own.y,p:!!own.p,e:!!own.e},x:Math.round(P.pos.x*10)/10,z:Math.round(P.pos.z*10)/10,sled:S?{x:Math.round(S.x*10)/10,y:Math.round(S.y*10)/10,z:Math.round(S.z*10)/10,a:Math.round(S.a*100)/100,l:S.load}:null})}catch(e){writeFailed(e)}saveBusy=false}
@@ -851,7 +853,9 @@ function applyPeer(p){const s=p.presence||{};let r=remotes.get(p.peer);
  for(const e of Array.isArray(s.th)?s.th:[])if(e&&+e.id>r.seen.th){r.seen.th=+e.id;const a=e.p,v=e.v;
   if(Array.isArray(a)&&Array.isArray(v)&&a.length===3&&v.length===3&&a.every(n=>okNum(n,60))&&v.every(n=>okNum(n,60))){{const nb=spawnBall(r.k,p.peer,new THREE.Vector3(...a),new THREE.Vector3(...v),Math.max(0,Math.min(3,e.k|0)));if(typeof e.tn==='string'){const tn=cleanText(e.tn).slice(0,18);if(tn)nb.tn=tn}}if(Math.hypot(a[0]-r.k.pos.x,a[2]-r.k.pos.z)<1.5)r.k.throwT=.35;sfx('whoosh',{x:a[0],z:a[2]})}}
  if(r.seen.gv===undefined)r.seen.gv=maxId(s.gv);if(r.seen.cp===undefined)r.seen.cp=maxId(s.cp);if(r.seen.ch===undefined)r.seen.ch=maxId(s.ch);
- r.wv=!!s.wv;r.ih=Array.isArray(s.ih)?s.ih.slice(0,6).filter(h=>h&&okNum(h.x,HALF)&&okNum(h.z,HALF)).map(h=>({id:h.id|0,x:h.x,z:h.z,rs:Array.isArray(h.rs)&&h.rs.length===HN&&h.rs.every(v=>okNum(v,3.5))?h.rs.map(v=>Math.max(.6,v)):null})):null;syncHoles();r.lf=!!s.lf;r.k.noTracks=!!s.hg;r.k.dance=!!s.dn;r.fls=!!s.fls;r.bt=!!s.bt;r.fd=fdOk(s.fd);if(r.seen.gm===undefined)r.seen.gm=maxId(s.gm);
+ r.wv=!!s.wv;r.ih=Array.isArray(s.ih)?s.ih.slice(0,6).filter(h=>h&&okNum(h.x,HALF)&&okNum(h.z,HALF)).map(h=>({id:h.id|0,x:h.x,z:h.z,rs:Array.isArray(h.rs)&&h.rs.length===HN&&h.rs.every(v=>okNum(v,3.5))?h.rs.map(v=>Math.max(.6,v)):null})):null;syncHoles();r.lf=!!s.lf;r.k.noTracks=!!s.hg;r.k.dance=!!s.dn;r.fls=!!s.fls;r.bt=!!s.bt;r.fd=fdOk(s.fd);if(r.seen.ld===undefined)r.seen.ld=maxId(s.ld);
+ for(const e of Array.isArray(s.ld)?s.ld:[])if(e&&+e.id>r.seen.ld){r.seen.ld=+e.id;if(e.to===uid&&S&&started){if(S.load<SLEDMAX){S.load++;saveSoon();pushSoon();ammo()}if(Date.now()>ldGotT){ldGotT=Date.now()+6000;toast(name+' is putting snow on your sled!')}}}
+ if(r.seen.gm===undefined)r.seen.gm=maxId(s.gm);
  for(const e of Array.isArray(s.gm)?s.gm:[])if(e&&+e.id>r.seen.gm){r.seen.gm=+e.id;if(e.to===uid&&Number.isInteger(e.a)&&e.a>0&&e.a<=100000){coins+=e.a;if(started){toast(name+' gave you '+e.a+' coin'+(e.a>1?'s':'')+'!');sfx('pack')}ammo();saveSoon()}}
  if(r.seen.tf===undefined)r.seen.tf=maxId(s.tf);
  for(const e of Array.isArray(s.tf)?s.tf:[])if(e&&+e.id>r.seen.tf&&typeof e.f==='string'&&e.f.length<90){r.seen.tf=+e.id;takenFl.add(e.f);
@@ -894,6 +898,8 @@ function makeSled(ci){const g=new THREE.Group(),m=L(PAL[ci]),dk=L(0x3a3f4a),sh=o
 function showLoad(g,n){g.userData.balls.forEach((b,i)=>b.visible=i<Math.min(15,n))}
 let SLEDMAX=30;
 let onSled=false,sledYaw=0,mySled=null,sledStep=0,S=null,loadT=0,touchLoad=false,svSX=0,svSZ=0;const sv={x:0,z:0};
+const myLd=[];let ldSeq=Math.floor(Date.now()/1000),ldTold=0,ldGotT=0;
+function nearOtherSled(){let best=null,bd=2.4;for(const r of remotes.values()){if(!r.u||!r.sd||!r.sled)continue;const q=r.sled.position,d=Math.hypot(q.x-P.pos.x,q.z-P.pos.z);if(d<bd&&Math.abs(q.y-P.pos.y)<1.5){bd=d;best=r}}return best}
 const nearMySled=()=>!!S&&(onSled||Math.hypot(S.x-P.pos.x,S.z-P.pos.z)<2.4&&Math.abs(S.y-P.pos.y)<1.5);
 const sledReach=()=>!!S&&(onSled||Math.hypot(S.x-P.pos.x,S.z-P.pos.z)<6&&Math.abs(S.y-P.pos.y)<3);
 const snowHave=()=>P.snow+(sledReach()?S.load:0);
@@ -1363,8 +1369,8 @@ function renderHotbar(){if(slot===5&&myGlobe)slot=0;const key=slot+'|'+JSON.stri
  const h=document.createElement('div');h.className='hbHint';const s2=SLOTS[slot];h.textContent=(slot===1?'Click: dig with your '+SHOV[shovOk(shovKind)?shovKind:0].n.toLowerCase():slot===6?'Click: place a '+brickHint().toLowerCase():s2.l)+(s2.r?'   ·   '+s2.r:'')+(slot===1?'   ·   Press 2 again: change shovel':'')+(slot===6?'   ·   Press 7 again: size   ·   R: turn':'');box.appendChild(h);
  if(slot===6){const tb=document.createElement('button');tb.className='slot';tb.textContent='↻ Turn';tb.setAttribute('aria-label','Turn brick');tb.style.padding='2px';tb.onclick=e=>{e.stopPropagation();turnBrick()};box.insertBefore(tb,h)}}
 function readUse(fr){const L=(mouseL||touchUse||tapL)&&!modal&&!fr,R=(mouseR||touchUse2)&&!modal&&!fr,Lp=L&&!prevL,Rp=R&&!prevR;prevL=L&&!tapL;prevR=R;tapL=false;useL=L;
- blasterOn=slot===2&&!!own.b;digHeld=slot===1&&L;buildHeld=slot===1&&R;loadHeld=slot===0&&R&&nearMySled();
- if(slot===0){if(Lp)doThrow();if(Rp&&!nearMySled())nextBall()}
+ blasterOn=slot===2&&!!own.b;digHeld=slot===1&&L;buildHeld=slot===1&&R;loadHeld=slot===0&&R&&(nearMySled()||!!nearOtherSled());
+ if(slot===0){if(Lp)doThrow();if(Rp&&!nearMySled()&&!nearOtherSled())nextBall()}
  if(slot===2&&Lp&&!own.b)toast('Buy the snow blaster at the pavilion shop');
  if(slot===3){if(Lp)plantFlag();if(Rp)toggleWave()}
  if(slot===4&&Lp)placeThrower();
