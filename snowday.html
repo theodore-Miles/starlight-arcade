@@ -467,6 +467,10 @@ const ballGeo=new THREE.SphereGeometry(.11,10,8),ballMat=L(0xffffff);
 function nameTag(n){const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d');
  x.font='800 38px "Baloo 2",system-ui,sans-serif';const fw=x.measureText(n).width;if(fw>236)x.font='800 '+Math.max(18,Math.floor(38*236/fw))+'px "Baloo 2",system-ui,sans-serif';x.textAlign='center';x.lineWidth=8;x.strokeStyle='rgba(23,48,79,.85)';x.strokeText(n,128,46);x.fillStyle='#fff';x.fillText(n,128,46);
  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true}));s.scale.set(1.5,.375,1);s.position.y=2.1;return s}
+const torchBody=new THREE.MeshLambertMaterial({color:0x2b2f3a}),torchRim=new THREE.MeshLambertMaterial({color:0xc9ced6}),torchLens=new THREE.MeshBasicMaterial({color:0xfff6c8});
+function makeTorch(){const g=new THREE.Group();const b=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,.22,10),torchBody);b.position.y=-.05;g.add(b);
+ const h=new THREE.Mesh(new THREE.CylinderGeometry(.072,.05,.08,12),torchRim);h.position.y=-.19;g.add(h);const l=new THREE.Mesh(new THREE.CylinderGeometry(.062,.062,.012,12),torchLens);l.position.y=-.235;g.add(l);
+ const sw=new THREE.Mesh(new THREE.BoxGeometry(.03,.05,.02),new THREE.MeshLambertMaterial({color:0xe5484d}));sw.position.set(0,-.03,-.048);g.add(sw);return g}
 function makeAvatar(name,ci){const k={pos:new THREE.Vector3(),yaw:0,side:1,step:0,walk:0,throwT:0,scoop:false,speed:0,nick:name,ci};
  const grp=new THREE.Group(),sh=m=>{m.castShadow=true;return m},jacket=PAL[ci];
  k.legs=[-1,1].map(s=>{const p=new THREE.Group();p.position.set(s*.11,.5,0);const m=sh(new THREE.Mesh(new THREE.BoxGeometry(.16,.5,.18),L(0x2b3550)));m.position.y=-.25;p.add(m);grp.add(p);return p});
@@ -477,13 +481,14 @@ function makeAvatar(name,ci){const k={pos:new THREE.Vector3(),yaw:0,side:1,step:
  const pom=new THREE.Mesh(new THREE.SphereGeometry(.08,8,6),L(0xffffff));pom.position.y=1.22;up.add(pom);
  const sc=new THREE.Mesh(new THREE.TorusGeometry(.2,.065,8,16),L(PAL[(ci+5)%8]));sc.rotation.x=Math.PI/2;sc.position.y=.72;up.add(sc);
  for(const s of[-1,1]){const e=new THREE.Mesh(new THREE.SphereGeometry(.03,6,4),L(0x111111));e.position.set(s*.08,.95,-.2);up.add(e)}
- const la=sh(new THREE.Mesh(new THREE.BoxGeometry(.11,.48,.11),L(jacket)));la.position.set(-.35,.4,0);la.rotation.z=-.15;up.add(la);
+ const larm=new THREE.Group();larm.position.set(-.35,.62,0);larm.rotation.z=-.15;up.add(larm);const la=sh(new THREE.Mesh(new THREE.BoxGeometry(.11,.48,.11),L(jacket)));la.position.y=-.24;larm.add(la);k.larm=larm;
+ k.fl=makeTorch();k.fl.position.y=-.5;k.fl.visible=false;larm.add(k.fl);
  const arm=new THREE.Group();arm.position.set(.35,.62,0);up.add(arm);const ra=sh(new THREE.Mesh(new THREE.BoxGeometry(.11,.48,.11),L(jacket)));ra.position.y=-.24;arm.add(ra);
  k.hb=new THREE.Mesh(ballGeo,ballMat);k.hb.position.y=-.5;arm.add(k.hb);k.arm=arm;
  k.tag=nameTag(name);grp.add(k.tag);scene.add(grp);k.mesh=grp;return k}
 function pose(k){k.mesh.position.copy(k.pos);k.mesh.scale.y=k.crouch&&!k.sit?.68:1;if(k.sit)k.mesh.position.y-=.28;k.mesh.rotation.y=k.yaw;if(k.dance&&!k.sit){k.mesh.rotation.y+=time*7;k.mesh.position.y+=Math.abs(Math.sin(time*8))*.25}const s=k.speed>.4&&!k.sit?Math.sin(k.walk)*.6:0;
  k.legs[0].rotation.x=k.sit?1.4:s;k.legs[1].rotation.x=k.sit?1.4:-s;k.upper.rotation.x=k.scoop?-.75:0;
- k.arm.rotation.x=k.throwT>0?(k.throwT>.2?-2.4:1.3):k.scoop?.9:-s*.7;k.hb.visible=k.snow>0&&k.throwT<=.2}
+ k.arm.rotation.x=k.throwT>0?(k.throwT>.2?-2.4:1.3):k.scoop?.9:-s*.7;if(k.larm){k.larm.rotation.x=k.flash&&!k.sit?1.45:k.scoop?.9:s*.7;k.fl.visible=!!k.flash}k.hb.visible=k.snow>0&&k.throwT<=.2}
 
 /* ---- me ---- */
 let iceTold=false,crouch=false,touchCrouch=false,third=false,camDist=0,meK=null;const P={ivx:0,ivz:0,pos:new THREE.Vector3(0,0,10),yaw:0,vy:0,snow:3,hits:0,side:1,step:0,onGround:true,cool:0,kx:0,kz:0};
@@ -528,10 +533,10 @@ starGeo.setAttribute('position',new THREE.Float32BufferAttribute(sp3,3));const s
 const stars=new THREE.Points(starGeo,starMat);scene.add(stars);
 const moon=new THREE.Mesh(new THREE.SphereGeometry(14,20,14),new THREE.MeshBasicMaterial({color:0xf4f1de,fog:false,transparent:true,opacity:0}));scene.add(moon);
 const pavLight=new THREE.PointLight(0xffc87a,0,22,1.5);pavLight.position.set(PAVX,3,PAVZ);scene.add(pavLight);
-const flash=new THREE.SpotLight(0xfff4dc,0,85,.62,.35,1);cam.add(flash);flash.position.set(.22,-.25,0);const flashGlow=new THREE.PointLight(0xffeccc,0,9,1.5);cam.add(flashGlow);flashGlow.position.set(0,-.4,-1.2);const flashTarget=new THREE.Object3D();flashTarget.position.set(0,0,-1);cam.add(flashTarget);flash.target=flashTarget;
+const flash=new THREE.SpotLight(0xfff4dc,0,85,.62,.35,1);cam.add(flash);flash.position.set(-.3,-.27,-.75);const fpTorch=makeTorch();fpTorch.rotation.x=Math.PI/2;fpTorch.position.set(-.3,-.27,-.5);fpTorch.visible=false;cam.add(fpTorch);const flashGlow=new THREE.PointLight(0xffeccc,0,9,1.5);cam.add(flashGlow);flashGlow.position.set(0,-.4,-1.2);const flashTarget=new THREE.Object3D();flashTarget.position.set(0,0,-1);cam.add(flashTarget);flash.target=flashTarget;
 function toggleFlash(){if(!playing)return;if(!own.l){toast('Buy a flashlight at the pavilion shop');return}flashOn=!flashOn;toast(flashOn?'Flashlight on':'Flashlight off');pushSoon()}
 function beamFor(k){if(k.beam)return k.beam;const c=new THREE.Mesh(new THREE.ConeGeometry(2,10,18,1,true),new THREE.MeshBasicMaterial({color:0xfff2b0,transparent:true,opacity:.18,depthWrite:false,side:THREE.DoubleSide}));
- c.rotation.x=Math.PI/2;c.position.set(0,1.45,-5);k.mesh.add(c);k.beam=c;return c}
+ c.rotation.x=Math.PI/2;c.position.set(-.35,1.15,-5.4);k.mesh.add(c);k.beam=c;return c}
 function updWeather(dt){const f=daylight(),night=1-f;const bt=blizzardNow()?1:0;bl+=(bt-bl)*Math.min(1,dt*.35);
  if(bt&&!blTold&&started){blTold=true;toast('A blizzard is blowing in! Hard to see, and the wind pushes snowballs');tipT=4}if(!bt)blTold=false;
  if(f<.3&&!nightTold&&started){nightTold=true;toast(own.l?'Night is falling. Your flashlight switches on':'Night is falling! A flashlight from the shop would help');tipT=4}if(f>.6)nightTold=false;
@@ -540,7 +545,7 @@ function updWeather(dt){const f=daylight(),night=1-f;const bt=blizzardNow()?1:0;
  _sky.copy(NIGHTC).lerp(DAYC,f).lerp(BLIZC,bl*Math.max(.35,f));scene.background.copy(_sky);
  scene.fog.color.copy(NIGHTC).lerp(FOGDAY,f).lerp(BLIZC,bl*Math.max(.35,f));scene.fog.near=lerp(45,5,bl);scene.fog.far=lerp(lerp(170,320,f),48,bl);
  starMat.opacity=Math.max(0,night-.3)*(1-bl);moon.material.opacity=starMat.opacity;moon.position.set(cam.position.x-180,200,cam.position.z-260);stars.position.copy(cam.position);
- flashOn=!!own.l&&(f<.45||bl>.5);pavLight.intensity=night*1.6;const fpow=flashOn&&started?Math.max(.55,Math.min(1,night*1.4+bl*.6)):0;flash.intensity=3.6*fpow;flashGlow.intensity=.7*fpow;fmat.size=.16+bl*.12}
+ flashOn=!!own.l&&(f<.45||bl>.5);pavLight.intensity=night*1.6;const fpow=flashOn&&started?Math.max(.55,Math.min(1,night*1.4+bl*.6)):0;flash.intensity=3.6*fpow;flashGlow.intensity=.7*fpow;fpTorch.visible=fpow>0&&!(meK&&meK.mesh.visible);fmat.size=.16+bl*.12}
 /* ---- sled race track ---- */
 let raceOn=false,raceT=0,prevAlong=-99,myBest=+(ls.get('sd-best')||0)||0;const raceRows=new Map();let boardTex=null;
 function bannerTex(txt,col){const c=document.createElement('canvas');c.width=512;c.height=96;const x=c.getContext('2d');x.fillStyle=col;x.fillRect(0,0,512,96);x.fillStyle='#fff';
@@ -802,9 +807,9 @@ function allPlayers(){const list=[{me:true,w:myVote}];if(room)for(const r of rem
 function votes(){const l=allPlayers(),y=l.filter(p=>p.w===winter).length;return{y,n:l.length}}
 function voteUI(){const{y,n}=votes();$('vcount').textContent=y?y+' of '+n+' voted for a new winter':'';
  const vb=$('vbtn');vb.textContent=myVote===winter?'Take back my vote':'Vote for a new winter';vb.classList.toggle('voted',myVote===winter);
- $('vstat').textContent=y+' of '+n+(n===1?' player has':' players have')+' voted yes.'+(n===1?' You are the only one here, so your vote decides.':'');
+ $('vstat').textContent=y+' of '+n+(n===1?' player has':' players have')+' voted yes.'+(n===1?' A new winter needs at least 2 players, so the world can never be wiped by accident when you play alone.':' Everyone here has to vote yes.')+' A new winter erases EVERYTHING in the park for everyone!';
  $('vyes').textContent=myVote===winter?'Take back my vote':'Vote yes'}
-function checkVotes(){voteUI();const{y,n}=votes();if(!started||n<1||y<n||resetFor===winter)return;
+function checkVotes(){voteUI();const{y,n}=votes();if(!started||n<2||y<n||resetFor===winter)return;
  if(db){if(!canSave)return;resetFor=winter;const old=winter,oldCells=[...knownChunks].map(id=>'winters/'+old+'/snow3/'+id),oldPl=[...saved.keys()].map(id=>'winters/'+old+'/players/'+id).concat([...saved.keys()].map(id=>'winters/'+old+'/globes/'+id)).concat([...dbFlags.keys()].map(id=>'winters/'+old+'/flags/'+id)).concat([...dbThrowers.keys()].map(id=>'winters/'+old+'/throwers/'+id)).concat([...new Set([...dbBricks.keys(),uid])].filter(Boolean).map(id=>'winters/'+old+'/bricks/'+id)).concat([...dbSigns.keys()].map(id=>'winters/'+old+'/signs/'+id));
   db.doc('world/state').set({winter:old+1}).then(async()=>{if(winter===old)setWinter(old+1);for(const p of [...oldCells,...oldPl]){try{await db.doc(p).delete()}catch(e){}await new Promise(r=>setTimeout(r,120))}}).catch(e=>{resetFor=0;writeFailed(e)})}
  else{resetFor=winter;setWinter(winter+1)}}
@@ -852,7 +857,7 @@ function applyPeer(p){const s=p.presence||{};let r=remotes.get(p.peer);
  for(const e of Array.isArray(s.tf)?s.tf:[])if(e&&+e.id>r.seen.tf&&typeof e.f==='string'&&e.f.length<90){r.seen.tf=+e.id;takenFl.add(e.f);
   if(e.u===uid){const i=myFlags.findIndex(m=>m.id===e.f);if(i>=0){myFlags.splice(i,1);if(db&&canSave)db.doc('winters/'+winter+'/flags/'+e.f).delete().catch(()=>{});pushSoon();if(started)toast(name+' took your flag!')}}}
  r.fl=Array.isArray(s.fl)?s.fl.slice(0,3).filter(f=>f&&typeof f.id==='string'&&f.id.length<90&&okNum(f.x,HALF)&&okNum(f.z,HALF)&&okNum(f.y,20)).map(f=>({id:f.id,x:f.x,y:f.y,z:f.z,d:fdOk(f.d)})):null;syncFlags();
- for(const e of Array.isArray(s.ch)?s.ch:[])if(e&&+e.id>r.seen.ch){r.seen.ch=+e.id;const t=cleanText(e.t);if(t&&started&&!muted.has(name.toLowerCase())&&Math.hypot(r.k.pos.x-P.pos.x,r.k.pos.z-P.pos.z)<HEAR){showBubble(r.k,t);logChat(name,t)}}
+ for(const e of Array.isArray(s.ch)?s.ch:[])if(e&&+e.id>r.seen.ch){r.seen.ch=+e.id;const t=cleanText(e.t);if(t&&started&&!muted.has(name.toLowerCase())){showBubble(r.k,t);logChat(name,t)}}
  const gl=s.gl;r.gl=gl&&okNum(gl.x,HALF)&&okNum(gl.z,HALF)&&okNum(gl.y,20)?{x:gl.x,y:gl.y,z:gl.z}:null;r.fz=!!s.fz;
  for(const e of Array.isArray(s.cp)?s.cp:[])if(e&&+e.id>r.seen.cp){r.seen.cp=+e.id;if(started&&e.u===uid&&myGlobe)loseAll(name,typeof e.ck==='string'?e.ck:null)}
  syncGlobes();
@@ -1065,7 +1070,7 @@ function loseAll(byName,ck,msg){if(ck){if(handled.has(ck))return;handled.add(ck)
 function updGlobes(dt){for(const G of globes.values()){G.m.rotation.y+=dt*.6;const near=Math.hypot(G.x-cam.position.x,G.z-cam.position.z)<60;G.m.visible=near}
  if(!started||frozenNow())return;for(const [id,G] of globes){if(G.mine||id==='__me')continue;if(Math.hypot(G.x-P.pos.x,G.z-P.pos.z)<1.3&&Math.abs(G.y-P.pos.y)<1.6){capture(G);break}}
  $('frost').style.opacity=frozenNow()?'1':slowNow()?'.45':'0'}
-/* ---- proximity chat: only players close by can hear you ---- */
+/* ---- chat: everyone in the park can read it ---- */
 const CHAT_NEAR=12,HEAR=15;let chSeq=0;const myCh=[],chatLog=[];
 function cleanText(t){return String(t||'').replace(/[\u0000-\u001f\u007f-\u009f­​-‏‪-‮⁠-⁯﻿]/g,'').replace(/\s+/g,' ').trim().slice(0,120)}
 function bubbleTex(text){const c=document.createElement('canvas');c.width=512;c.height=200;const x=c.getContext('2d');x.font='700 34px "Baloo 2",system-ui,sans-serif';
@@ -1079,12 +1084,12 @@ function renderChat(){const box=$('chatLog'),now=Date.now(),rows=chatLog.filter(
  for(const c of rows){const d=document.createElement('div');const b=document.createElement('b');b.textContent=c.who+': ';if(c.who==='Game')b.style.color='#2f8fd8';const sp=document.createElement('span');sp.textContent=c.text;d.append(b,sp);box.appendChild(d)}}
 function playersNear(r){let n=0;for(const q of remotes.values())if(Math.hypot(q.k.pos.x-P.pos.x,q.k.pos.z-P.pos.z)<r&&Math.abs(q.k.pos.y-P.pos.y)<6)n++;return n}
 function openChat(){if(!started)return;modal=true;$('chatBox').classList.remove('hide');if(document.pointerLockElement)document.exitPointerLock();$('chatIn').value='';$('chatIn').focus();
- $('chatIn').placeholder=playersNear(CHAT_NEAR)?'Say something, or type /help':'Nobody is near. Commands like /help still work';}
+ $('chatIn').placeholder=remotes.size?'Say something to everyone, or type /help':'Nobody else is playing. Commands like /help still work';}
 function closeChat(){modal=false;$('chatBox').classList.add('hide');$('chatIn').blur()}
 /* ---- chat commands: type / then a word ---- */
 let danceUntil=0,homeCD=0;const muted=new Set();
 const sys=msg=>logChat('Game',msg);
-function sayNear(msg){myCh.push({id:++chSeq,t:msg});if(myCh.length>4)myCh.shift();logChat('You',msg);if(meK)showBubble(meK,msg);pushSoon();if(!playersNear(CHAT_NEAR))sys('(Nobody is close enough to hear you)')}
+function sayNear(msg){myCh.push({id:++chSeq,t:msg});if(myCh.length>4)myCh.shift();logChat('You',msg);if(meK)showBubble(meK,msg);pushSoon();if(!remotes.size)sys('(Nobody else is playing right now)')}
 function runCmd(t){const parts=t.slice(1).trim().split(' '),c=(parts.shift()||'').toLowerCase(),arg=parts.join(' ').trim();
  if(c==='give'){const amt=+parts[parts.length-1],nm=parts.slice(0,-1).join(' ').toLowerCase();const r=[...remotes.values()].find(r=>r.k&&r.k.nick.toLowerCase()===nm);if(!nm||!Number.isFinite(amt)){sys('Type /give, a name and how many coins, like /give Sam 5');return}if(!r){sys('Nobody called '+nm+' is playing right now');return}giveCoins(r,amt);return}
  if(c==='help'||c===''){sys('Commands: /give (name) (coins)  /players  /time  /where  /dance  /me (action)  /roll  /flip  /unstuck  /home  /mute (name)  /unmute (name)  /rename (name)  /camera  /clear');return}
@@ -1106,7 +1111,7 @@ function runCmd(t){const parts=t.slice(1).trim().split(' '),c=(parts.shift()||''
  if(c==='clear'){chatLog.length=0;renderChat();return}
  sys('I do not know /'+c+'. Type /help to see the commands')}
 $('chatBox').addEventListener('submit',e=>{e.preventDefault();const t=cleanText($('chatIn').value);closeChat();if(!t)return;if(t[0]==='/'){runCmd(t);return}
- if(!playersNear(CHAT_NEAR)){toast('Nobody is close enough to hear you. Walk up to a player to chat');return}
+ if(!remotes.size)toast('Nobody else is playing right now, but your message is sent');
  myCh.push({id:++chSeq,t});if(myCh.length>4)myCh.shift();logChat('You',t);if(meK)showBubble(meK,t);pushSoon()});
 $('chatIn').addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();closeChat()}});
 
@@ -1414,7 +1419,7 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
  if(playing)player(dt);
  for(const r of remotes.values()){const k=r.k,ox=k.pos.x,oz=k.pos.z;if(r.tx!==undefined){const far=Math.hypot(r.tx-k.pos.x,r.tz-k.pos.z)>8,a=far?1:Math.min(1,dt*10);
    k.pos.x+=(r.tx-k.pos.x)*a;k.pos.z+=(r.tz-k.pos.z)*a;k.pos.y+=(r.ty-k.pos.y)*a;if(r.tyaw!==undefined)k.yaw+=angTo(k.yaw,r.tyaw)*a}
-  const d=Math.hypot(k.pos.x-ox,k.pos.z-oz);k.speed=d/dt;k.walk+=d*3.2;k.step+=d;if(k.step>.55){k.step=0;if(k.pos.y>-.4)foot(k);sfx('step',k.pos)}k.throwT-=dt;r.vx=(k.pos.x-ox)/dt;r.vz=(k.pos.z-oz)/dt;k.sit=r.sl||r.lf;if(r.fls||k.beam)beamFor(k).visible=!!r.fls;if(r.bt||k.btag)tagFor(k).visible=!!r.bt;if(r.fz&&!k.ice){k.ice=new THREE.Mesh(new THREE.BoxGeometry(.9,1.9,.9),new THREE.MeshPhongMaterial({color:0xbfe6ff,transparent:true,opacity:.45,shininess:90,depthWrite:false}));k.ice.position.y=.95;k.mesh.add(k.ice)}if(k.ice)k.ice.visible=r.fz;
+  const d=Math.hypot(k.pos.x-ox,k.pos.z-oz);k.speed=d/dt;k.walk+=d*3.2;k.step+=d;if(k.step>.55){k.step=0;if(k.pos.y>-.4)foot(k);sfx('step',k.pos)}k.throwT-=dt;r.vx=(k.pos.x-ox)/dt;r.vz=(k.pos.z-oz)/dt;k.sit=r.sl||r.lf;k.flash=!!r.fls;if(r.fls||k.beam)beamFor(k).visible=!!r.fls;if(r.bt||k.btag)tagFor(k).visible=!!r.bt;if(r.fz&&!k.ice){k.ice=new THREE.Mesh(new THREE.BoxGeometry(.9,1.9,.9),new THREE.MeshPhongMaterial({color:0xbfe6ff,transparent:true,opacity:.45,shininess:90,depthWrite:false}));k.ice.position.y=.95;k.mesh.add(k.ice)}if(k.ice)k.ice.visible=r.fz;
   if(r.sd){if(!r.sled)r.sled=makeSled(k.ci);const g=r.sled,gx=g.position.x,gz=g.position.z,tx=r.sl?k.pos.x:r.sd.x,ty=r.sl?k.pos.y:r.sd.y,tz=r.sl?k.pos.z:r.sd.z,fa=!g.visible||Math.hypot(tx-gx,tz-gz)>8?1:Math.min(1,dt*10);
    g.visible=true;g.position.set(gx+(tx-gx)*fa,g.position.y+(ty-g.position.y)*fa,gz+(tz-gz)*fa);g.rotation.y+=angTo(g.rotation.y,r.sd.a)*fa;r.svx=(g.position.x-gx)/dt;r.svz=(g.position.z-gz)/dt;showLoad(g,r.sd.l)}
   else if(r.sled)r.sled.visible=false;pose(k)}
@@ -1433,7 +1438,7 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
   if(third){const bk=new THREE.Vector3(0,0,1).applyQuaternion(cam.quaternion),hy=eye+.35;let dist=4.2;for(let t=.3;t<=4.2;t+=.1)if(solidAll(P.pos.x+bk.x*t,hy+bk.y*t,P.pos.z+bk.z*t)){dist=Math.max(.3,t-.35);break}
    camDist=dist;cam.position.set(P.pos.x+bk.x*dist,hy+bk.y*dist,P.pos.z+bk.z*dist)}else{camDist=0;cam.position.set(P.pos.x,eye,P.pos.z)}
   if(meK){meK.mesh.visible=third;if(third){const d=Math.hypot(P.pos.x-meK.pos.x,P.pos.z-meK.pos.z);meK.speed=d/dt;meK.walk+=d*3.2;meK.pos.copy(P.pos);meK.yaw=onSled?sledYaw:yaw;
-   meK.sit=onSled;meK.dance=Date.now()<danceUntil;if(myBounty>0||meK.btag)tagFor(meK).visible=myBounty>0;meK.crouch=crouch;meK.scoop=scoopT>0;meK.snow=P.snow;meK.throwT-=dt;pose(meK)}}}
+   meK.sit=onSled;meK.dance=Date.now()<danceUntil;meK.flash=flashOn&&started;if(myBounty>0||meK.btag)tagFor(meK).visible=myBounty>0;meK.crouch=crouch;meK.scoop=scoopT>0;meK.snow=P.snow;meK.throwT-=dt;pose(meK)}}}
  else{const a=time*.08;cam.position.set(Math.sin(a)*34,14,BZ*.5+Math.cos(a)*34);cam.lookAt(0,0,BZ*.6)}
  sun.position.set(cam.position.x+30,24,cam.position.z+16);sun.target.position.set(cam.position.x,0,cam.position.z);
  renderer.render(scene,cam)}
