@@ -1308,7 +1308,8 @@ function tagFor(k){if(k.btag)return k.btag;const sp=new THREE.Sprite(new THREE.S
 function setBounty(n){myBounty=n;try{localStorage.setItem('sd-bty',n)}catch(e){}const el=$('btyPill');el.textContent=n>0?'$ BOUNTY on you! '+n+' more hit'+(n>1?'s':'')+' and you go back to the start':'';el.style.display=n>0?'block':'none';pushSoon()}
 function bountyHitOnMe(){if(myBounty<=0)return;setBounty(myBounty-1);if(myBounty>0)return;
  if(onSled)onSled=false;P.pos.set((Math.random()-.5)*10,0,-6+Math.random()*8);P.pos.y=floorAt(P.pos.x,P.pos.z,7.2);P.vy=0;P.ivx=P.ivz=0;P.kx=P.kz=0;
- puff(new THREE.Vector3(P.pos.x,P.pos.y+1,P.pos.z),18);toast('You got hit '+BTY_HITS+' times! Back to the start, and your bounty is gone');pushSoon()}
+ myGlobe=null;if(db&&canSave)db.doc('winters/'+winter+'/globes/'+uid).set({u:uid,placed:false,cap:0}).catch(()=>{});syncGlobes();slot=5;hbKey='';renderHotbar();saveSoon();
+ puff(new THREE.Vector3(P.pos.x,P.pos.y+1,P.pos.z),18);toast('You got hit '+BTY_HITS+' times and lost your snow globe! Your bounty is gone. Hide a new globe (item 6)');pushSoon()}
 function bountyHitOther(r){const now=Date.now();if(now<btyHitT)return;btyHitT=now+150;coins+=BTY_COINS;toast('You hit '+r.k.nick+"'s bounty! +"+BTY_COINS+' coins');ammo();saveSoon()}
 function updSnowman(dt){snowman.rotation.z*=Math.max(0,1-dt*6);smT2=(smT2||0)-dt;if(smT2<=0){smT2=.5;const y=floorAt(SMX,SMZ,smY+3);if(Math.abs(y-smY)>.02){smY=y;snowman.position.y=y}}}
 var smT2=0;
