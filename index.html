@@ -591,7 +591,7 @@ function setLabel(s,text){if(s.userData.text===text)return;s.userData.text=text;
 
 // ---------- avatars ----------
 function makeAvatar(color,name){
-  const g=new THREE.Group();const mat=std(color,{roughness:.45});
+  const g0=new THREE.Group(),g=new THREE.Group();g0.add(g);const mat=std(color,{roughness:.45});
   const body=new THREE.Mesh(new THREE.CylinderGeometry(.38,.48,.95,18),mat);body.position.y=.85;body.castShadow=true;g.add(body);
   const head=new THREE.Mesh(new THREE.SphereGeometry(.4,22,16),mat);head.position.y=1.62;head.castShadow=true;g.add(head);
   const white=std(0xffffff,{roughness:.3}),black=new THREE.MeshBasicMaterial({color:0x111111});
@@ -600,13 +600,41 @@ function makeAvatar(color,name){
   const legMat=std(0x333344);const legs=[],arms=[];
   for(const sx of [-.2,.2]){const pv=new THREE.Group();pv.position.set(sx,.42,0);const l=new THREE.Mesh(new THREE.BoxGeometry(.2,.42,.22),legMat);l.position.y=-.21;l.castShadow=true;pv.add(l);g.add(pv);legs.push(pv);}
   for(const sx of [-.52,.52]){const pv=new THREE.Group();pv.position.set(sx,1.2,0);const a=new THREE.Mesh(new THREE.BoxGeometry(.16,.52,.16),mat);a.position.y=-.26;a.castShadow=true;pv.add(a);g.add(pv);arms.push(pv);}
-  const label=makeLabel(name);label.position.y=2.45;g.add(label);
-  const bubble=makeLabel('','#222','rgba(255,255,255,.95)',1.35);bubble.position.y=3.15;bubble.visible=false;g.add(bubble);
-  g.userData={mat,legs,arms,label,bubble,phase:0};
-  scene.add(g);return g;
+  const label=makeLabel(name);label.position.y=2.45;g0.add(label);
+  const bubble=makeLabel('','#222','rgba(255,255,255,.95)',1.35);bubble.position.y=3.15;bubble.visible=false;g0.add(bubble);
+  g0.userData={mat,legs,arms,label,bubble,phase:0,rig:g};
+  scene.add(g0);return g0;
 }
 function animAvatar(a,moving,dt){const u=a.userData;if(moving)u.phase+=dt*11;else u.phase*=.85;
-  const s=Math.sin(u.phase)*.65;u.legs[0].rotation.x=s;u.legs[1].rotation.x=-s;u.arms[0].rotation.x=-s;u.arms[1].rotation.x=s;}
+  const s=Math.sin(u.phase)*.65;u.legs[0].rotation.x=s;u.legs[1].rotation.x=-s;u.arms[0].rotation.x=-s;u.arms[1].rotation.x=s;
+  const r=u.rig;r.position.set(0,0,0);r.rotation.set(0,0,0);for(const l of [...u.arms,...u.legs])l.rotation.z=0;
+  // 🎵 when the jukebox plays, anyone standing still dances to the music, going through all the moves
+  if(typeof EMOTES!=='undefined'&&typeof JUKE!=='undefined'){
+    const music=JUKE.song>=0&&u.canDance;
+    if(music&&!moving){u.idle=(u.idle||0)+dt;
+      if(u.idle>1.2&&(!u.em||u.em.auto)){
+        // everyone dances the SAME move at the SAME time, on the beat of the song (it switches every 8 beats)
+        const sg=SONGS[JUKE.song],beat=Math.max(0,(Date.now()-JUKE.t)/1000)*sg.bpm/60,D=EMOTES.filter(E=>E.id!=='sit'),slot=Math.floor(beat/8);
+        u.em={k:EMOTES.indexOf(D[slot%D.length]),auto:true,slot,bp:beat-slot*8,bpm:sg.bpm,t:0};}}
+    else{u.idle=0;if(u.em&&u.em.auto)u.em=null;}}
+  const em=u.em;if(!em||typeof EMOTES==='undefined')return;const E=EMOTES[em.k];if(!E){u.em=null;return;}
+  let t=(performance.now()-em.t)/1000;if(!em.auto&&t*1000>E.d){u.em=null;return;}
+  if(em.auto){const bp=em.bp,PI2=Math.PI*2,sec=bp*60/em.bpm;   // turn "beats into this move" into the move's own timing, so every bounce lands on a beat
+    t={wave:bp*PI2/12,dance:bp*PI2/8,hand:sec,jump:bp*Math.PI/6,clap:bp*Math.PI/14,spin:bp*Math.PI/12,flex:bp*Math.PI/5,bow:(bp%4)/4*2.4,floss:bp*PI2/9}[E.id];if(t===undefined)t=sec;}
+  const A=u.arms,L=u.legs,sn=Math.sin;
+  switch(E.id){
+    case 'wave':A[1].rotation.x=0;A[1].rotation.z=2.6+sn(t*12)*.4;break;
+    case 'dance':r.position.y=Math.abs(sn(t*8))*.15;r.rotation.y=sn(t*4)*.6;A[0].rotation.z=-(1.6+sn(t*8)*.8);A[1].rotation.z=1.6-sn(t*8)*.8;A[0].rotation.x=A[1].rotation.x=0;L[0].rotation.x=sn(t*8)*.5;L[1].rotation.x=-sn(t*8)*.5;break;
+    case 'hand':{const k=Math.min(1,t*2.5);r.rotation.z=Math.PI*k;r.position.y=2.1*k+sn(t*3)*.03;A[0].rotation.x=A[1].rotation.x=0;A[0].rotation.z=-3*k;A[1].rotation.z=3*k;L[0].rotation.z=-.35*k+sn(t*4)*.1;L[1].rotation.z=.35*k-sn(t*4)*.1;L[0].rotation.x=L[1].rotation.x=0;break;}
+    case 'jump':r.position.y=Math.abs(sn(t*6))*.7;A[0].rotation.x=A[1].rotation.x=0;A[0].rotation.z=-2.8;A[1].rotation.z=2.8;break;
+    case 'clap':A[0].rotation.x=A[1].rotation.x=-1.4;A[0].rotation.z=-(.15+Math.abs(sn(t*14))*.4);A[1].rotation.z=.15+Math.abs(sn(t*14))*.4;break;
+    case 'spin':r.rotation.y=t*12;A[0].rotation.x=A[1].rotation.x=0;A[0].rotation.z=-1.5;A[1].rotation.z=1.5;break;
+    case 'flex':r.position.y=Math.abs(sn(t*5))*.05;A[0].rotation.x=A[1].rotation.x=0;A[0].rotation.z=-(1.5+sn(t*10)*.15);A[1].rotation.z=1.5+sn(t*10)*.15;break;
+    case 'bow':r.rotation.x=.9*sn(Math.min(1,t*2)*Math.PI/2)*(t>1.8?Math.max(0,1-(t-1.8)*2):1);A[0].rotation.x=A[1].rotation.x=-.3;break;
+    case 'sit':r.position.y=-.38;L[0].rotation.x=L[1].rotation.x=-1.5;A[0].rotation.x=A[1].rotation.x=-.4;break;
+    case 'floss':{const w=sn(t*9);r.rotation.z=w*.12;A[0].rotation.x=A[1].rotation.x=w*.5;A[0].rotation.z=-.3;A[1].rotation.z=.3;r.position.x=w*.08;break;}
+  }
+}
 
 // ---------- portals ----------
 const portals=[];
@@ -1184,6 +1212,7 @@ function groundAt(x,z){let gy=0,b=false;if(level!==0)return{gy,b};
     const on=c.r!==undefined?Math.hypot(x-c.x,z-c.z)<c.r+.15:(Math.abs(x-c.x)<c.hw+.2&&Math.abs(z-c.z)<c.hd+.2);
     if(on&&c.top<=me.y+.31&&c.top>gy){gy=c.top;b=c.bouncy||0;}}
   return{gy,b};}
+function roomCeil(){return me.z<-40?4.2:me.z>11.6&&me.x>-17?2.2:inSecret(me.x,me.z)?3.7:me.x>16.2?(me.z>1?3.95:3.2):5.35;}
 function blocked(x,z,small){
   const tiny=small||mySize()<1,R=tiny?.2:.45;   // tiny players have a smaller hit box
   if(level===0&&me.z<-40){if(x<-6+R||x>6-R||z<-66+R||z>-54-R)return true;}   // inside the CODE CAVE
@@ -1266,20 +1295,26 @@ function updateWorld(dt){
   const len=Math.hypot(dx,dz);
   if(len){dx/=len;dz/=len;const nx=me.x+dx*sp,nz=me.z+dz*sp;
     const stuck=blocked(me.x,me.z);   // e.g. you grew back to normal size inside something: let you walk out
-    if(!blocked(nx,me.z,stuck))me.x=nx;if(!blocked(me.x,nz,stuck))me.z=nz;me.bob+=dt*(run?14:10);}
+    if(!blocked(nx,me.z,stuck))me.x=nx;if(!blocked(me.x,nz,stuck))me.z=nz;me.bob+=dt*(run?14:10);
+    // walk into a sleeping (AFK) player to push them along
+    if(typeof bumpAfk==='function')bumpAfk(dx,dz,run);}
   me.moving=!!len;
   me.push=0;
   if(level===0&&me.y<.5&&len&&Math.abs(me.x+15.5)<1.25){const rel=me.z-pushArc.col.z;
     if(rel>.9&&rel<1.45&&dz<-.5)me.push=-1;else if(rel<-.9&&rel>-1.45&&dz>.5)me.push=1;}
-  const gr=groundAt(me.x,me.z),onG=me.y<=gr.gy+.001;
-  if(P.has('Space')&&onG&&!me.crouch){me.vy=gr.b>1?14:gr.b?10.5:(performance.now()<Math.max(me.jumpUntil||0,me.rocketUntil||0)?11:7.5);if(gr.b===1&&!me.boinged){me.boinged=1;toast('🛋️ Boing! Bouncy couch!');}if(gr.b>1)toast('🤸 BOING!!');}
+  const gr=groundAt(me.x,me.z),onG=performance.now()<(me.revUntil||0)?(level===0&&me.y>=roomCeil()-.05):me.y<=gr.gy+.001;
+  const rev=performance.now()<(me.revUntil||0);
+  if(P.has('Space')&&onG&&!me.crouch){me.vy=rev?-7.5:(gr.b>1?14:gr.b?10.5:(performance.now()<Math.max(me.jumpUntil||0,me.rocketUntil||0)?11:7.5));if(rev){}else if(gr.b===1&&!me.boinged){me.boinged=1;toast('🛋️ Boing! Bouncy couch!');}if(gr.b>1)toast('🤸 BOING!!');}
   if(performance.now()<(me.jetUntil||0)&&K.Space&&!me.crouch)me.vy=Math.min(me.vy+50*dt,5);   // jetpack juice: hold Space to fly
+  if(rev){   // REVERSE GRAVITY: you fall UP and stand on the ceiling
+    const cf=level===0?roomCeil()-.02:14;me.vy+=22*dt;me.y+=me.vy*dt;if(me.y>=cf){me.y=cf;me.vy=0;}me.onGround=me.y>=cf-.001;}
+  else{
   me.vy-=(performance.now()<(me.floatUntil||0)?8:22)*dt;me.y+=me.vy*dt;if(me.y<=gr.gy){me.y=gr.gy;me.vy=0;}
-  me.onGround=me.y<=gr.gy+.001;
+  me.onGround=me.y<=gr.gy+.001;}
   // head reaches the ceiling: go up into a vent if you're under one, otherwise bonk
-  {const hh=1.75*Math.min(1,mySize()),ceil=me.z<-40?4.2:me.z>11.6&&me.x>-17?2.2:inSecret(me.x,me.z)?3.7:5.35;if(level===0&&me.y+hh>ceil){me.y=ceil-hh;if(me.vy>0)me.vy=0;}}
-  if(level===0&&me.x>16.2&&me.y+1.75>(me.z>1?3.95:3.2)){me.y=(me.z>1?3.95:3.2)-1.75;if(me.vy>0)me.vy=0;}
-  if(level===0&&Math.abs(me.x)<1.6&&Math.abs(me.z)<.55&&me.y<3.6&&me.y+1.75>3.55){me.y=3.55-1.75;if(me.vy>0)me.vy=0;}
+  if(!rev){const hh=1.75*Math.min(1,mySize()),ceil=me.z<-40?4.2:me.z>11.6&&me.x>-17?2.2:inSecret(me.x,me.z)?3.7:5.35;if(level===0&&me.y+hh>ceil){me.y=ceil-hh;if(me.vy>0)me.vy=0;}}
+  if(!rev&&level===0&&me.x>16.2&&me.y+1.75>(me.z>1?3.95:3.2)){me.y=(me.z>1?3.95:3.2)-1.75;if(me.vy>0)me.vy=0;}
+  if(!rev&&level===0&&Math.abs(me.x)<1.6&&Math.abs(me.z)<.55&&me.y<3.6&&me.y+1.75>3.55){me.y=3.55-1.75;if(me.vy>0)me.vy=0;}
   // stars
   if(level>0)for(let i=starMeshes.length-1;i>=0;i--){const s=starMeshes[i];
     if(Math.hypot(s.position.x-me.x,s.position.z-me.z)<1.1&&me.y<2.2){sky.remove(s);starMeshes.splice(i,1);me.stars++;
@@ -1298,6 +1333,9 @@ function updateWorld(dt){
    else if(me.holding!=null)near={verb:'Put the '+PLANTS[me.holding].name+' down '+PLANTS[me.holding].icon,act:dropPlant};}
   if(level===0&&me.hHeld!=null&&me.holding==null&&!(me.hDrinkT>0)&&typeof HSODAS!=='undefined'){const sd=HSODAS[me.hHeld];near={verb:'Put the '+sd.name+' down '+sd.emo,act:dropHSoda};}
   else if(level===0&&me.hHeld==null&&me.holding==null&&typeof HSODAS!=='undefined'){const dc=nearHDrop(facing);if(dc){const sd=HSODAS[dc.k];near={verb:'Pick up the '+sd.name+' '+sd.emo,act:()=>grabHDrop(dc)};}}
+  {const ap=nearAfkPeer(facing);if(ap&&me.hHeld==null){near={verb:'Push '+(ap.e.nm||'the sleeping player')+' 👐 · N note 📝 · L chalk ✏️ · X make them move 🕺',act:()=>shovePeer(ap)};
+     if(P.has("KeyN"))openAfkNote(ap);if(P.has('KeyL')){drawChalk(ap);P.delete('KeyL');}}}
+  if(P.has('KeyL')&&level===0&&!game&&!chatting)toggleChalk();
   {const lk=drawerLook();if(lk)near=lk;}
   if(near){promptEl.innerHTML='<kbd>E</kbd><kbd>🖱 click</kbd>';promptEl.append(near.verb);promptEl.style.display='block';}else promptEl.style.display='none';
   if(near&&(anyPress('KeyE','Enter')||clickUse)){clickUse=false;promptEl.style.display='none';near.act();}
@@ -1320,15 +1358,15 @@ function updateCamera(dt){
   const tp=thirdPerson&&!me.inVent;
   if(tp){
     // third person: camera floats behind you
-    const tx=me.x,ty=me.y+me.eye*.85,tz=me.z;
-    let cx=tx-fx*4.2,cy=ty-fy*4.2+.7,cz=tz-fz*4.2;
+    const RV=performance.now()<(me.revUntil||0),tx=me.x,ty=RV?me.y-me.eye*.85:me.y+me.eye*.85,tz=me.z;
+    let cx=tx-fx*4.2,cy=ty-fy*4.2+(RV?-.7:.7),cz=tz-fz*4.2;
     if(level===0){if(me.z<-40){cx=clamp(cx,-5.7,5.7);cz=clamp(cz,-65.7,-54.3);cy=clamp(cy,.3,3.9);}else if(me.x<-16.8){if(inSecret(me.x,me.z)){cx=clamp(cx,-25.6,-24.4);cz=me.z>0?clamp(cz,7.3,8.7):clamp(cz,-8.7,-7.3);}else{cx=clamp(cx,-32.7,-17.3);cz=clamp(cz,-6.7,6.7);}cy=clamp(cy,.3,5.1);}else if(me.z>11.6){cx=clamp(cx,6.4,7.2);cz=clamp(cz,11.8,13.2);cy=clamp(cy,.3,2.1);}else if(me.x>16.3&&me.z>1){cx=clamp(cx,16.7,24.7);cz=clamp(cz,2.8,10.9);cy=clamp(cy,.3,3.8);}else if(me.x>16.3){cx=clamp(cx,16.7,19.3);cz=clamp(cz,-4.8,-1.2);cy=clamp(cy,.3,3.05);}else{cx=clamp(cx,-15.8,15.8);cz=clamp(cz,-10.8,10.8);cy=clamp(cy,.3,5.2);}}else cy=Math.max(cy,.3);
     camPos.set(cx,cy,cz);camLook.set(tx+fx*3,ty+fy*3,tz+fz*3);
   }else{
-    camPos.set(me.x,me.y+me.eye+bob,me.z);
+    camPos.set(me.x,performance.now()<(me.revUntil||0)?me.y-me.eye-bob:me.y+me.eye+bob,me.z);
     camLook.set(camPos.x+fx,camPos.y+fy,camPos.z+fz);
   }
-  camera.position.copy(camPos);camera.lookAt(camLook);
+  camera.position.copy(camPos);camera.lookAt(camLook);if(performance.now()<(me.revUntil||0))camera.rotateZ(Math.PI);
   hand.visible=!tp;
   if(meAv.userData.shown!==tp){meAv.userData.shown=tp;setMeVisible(tp);}
   meAv.scale.y=(me.inVent||me.crouch)?.5:1;
@@ -1352,7 +1390,7 @@ let lastSent='',lastSendT=0,beat=0;
 function sendPresence(force){
   if(!room)return;const now=performance.now();
   if(!force&&now-lastSendT<70)return;
-  const p={x:+me.x.toFixed(2),y:+me.y.toFixed(2),z:+me.z.toFixed(2),ry:+me.ry.toFixed(2),lv:level,c:me.color,mv:me.moving?1:0,v:me.inVent?1:0,cr:me.crouch?1:0,st:me.stars,say:me.say,sayAt:me.sayAt,pu:me.push||0,hp:me.holding??-1,pb:(game&&game.isPool)?game.balls().map(b=>[Math.round(b.x),Math.round(b.y),b.ci|0]):null,pp:PLANTS.map(p=>[+p.x.toFixed(2),+p.z.toFixed(2),p.t,+p.y.toFixed(2)]),lt:[lights.on?1:0,lights.t],cl:[closet.open?1:0,closet.t],dw:[DRAWERS.reduce((m,d,i)=>m|(d.open?1<<i:0),0),drawerT],bb:[bbState.open?1:0,bbState.t],hid:me.hiding||'',sf:[safe.open?1:0,safe.t],sp:me.spraying?1:0,hb:me.lastHit,dr:me.lastDart,ds:me.dartPts,nm:me.name||'',wh:me.lastWhisper||null,pg:(game&&game.isPool)?game.pg():null,tv:me.tv||null,gv:me.lastGive||null,gs:me.lastSoda||null,hk:me.lastHackSend||null,tp:me.tpAt||0,hc:me.hHeld==null?-1:me.hHeld,bx:me.bx||null,hd:me.hDrops.map(d=>[d.id,d.x,d.z,d.y,d.k]),hg:me.hGrab||null,fx:[performance.now()<(me.rainbowUntil||0)?1:0,performance.now()<(me.ghostUntil||0)?1:0,+mySize().toFixed(2)],sc:me.score,th:me.lastThrow,az:pushArc.synced?+pushArc.z.toFixed(3):null,vm:[VEND.open?1:0,VEND.t],sr:[STORE.open?1:0,STORE.t],sd:[SECRETS[0].open?1:0,SECRETS[1].open?1:0,secretsT],ah:(game&&game.isHockey)?game.net():null,jb:[JUKE.song,JUKE.t],vo:VOICE.on?1:0,vg:VOICE.gen,rt:VOICE.out,k:beat};
+  const p={x:+me.x.toFixed(2),y:+me.y.toFixed(2),z:+me.z.toFixed(2),ry:+me.ry.toFixed(2),lv:level,c:me.color,mv:me.moving?1:0,v:me.inVent?1:0,cr:me.crouch?1:0,st:me.stars,say:me.say,sayAt:me.sayAt,pu:me.push||0,hp:me.holding??-1,pb:(game&&game.isPool)?game.balls().map(b=>[Math.round(b.x),Math.round(b.y),b.ci|0]):null,pp:PLANTS.map(p=>[+p.x.toFixed(2),+p.z.toFixed(2),p.t,+p.y.toFixed(2)]),lt:[lights.on?1:0,lights.t],cl:[closet.open?1:0,closet.t],dw:[DRAWERS.reduce((m,d,i)=>m|(d.open?1<<i:0),0),drawerT],bb:[bbState.open?1:0,bbState.t],hid:me.hiding||'',sf:[safe.open?1:0,safe.t],sp:me.spraying?1:0,hb:me.lastHit,dr:me.lastDart,ds:me.dartPts,nm:me.name||'',wh:me.lastWhisper||null,pg:(game&&game.isPool)?game.pg():null,tv:me.tv||null,gv:me.lastGive||null,gs:me.lastSoda||null,hk:me.lastHackSend||null,tp:me.tpAt||0,bv:BUILD_ID,hc:me.hHeld==null?-1:me.hHeld,bx:me.bx||null,hd:me.hDrops.map(d=>[d.id,d.x,d.z,d.y,d.k]),hg:me.hGrab||null,fx:[performance.now()<(me.rainbowUntil||0)?1:0,performance.now()<(me.ghostUntil||0)?1:0,+mySize().toFixed(2),performance.now()<(me.revUntil||0)?1:0],afk:me.afk?(me.afkAt||1):0,er:me.eraseSend||null,em:me.emote||null,pe:me.puppet||null,ck:me.chalk,nt:(me.afkNotes||[]).map(n=>[n[0],n[1]]),sv:me.shoveSend||null,ns:me.noteSend||null,sc:me.score,th:me.lastThrow,az:pushArc.synced?+pushArc.z.toFixed(3):null,vm:[VEND.open?1:0,VEND.t],sr:[STORE.open?1:0,STORE.t],sd:[SECRETS[0].open?1:0,SECRETS[1].open?1:0,secretsT],ah:(game&&game.isHockey)?game.net():null,jb:[JUKE.song,JUKE.t],vo:VOICE.on?1:0,vg:VOICE.gen,rt:VOICE.out,k:beat};
   const s=JSON.stringify(p);if(s===lastSent)return;lastSent=s;lastSendT=now;
   room.presence(p).catch(()=>{});
 }
@@ -1432,13 +1470,34 @@ function upsertPeer(p){
     if(b.s&&typeof b.s==='object'){const q=b.s;o.s={r:Number.isInteger(q.r)?q.r:0,st:['wait','play','over'].includes(q.st)?q.st:'wait',t:clamp(num(q.t,0),0,999),sc:Math.max(0,Math.floor(num(q.sc,0))),
       b:Array.isArray(q.b)?q.b.slice(0,24).filter(x=>Array.isArray(x)&&x.length===5&&x.every(v=>typeof v==='number'&&isFinite(v))).map(x=>[x[0]|0,x[1],x[2],clamp(x[3]|0,0,3),x[4]|0]):[]};}
     e.bx=o;}
+  if(typeof pr.bv==='number'&&pr.bv>BUILD_ID&&pr.bv<BUILD_ID+31536e6)showUpdate();
+  if(Array.isArray(pr.er)&&pr.er.length===3&&pr.er.every(v=>typeof v==='number'&&isFinite(v))){
+    if(e.erT===undefined)e.erT=pr.er[2];else if(pr.er[2]!==e.erT){e.erT=pr.er[2];gotErase(pr.er[0],pr.er[1]);}}
+  else if(e.erT===undefined)e.erT=0;
+  e.afk=typeof pr.afk==='number'&&pr.afk>0;if(e.afk&&!e.afkSince)e.afkSince=Date.now();if(!e.afk)e.afkSince=0;
+  e.ck=Array.isArray(pr.ck)?pr.ck.slice(0,6).filter(c=>Array.isArray(c)&&c.length===4&&c.every(v=>typeof v==='number'&&isFinite(v))).map(c=>[clamp(c[0],-40,30),clamp(c[1],-70,40),c[2],c[3]]):[];
+  if(Array.isArray(pr.em)&&pr.em.length===2&&Number.isInteger(pr.em[0])&&pr.em[0]>=0&&pr.em[0]<EMOTES.length&&typeof pr.em[1]==='number'){
+    if(e.emT===undefined)e.emT=pr.em[1];else if(pr.em[1]!==e.emT){e.emT=pr.em[1];if(e.av)e.av.userData.em={k:pr.em[0],t:performance.now()};}}
+  else if(e.emT===undefined)e.emT=0;
+  if(Array.isArray(pr.pe)&&pr.pe.length===3&&typeof pr.pe[0]==='string'&&Number.isInteger(pr.pe[1])&&pr.pe[1]>=0&&pr.pe[1]<EMOTES.length&&typeof pr.pe[2]==='number'){
+    if(e.peT===undefined)e.peT=pr.pe[2];else if(pr.pe[2]!==e.peT){e.peT=pr.pe[2];
+      if(myPeer&&pr.pe[0]===myPeer&&me.afk){me.emote=[pr.pe[1],Date.now()];meAv.userData.em={k:pr.pe[1],t:performance.now()};me.afkPushes.push((e.nm||'Someone')+' (made you '+EMOTES[pr.pe[1]].n.toLowerCase()+')');sendPresence(true);}}}
+  else if(e.peT===undefined)e.peT=0;
+  e.nt=Array.isArray(pr.nt)?pr.nt.slice(0,5).filter(n=>Array.isArray(n)&&typeof n[0]==='string'):[];
+  for(const [key,fn] of [['sv','svT'],['ns','nsT']]){const v=pr[key];
+    if(Array.isArray(v)&&typeof v[0]==='string'&&typeof v[v.length-1]==='number'){
+      if(e[fn]===undefined)e[fn]=v[v.length-1];
+      else if(v[v.length-1]!==e[fn]){e[fn]=v[v.length-1];if(myPeer&&v[0]===myPeer){const who=e.nm||names.get(e.by)||'Someone';
+        if(key==='sv'&&v.length===4)gotShove(clamp(num(v[1],0),-2,2),clamp(num(v[2],0),-2,2),who);
+        if(key==='ns'&&v.length===3)gotNote(v[1],who);}}}
+    else if(e[fn]===undefined)e[fn]=0;}
   e.hc=(Number.isInteger(pr.hc)&&pr.hc>=0&&pr.hc<HSODAS.length)?pr.hc:-1;
-  e.fx=(Array.isArray(pr.fx)&&pr.fx.length===3)?[pr.fx[0]===1,pr.fx[1]===1,clamp(num(pr.fx[2],1),.3,2.2)]:null;
+  e.fx=(Array.isArray(pr.fx)&&(pr.fx.length===3||pr.fx.length===4))?[pr.fx[0]===1,pr.fx[1]===1,clamp(num(pr.fx[2],1),.3,2.2),pr.fx[3]===1]:null;
   if(typeof pr.tp==='number'&&isFinite(pr.tp)){
     if(e.tpT===undefined)e.tpT=pr.tp;
     else if(pr.tp!==e.tpT){e.tpT=pr.tp;if(e.lv===level&&e.av){tpBeam(e.av.position.x,e.av.position.y,e.av.position.z,true);
       e.av.position.set(e.tx,e.ty,e.tz);e.matStart=performance.now();tpBeam(e.tx,e.ty,e.tz,false);}}}
-  if(Array.isArray(pr.hk)&&(pr.hk.length===3||pr.hk.length===4)&&typeof pr.hk[0]==='string'&&Number.isInteger(pr.hk[1])&&pr.hk[1]>=0&&pr.hk[1]<HACKS.length&&typeof pr.hk[2]==='number'){
+  if(Array.isArray(pr.hk)&&(pr.hk.length===3||pr.hk.length===4)&&typeof pr.hk[0]==='string'&&Number.isInteger(pr.hk[1])&&((pr.hk[1]>=0&&pr.hk[1]<HACKS.length)||(pr.hk[1]>=100&&pr.hk[1]<100+HSODAS.length))&&typeof pr.hk[2]==='number'){
     if(e.hkT===undefined)e.hkT=pr.hk[2];
     else if(pr.hk[2]!==e.hkT){e.hkT=pr.hk[2];if(myPeer&&pr.hk[0]===myPeer&&(pr.hk[1]!==6||cleanSilly(pr.hk[3])))getHacked(pr.hk[1],e.nm||names.get(e.by)||'Someone',pr.hk[3]);}
   }else if(e.hkT===undefined)e.hkT=0;
@@ -1628,7 +1687,7 @@ function applyLights(announce){
 // ======================================================================
 // PAPER, PEN, PINS, BULLETIN BOARD, PAPER BALLS + TRASH CAN POINTS
 // ======================================================================
-function updInv(){const i=me.inv;document.getElementById('inv').textContent=(me.hHeld!=null&&typeof HSODAS!=='undefined'?'✋'+HSODAS[me.hHeld].emo+' (F drink)  ':'')+(me.sodaBag&&me.sodaBag.length?'🥤x'+me.sodaBag.length+' (B)  ':'')+(me.found&&me.found.length?'🎒'+me.found.join('')+'  ':'')+(me.gem?'💎  ':'')+(me.hasKey?'🔑  ':'')+(me.darts?'🎯x'+me.darts+'  ':'')+'🎯 '+me.dartPts+' dart pts  '+'📄'+i.paper+'  🖊'+(i.pen?'✓':'✗')+'  📌'+i.pins+'  '+(me.ball?'🗞 ball  ':'')+'🪙 '+me.score+' pts';}
+function updInv(){const i=me.inv;document.getElementById('inv').textContent=(me.hasCam?(me.selfie?'🤳 selfie (P · Y · O)  ':'📷 camera (P · Y · O)  '):'')+(typeof CHALK!=='undefined'&&CHALK.on?'✏️ chalk (L)  ':'')+(me.photos&&me.photos.length?'📸x'+me.photos.length+'  ':'')+(me.hHeld!=null&&typeof HSODAS!=='undefined'?'✋'+HSODAS[me.hHeld].emo+' (F drink)  ':'')+(me.sodaBag&&me.sodaBag.length?'🥤x'+me.sodaBag.length+' (B)  ':'')+(me.found&&me.found.length?'🎒'+me.found.join('')+'  ':'')+(me.gem?'💎  ':'')+(me.hasKey?'🔑  ':'')+(me.darts?'🎯x'+me.darts+'  ':'')+'🎯 '+me.dartPts+' dart pts  '+'📄'+i.paper+'  🖊'+(i.pen?'✓':'✗')+'  📌'+i.pins+'  '+(me.ball?'🗞 ball  ':'')+'🪙 '+me.score+' pts';}
 updInv();
 function takePaper(){const i=me.inv;if(i.paper>=5){toast('📄 You can only carry 5 sheets');return;}i.paper++;updInv();toast('📄 Took a sheet of paper! (R = scrunch it into a ball)');}
 function openDrawer(){const i=me.inv,got=[];if(!i.pen){i.pen=true;got.push('🖊 a pen');}
@@ -1657,7 +1716,8 @@ function renderNote(k,d){
   const ci=Number.isInteger(d.ci)&&d.ci>=0&&d.ci<NOTE_COLS.length?d.ci:0;
   const rot=typeof d.rot==='number'&&isFinite(d.rot)?clamp(d.rot,-.2,.2):0;
   const t=typeof d.t==='number'&&isFinite(d.t)?d.t:0;
-  notesData[k]={text,ci,rot,t,local:!!d.local};
+  const img=typeof d.img==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(d.img)&&d.img.length<80000?d.img:null;
+  notesData[k]={text,ci,rot,t,local:!!d.local,img};
   let n=noteMeshes[k];
   if(!n){const c=document.createElement('canvas');c.width=256;c.height=200;const tex=new THREE.CanvasTexture(c);tex.encoding=THREE.sRGBEncoding;
     const g=new THREE.Group();g.add(new THREE.Mesh(new THREE.PlaneGeometry(.74,.58),new THREE.MeshStandardMaterial({map:tex,roughness:.9})));
@@ -1666,6 +1726,10 @@ function renderNote(k,d){
   n.g.rotation.z=rot;n.g.visible=true;
   const g=n.c.getContext('2d');g.fillStyle=NOTE_COLS[ci];g.fillRect(0,0,256,200);g.fillStyle='rgba(0,0,0,.07)';g.fillRect(0,182,256,18);
   g.fillStyle='#333';g.font='bold 26px "Comic Sans MS","Chalkboard SE","Marker Felt",cursive';g.textAlign='center';g.textBaseline='middle';
+  if(img){   // a photo: white polaroid frame, the picture, and who took it
+    g.fillStyle='#fdfdfd';g.fillRect(0,0,256,200);g.fillStyle='#222';g.fillRect(14,12,228,142);
+    g.font='bold 20px "Comic Sans MS",cursive';g.fillStyle='#333';g.fillText(text.slice(0,24),128,178,236);n.tex.needsUpdate=true;
+    const im=new Image();im.onload=()=>{if(notesData[k]&&notesData[k].img===img){g.drawImage(im,14,12,228,142);n.tex.needsUpdate=true;}};im.src=img;return;}
   const lines=wrapText(g,text,230).slice(0,5);lines.forEach((ln,i)=>g.fillText(ln,128,96+(i-(lines.length-1)/2)*32,236));
   n.tex.needsUpdate=true;
 }
@@ -1721,7 +1785,7 @@ function spawnBall(x,y,z,vx,vy,vz,mine){const m=new THREE.Mesh(ballGeo,ballMat);
 const charge={on:false,t:0,src:''};let mouseHeld=false;
 const powEl=document.getElementById('power'),powBar=document.getElementById('powbar');
 const canThrow=()=>started&&!game&&!linkOpen&&!chatting&&!noteOpen&&(me.ball||me.darts>0)&&!me.inVent;
-renderer.domElement.addEventListener('mousedown',e=>{if(e.button!==0)return;mouseHeld=true;
+renderer.domElement.addEventListener('mousedown',e=>{if(e.button!==0)return;mouseHeld=true;if(typeof CHALK!=='undefined'&&CHALK.on&&locked())return;
   if(locked()&&!canThrow()&&!holdingTool()&&!(me.holding!=null&&PLANTS[me.holding].kind==='spray')){if(!clickWorld())clickUse=true;}if(locked()&&holdingTool()&&!me.ball)swingReq=true;if(locked()&&canThrow()&&!charge.on){charge.on=true;charge.t=0;charge.src='mouse';}});
 addEventListener('mouseup',e=>{if(e.button===0)mouseHeld=false;});
 function throwBall(p){
@@ -1919,7 +1983,7 @@ function updateTools(dt){
   }
 }
 function doSwing(pw){
-  const tool=PLANTS[me.holding];tool.swing=.3;swingCool=.25;
+  const tool=PLANTS[me.holding];tool.swing=.3;swingCool=.25;if(tool.kind==='mop'&&level===0)try{mopErase(false);}catch(e){}
   const fx=Math.sin(me.ry),fz=Math.cos(me.ry),power=(tool.kind==='mop'?12:9)*(.3+.7*pw);
   let hitOne=false;
   for(const b of flying){
@@ -2228,6 +2292,11 @@ function renderBoardMenu(){
   const np=mk('button','margin:4px',poll?'📊 New vote':'📊 Make a vote');np.className='btn ghost';
   np.onclick=()=>{if(!ready){toast('📊 You need 📄 paper, 🖊 a pen and 📌 a pin (counter + drawer)');return;}pollMaking=true;renderBoardMenu();};
   box.append(note,np);
+  {const bp=boardPhotos();if(bp.length){const vb=mk('button','margin:4px','🖼 Look at the pinned photos ('+bp.length+')');vb.className='btn ghost';vb.onclick=()=>{closeLink();openPhotoView(bp,0);};box.append(vb);}}
+  if(me.photos&&me.photos.length){const row=mk('div','display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center');row.append(mk('div','font-weight:800;width:100%','📸 Pin one of your photos:'));
+    me.photos.forEach((u,k)=>{const im=document.createElement('img');im.src=u;im.style.cssText='width:120px;height:75px;border-radius:6px;border:3px solid #fff;cursor:pointer;box-shadow:0 3px 10px #0008';im.title='Pin this photo';
+      im.onclick=()=>{pinPhoto(k);closeLink();};row.append(im);});box.append(row);}
+  else box.append(mk('div','font-size:13px;opacity:.75;margin-top:8px',me.hasCam?'📸 Press P to take a photo (Y = selfie), then come back here to pin it!':'📷 Find a camera sitting around the arcade, then press P to take photos and pin them here!'));
   if(!ready)box.append(mk('div','font-size:13px;opacity:.75;margin-top:8px','Notes and new votes need 📄 paper (front of the counter), 🖊 a pen and 📌 pins (drawer behind it).'));
 }
 // ======================================================================
@@ -2594,22 +2663,35 @@ const HACKS=[
   {n:'Giant burp',e:'🍇',go:()=>SODAS[3].go()},
   {n:'Silly talk',e:'🤪',go:()=>{const t=SILLY[Math.random()*SILLY.length|0];me.say=t;me.sayAt=Date.now();addChat(me.name||'You',me.color,t);sendPresence(true);toast('🤪 You got hacked into saying something silly!');}},
   {n:'Mystery',e:'❓',go:()=>HACKS[Math.random()*5|0].go()},
-  {n:'CUSTOM silly talk (🪙 10)',e:'✏️',go:(t)=>{t=cleanSilly(t);if(!t)return;me.say=t;me.sayAt=Date.now();addChat(me.name||'You',me.color,t);sendPresence(true);toast('🤪 You got hacked into saying: '+t);}},
+  {n:'CUSTOM silly talk (🪙 10)',e:'✏️',go:(t)=>{t=cleanSilly(t);if(!t)return;
+    if(t.startsWith('/')){if(hackableCmd(t)){const c0=t.split(/\s+/)[0].toLowerCase();if(['/speak','/talk','/mic'].includes(c0)){askMicHack(window.__hackWho||'Someone');return;}toast('💻 You got hacked into typing '+c0+'!');runCommand(t);}return;}me.say=t;me.sayAt=Date.now();addChat(me.name||'You',me.color,t);sendPresence(true);toast('🤪 You got hacked into saying: '+t);}},
 ];
+// commands someone can hack you into doing (never ones that give away your coins or turn on your mic)
+function hackableCmd(t){const c=String(t).trim().split(/\s+/)[0].toLowerCase();return /^\/(code|cave|kode|hack|haker|hacer)/.test(c)||['/whisper','/w','/mute','/give','/speak','/talk','/mic'].includes(c);}
+// the mic is never turned on without asking: a hacked /speak only ASKS the player
+function askMicHack(who){if(VOICE.on)return;const d=document.createElement('div');d.style.cssText='position:fixed;left:50%;top:30%;transform:translateX(-50%);z-index:95;background:#1a1040;border:3px solid #ff3df2;border-radius:14px;padding:16px 18px;color:#fff;font:bold 18px system-ui;text-align:center;box-shadow:0 10px 30px #000a';
+  const t=document.createElement('div');t.textContent='💻 '+who+' hacked you to turn on your 🎤 mic! Do you want to turn it on?';t.style.marginBottom='12px';d.append(t);
+  const mk=(l,f,bg)=>{const b=document.createElement('button');b.textContent=l;b.style.cssText='font:bold 16px system-ui;margin:0 6px;padding:8px 16px;border:0;border-radius:10px;cursor:pointer;background:'+bg+';color:#fff';b.onclick=()=>{d.remove();f();};return b;};
+  d.append(mk('🎤 Yes',()=>setVoice(true),'#2a7a4a'),mk('🚫 No thanks',()=>{},'#7a2a3a'));unlockMouse();document.body.appendChild(d);setTimeout(()=>d.remove(),20000);}
 function cleanSilly(t){return typeof t==='string'?t.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu,'').trim().slice(0,60):'';}
 // a text box for typing the custom silly thing
 const sillyIn=document.createElement('input');sillyIn.maxLength=60;sillyIn.placeholder='Type what they will say…';
 sillyIn.style.cssText='position:fixed;display:none;z-index:60;font:bold 18px monospace;padding:6px 10px;border:2px solid #ff3df2;border-radius:6px;background:#1a1040;color:#fff;outline:none;box-sizing:border-box';
 sillyIn.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){sillyIn.blur();closeGame();}if(e.key==='Enter')sillyIn.blur();});
 document.body.appendChild(sillyIn);
-function getHacked(k,who,t){const h=HACKS[k],n=k===6?'custom silly talk':h.n;toast('💻 HACKED! '+who+' gave you '+n+' '+h.e);addSys('💻 '+who+' hacked you: '+n+' '+h.e);setTimeout(()=>h.go(t),1300);}
+function getHacked(k,who,t){window.__hackWho=who;if(k>=100){const sd=HSODAS[k-100];if(!sd)return;toast('💻 HACKED! '+who+' made you drink '+sd.name+' '+sd.emo);addSys('💻 '+who+' hacked you a '+sd.name+' '+sd.emo);
+    if(me.hHeld!=null&&!(me.hDrinkT>0)){me.sodaBag=me.sodaBag||[];me.sodaBag.push(me.hHeld);}   // your own soda goes back in your backpack
+    if(!(me.hDrinkT>0)){me.hHeld=k-100;colorHCan(HCAN,me.hHeld);updInv();sendPresence(true);setTimeout(()=>{if(me.hHeld===k-100&&!(me.hDrinkT>0)){me.hDrinkT=.7;gulp();}},700);}
+    else setTimeout(()=>sd.go(),1300);
+    return;}
+  const h=HACKS[k],n=k===6?'custom silly talk':h.n;toast('💻 HACKED! '+who+' gave you '+n+' '+h.e);addSys('💻 '+who+' hacked you: '+n+' '+h.e);setTimeout(()=>h.go(t),1300);}
 const btn=(x,y,w,h,label,on,col)=>{ctx.fillStyle=on?(col||'#b06bff'):'#1a1040';ctx.fillRect(x,y,w,h);ctx.strokeStyle=col||'#b06bff';ctx.lineWidth=2;ctx.strokeRect(x,y,w,h);
   txt(label,x+w/2,y+h/2+7,18,on?'#fff':'#e6d0ff','center');return mouse.clicked&&mouse.x>x&&mouse.x<x+w&&mouse.y>y&&mouse.y<y+h;};
 const termBg=(title)=>{ctx.fillStyle='#06021a';ctx.fillRect(0,0,W,H);ctx.fillStyle='rgba(176,107,255,.05)';for(let l=(T*2)%8;l<H;l+=8)ctx.fillRect(0,l,W,2);
   ctx.font='bold 28px monospace';ctx.fillStyle='#e6d0ff';ctx.textAlign='center';ctx.shadowColor='#b06bff';ctx.shadowBlur=14;ctx.fillText(title,W/2,52);ctx.shadowBlur=0;ctx.textAlign='left';
   txt('Esc = get up',W/2,H-14,14,'#9a86c9','center',false);};
 function HackPlayer(){
-  let who=0,pw=0,msg='';
+  let who=0,pw=0,msg='',tab='p';
   const list=()=>{const L=[{id:null,nm:'Me ('+(me.name||'You')+')'}];for(const [id,e] of peers)L.push({id,nm:(e.nm||names.get(e.by)||'Player')});return L.slice(0,8);};
   return{init(){sillyIn.value='';},onClose(){sillyIn.style.display='none';sillyIn.blur();},update(){},
     draw(){termBg('💻 HACK A PLAYER');const L=list();if(who>=L.length)who=0;
@@ -2617,15 +2699,19 @@ function HackPlayer(){
         Object.assign(sillyIn.style,{display:'block',left:(r.left+60*sx)+'px',top:(r.top+478*sy)+'px',width:(840*sx)+'px',height:(40*sy)+'px'});
         txt('✏️ What should they say?',60,472,15,'#ff9df7');}
       else if(sillyIn.style.display!=='none'){sillyIn.style.display='none';sillyIn.blur();}
-      txt('1. PICK A PLAYER',60,105,18,'#c9a8ff');txt('2. PICK A POWER',520,105,18,'#c9a8ff');
+      txt('1. PICK A PLAYER',60,105,18,'#c9a8ff');
+      if(btn(520,78,185,34,'⚡ POWERS',tab==='p','#46f3ff')){tab='p';if(pw>=100)pw=0;}
+      if(btn(715,78,185,34,'🥤 HACKER SODAS',tab==='s','#ff9f1c')){tab='s';if(pw<100)pw=100;}
       L.forEach((p,i)=>{if(btn(60,120+i*50,380,42,p.nm.slice(0,22),i===who))who=i;});
-      HACKS.forEach((h,i)=>{if(btn(520,120+i*50,380,42,h.e+'  '+h.n,i===pw,'#46f3ff'))pw=i;});
+      if(tab==='p')HACKS.forEach((h,i)=>{if(btn(520,120+i*50,380,42,h.e+'  '+h.n,i===pw,'#46f3ff'))pw=i;});
+      else HSODAS.forEach((sd,i)=>{if(btn(520,120+i*38,380,34,sd.emo+'  '+sd.name+'  (🪙 '+sd.price+')',100+i===pw,'#ff9f1c'))pw=100+i;});
       const left=Math.ceil((LOUNGE.lastHackP+20000-Date.now())/1000);
-      const cost=pw===6?10:2;
+      const cost=pw>=100?HSODAS[pw-100].price:pw===6?10:2;
       if(btn(330,530,300,52,left>0?'⏳ Recharging '+left+'s':'🚀 HACK!  (🪙 '+cost+')',left<=0,'#ff3df2')&&left<=0){
         const t=L[who],said=pw===6?cleanSilly(sillyIn.value):'';
         if(pw===6&&!said){msg='✏️ Type what they should say first!';sillyIn.focus();}
-        else pay(cost,()=>{LOUNGE.lastHackP=Date.now();const nm=pw===6?'saying "'+said+'"':HACKS[pw].n+' '+HACKS[pw].e;
+        else if(pw===6&&said.startsWith('/')&&!hackableCmd(said)){msg='🚫 That command can\'t be hacked. Try /codecave, /give, /whisper or /speak';}
+        else pay(cost,()=>{LOUNGE.lastHackP=Date.now();const nm=pw>=100?'a '+HSODAS[pw-100].name+' '+HSODAS[pw-100].emo:pw===6?'saying "'+said+'"':HACKS[pw].n+' '+HACKS[pw].e;
           if(!t.id){getHacked(pw,'You',said);msg='You hacked yourself 😄';}
           else{me.lastHackSend=pw===6?[t.id,pw,Date.now(),said]:[t.id,pw,Date.now()];sendPresence(true);msg='✅ ACCESS GRANTED — '+t.nm+' got '+nm;}
           if(pw===6)sillyIn.value='';});}
@@ -2730,6 +2816,8 @@ const HSODAS=[
   {name:'Backwards Berry',emo:'🙃',col:'#b06bff',price:5,what:'Walk backwards!',go(){me.backUntil=performance.now()+15000;toast('🙃 Backwards Berry! Everything is backwards for 15 seconds!');}},
   {name:'Teleport Tonic',emo:'🌀',col:'#9dff6b',price:20,what:'Zap somewhere random!',go(){const S=[[0,-8,0,'Main Room'],[0,4.2,Math.PI,'Pool Table'],[-18.6,0,-Math.PI/2,'Game Room'],[6.8,8.8,0,'Vending Machine']];
     const t=S[Math.random()*S.length|0];materializeAt(t[0],t[1],t[2],t[3]);}},
+  {name:'Reverse Gravity',emo:'🦇',col:'#ff9f1c',price:25,what:'Fall UP to the ceiling!',go(){me.revUntil=performance.now()+20000;me.vy=2;
+    toast('🦇 REVERSE GRAVITY! You fall UP and walk on the ceiling for 20 seconds! (Space jumps down)');}},
   {name:'SUPER DRINK',emo:'💥',col:'#ffd700',price:75,super:true,what:'ALL the powers!',go(){const n=performance.now()+25000;
     me.rocketUntil=n;me.jetUntil=n;me.rainbowUntil=n;me.floatUntil=n;
     toast('💥 SUPER DRINK!!! MEGA speed, super jumps, jetpack (hold Space), moon float AND rainbow for 25 seconds!');burp();}},
@@ -2781,6 +2869,296 @@ function updateHDrops(){
     m.position.set(d.x,d.y+.076,d.z);m.rotation.y+=.01;}
   for(const [k,m] of hDropMeshes)if(!want.has(k)){scene.remove(m);hDropMeshes.delete(k);}
 }
+// ======================================================================
+// AFK: after 2 minutes with no keys or mouse (or a hidden tab) you're AFK.
+// Other players can PUSH you around and stick NOTES on you; the notes stay on you even after the writer leaves.
+// ======================================================================
+me.afk=false;me.afkNotes=[];me.afkPushes=[];let lastInputAt=Date.now(),hiddenSince=0;
+for(const ev of ['keydown','mousedown','pointermove','touchstart','wheel'])addEventListener(ev,()=>{lastInputAt=Date.now();if(me.afk)setAfk(false);},{passive:true});
+document.addEventListener('visibilitychange',()=>{hiddenSince=document.hidden?Date.now():0;if(!document.hidden){lastInputAt=Date.now();if(me.afk)setAfk(false);}});
+function setAfk(on){if(me.afk===on)return;me.afk=on;me.afkAt=on?Date.now():0;
+  if(!on){const n=me.afkNotes,pu=me.afkPushes;
+    if(n.length||pu.length){toast('👋 Welcome back! '+(n.length?'📝 You have '+n.length+' note'+(n.length>1?'s':'')+' (check chat)':'')+(pu.length?'  👐 You got pushed '+pu.length+' time'+(pu.length>1?'s':''):''));
+      for(const [t,f] of n)addSys('📝 Note from '+f+': '+t);if(pu.length)addSys('👐 Pushed by: '+[...new Set(pu)].join(', '));}
+    me.afkNotes=[];me.afkPushes=[];}
+  else toast('💤 You are AFK. Others can push you and leave you notes!');
+  sendPresence(true);}
+setInterval(()=>{if(typeof started==='undefined'||!started)return;const now=Date.now();
+  const idle=now-lastInputAt>120000||(hiddenSince&&now-hiddenSince>30000);if(idle&&!me.afk)setAfk(true);},2000);
+// someone pushes / notes me
+function gotShove(dx,dz,who){if(!me.afk)return;me.afkPushes.push(who);if(me.afkPushes.length>20)me.afkPushes.shift();
+  for(let i=0;i<8;i++){const nx=me.x+dx/8,nz=me.z+dz/8;if(!blocked(nx,me.z))me.x=nx;if(!blocked(me.x,nz))me.z=nz;}sendPresence(true);}
+function gotNote(text,who){if(!me.afk)return;const t=cleanSilly(text);if(!t)return;me.afkNotes.push([t,String(who).slice(0,20)]);if(me.afkNotes.length>5)me.afkNotes.shift();sendPresence(true);}
+// what other players look like when they're AFK: 💤 + sticky notes
+function afkSign(e){const mins=Math.floor((Date.now()-(e.afkSince||Date.now()))/60000);const txtS='💤 AFK'+(mins>0?' · '+mins+' min':'');
+  if(e.afkTxt===txtS)return;e.afkTxt=txtS;
+  if(!e.afkS){const c=document.createElement('canvas');c.width=320;c.height=96;const t=new THREE.CanvasTexture(c);
+    e.afkS=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:false,transparent:true}));e.afkS.scale.set(1.7,.51,1);e.afkS.position.y=3.05;e.afkS.renderOrder=5;e.av.add(e.afkS);e.afkC=c;}
+  const g=e.afkC.getContext('2d');g.clearRect(0,0,320,96);
+  g.fillStyle='#ffd36e';g.strokeStyle='#5a3d00';g.lineWidth=6;const r=18;g.beginPath();g.moveTo(r+4,4);g.arcTo(316,4,316,92,r);g.arcTo(316,92,4,92,r);g.arcTo(4,92,4,4,r);g.arcTo(4,4,316,4,r);g.closePath();g.fill();g.stroke();
+  g.fillStyle='#3a2600';g.font='900 40px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText(txtS,160,50,300);e.afkS.material.map.needsUpdate=true;}
+function afkDecor(e,now){
+  if(e.afk)afkSign(e);if(e.afkS)e.afkS.visible=!!e.afk;
+  if(e.afk&&!e.zz){const c=document.createElement('canvas');c.width=128;c.height=64;const g=c.getContext('2d');g.font='bold 44px sans-serif';g.textAlign='center';g.fillText('💤',64,48);
+    e.zz=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthTest:false}));e.zz.scale.set(.9,.45,1);e.av.add(e.zz);}
+  if(e.zz){e.zz.visible=!!e.afk;e.zz.position.set(Math.sin(now/600)*.15,2.35+((now/1500)%1)*.4,0);e.zz.material.opacity=1-((now/1500)%1)*.6;}
+  const n=e.afk&&e.nt?e.nt.length:0;
+  if(n!==e.ntN){e.ntN=n;if(e.ntS){e.av.remove(e.ntS);e.ntS=null;}
+    if(n){const c=document.createElement('canvas');c.width=128;c.height=128;const g=c.getContext('2d');g.fillStyle='#fff27a';g.fillRect(8,8,112,112);g.fillStyle='rgba(0,0,0,.15)';g.fillRect(8,104,112,16);
+      g.fillStyle='#333';g.font='bold 54px sans-serif';g.textAlign='center';g.fillText('📝',64,64);g.font='bold 26px sans-serif';g.fillText(n+' note'+(n>1?'s':''),64,102);
+      e.ntS=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c)}));e.ntS.scale.set(.42,.42,1);e.ntS.position.set(0,1.25,.36);e.av.add(e.ntS);}}
+  if(e.av.userData.afkSit!==!!e.afk){e.av.userData.afkSit=!!e.afk;}
+  if(e.afk)e.av.scale.y*=.82;     // slumped over, sleeping
+}
+function nearAfkPeer(facing){let best=null,bd=1.8;for(const [id,e] of peers){if(!e.afk||e.lv!==level)continue;const d=Math.hypot(e.tx-me.x,e.tz-me.z);
+  if(d<bd&&facing(e.tx,e.tz)>.4){bd=d;best={id,e};}}return best;}
+// bumping into an AFK player while walking pushes them where you're walking
+let lastBump=0;
+function bumpAfk(dx,dz,run){const now=performance.now();if(now-lastBump<220)return;
+  for(const [id,e] of peers){if(!e.afk||e.lv!==level)continue;const ox=e.tx-me.x,oz=e.tz-me.z,d=Math.hypot(ox,oz);
+    if(d<.85&&(ox*dx+oz*dz)/(d||1)>.3){lastBump=now;const f=run?.8:.5;
+      me.shoveSend=[id,+(dx*f).toFixed(2),+(dz*f).toFixed(2),Date.now()];sendPresence(true);
+      if(!e.bumpToast||now-e.bumpToast>4000){e.bumpToast=now;toast('👐 You are pushing '+(e.nm||'the sleeping player')+'!');}
+      break;}}}
+function shovePeer(t){const fx=Math.sin(me.ry),fz=Math.cos(me.ry);me.shoveSend=[t.id,+(fx*1.4).toFixed(2),+(fz*1.4).toFixed(2),Date.now()];sendPresence(true);
+  toast('👐 You pushed '+(t.e.nm||'them')+'!');}
+// typing a note
+const afkNoteIn=document.createElement('input');afkNoteIn.maxLength=60;afkNoteIn.placeholder='Write a note to stick on them… (Enter)';
+afkNoteIn.style.cssText='position:fixed;left:50%;top:40%;transform:translateX(-50%);width:min(520px,86vw);display:none;z-index:70;font:bold 20px system-ui;padding:12px 14px;border:3px solid #ffd36e;border-radius:10px;background:#fff9c4;color:#333;outline:none';
+document.body.appendChild(afkNoteIn);let afkNoteFor=null;
+afkNoteIn.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){afkNoteIn.style.display='none';afkNoteIn.blur();afkNoteFor=null;}
+  if(e.key==='Enter'){const t=cleanSilly(afkNoteIn.value);afkNoteIn.style.display='none';afkNoteIn.blur();
+    if(t&&afkNoteFor){me.noteSend=[afkNoteFor.id,t,Date.now()];sendPresence(true);toast('📝 You stuck a note on '+(afkNoteFor.e.nm||'them')+'! It stays until they come back.');}afkNoteFor=null;}});
+function openAfkNote(t){afkNoteFor=t;afkNoteIn.value='';afkNoteIn.style.display='block';unlockMouse();setTimeout(()=>afkNoteIn.focus(),30);}
+// ----- NEW UPDATE notice: tell players on an old version to refresh -----
+const BUILD_ID=1796673148686;let updShown=false;
+// keep your coins and stuff when the game refreshes itself
+function saveCarry(){try{sessionStorage.setItem('starlight_carry',JSON.stringify({t:Date.now(),started,score:me.score,bag:me.sodaBag||[],found:me.found||[],photos:me.photos||[],cam:!!me.hasCam,
+  color:me.color,x:me.x,z:me.z,ry:me.ry,lv:level}));}catch(e){}}
+function loadCarry(){let c=null;try{c=JSON.parse(sessionStorage.getItem('starlight_carry')||'null');sessionStorage.removeItem('starlight_carry');}catch(e){}
+  if(!c||typeof c!=='object'||Date.now()-c.t>120000||!c.started)return;
+  if(typeof c.color==='string'&&/^#[0-9a-f]{6}$/i.test(c.color)){me.color=c.color;meAv.userData.mat.color.set(c.color);}
+  setTimeout(()=>{if(started)return;document.getElementById('go').click();
+    setTimeout(()=>{if(typeof c.score==='number'&&isFinite(c.score))me.score=Math.max(0,Math.floor(c.score));
+      if(Array.isArray(c.bag))me.sodaBag=c.bag.filter(k=>Number.isInteger(k)&&k>=0&&k<HSODAS.length).slice(0,10);
+      if(Array.isArray(c.found))me.found=c.found.filter(x=>typeof x==='string').slice(0,12);
+      if(Array.isArray(c.photos))me.photos=c.photos.filter(u=>typeof u==='string'&&u.startsWith('data:image/jpeg')).slice(0,4);
+      if(c.cam){const sp=CAMSPOTS.find(q=>q.has);if(sp){sp.has=false;sp.m.visible=false;me.hasCam=true;}}
+      if(c.lv===0&&typeof c.x==='number'&&typeof c.z==='number'&&!blocked(c.x,c.z)){me.x=c.x;me.z=c.z;me.ry=+c.ry||0;snapCam=true;}
+      updInv();sendPresence(true);toast('🎉 You are on the NEW version! Your coins and stuff came with you');},300);},400);}
+setTimeout(loadCarry,600);
+function showUpdate(){if(updShown)return;updShown=true;const d=document.createElement('div');
+  d.style.cssText='position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:90;background:linear-gradient(90deg,#6b2bd9,#ff3df2);color:#fff;font:bold 18px system-ui;padding:12px 18px;border-radius:12px;box-shadow:0 6px 24px #0008;display:flex;gap:12px;align-items:center';
+  // everyone refreshes by themselves after a short countdown (your coins and stuff are kept)
+  const msg=document.createElement('span'),btn=document.createElement('button');btn.textContent='🔄 Refresh now';
+  btn.style.cssText='font:bold 16px system-ui;padding:6px 14px;border:0;border-radius:8px;background:#fff;color:#6b2bd9;cursor:pointer';
+  d.append(msg,btn);document.body.appendChild(d);
+  const go=()=>{saveCarry();location.reload();};btn.onclick=go;let n=10;
+  const tick=()=>{msg.textContent='🎉 NEW UPDATE! The arcade refreshes in '+n+'…';if(n<=0){go();return;}n--;setTimeout(tick,1000);};tick();}
+// on the website: check every minute whether the page on the server is newer
+if(/^https?:/.test(location.protocol))setInterval(()=>{if(updShown||document.hidden)return;
+  fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=/const BUILD_ID=(\d+);/.exec(t);if(m&&+m[1]>BUILD_ID)showUpdate();}).catch(()=>{});},60000);
+// ======================================================================
+// 🕺 MOVES: pick from a list to dance, wave, do a handstand... (X key or the button)
+// You can also make a sleeping (AFK) player do a move!
+// ======================================================================
+var EMOTES=[{id:'wave',n:'Wave',e:'👋',d:2600},{id:'dance',n:'Dance',e:'💃',d:4500},{id:'hand',n:'Handstand',e:'🤸',d:4500},{id:'jump',n:'Jump for joy',e:'🙌',d:2600},
+  {id:'clap',n:'Clap',e:'👏',d:2600},{id:'spin',n:'Spin',e:'🌀',d:2000},{id:'flex',n:'Flex',e:'💪',d:2600},{id:'bow',n:'Bow',e:'🙇',d:2600},{id:'sit',n:'Sit down',e:'🪑',d:8000},{id:'floss',n:'Floss',e:'🕺',d:4500}];
+function doEmote(k){me.emote=[k,Date.now()];meAv.userData.em={k,t:performance.now()};sendPresence(true);
+  toast(EMOTES[k].e+' '+EMOTES[k].n+'!'+(thirdPerson?'':'  (press V to see yourself)'));}
+const emBtn=document.createElement('button');emBtn.textContent='🕺 Moves (X)';
+emBtn.style.cssText='position:fixed;right:14px;bottom:120px;z-index:30;font:bold 15px system-ui;padding:8px 12px;border:0;border-radius:10px;background:rgba(20,16,50,.85);color:#fff;cursor:pointer;box-shadow:0 3px 12px #0006;display:none';
+document.body.appendChild(emBtn);
+const emPanel=document.createElement('div');
+emPanel.style.cssText='position:fixed;right:14px;bottom:166px;z-index:31;background:rgba(20,16,50,.95);border:2px solid #b06bff;border-radius:14px;padding:10px;display:none;width:250px;color:#fff;font:14px system-ui;box-shadow:0 6px 24px #0008';
+document.body.appendChild(emPanel);let emOpen=false,emTarget=null;
+function renderEmPanel(){emPanel.textContent='';
+  const h=document.createElement('div');h.style.cssText='font-weight:800;font-size:16px;margin-bottom:6px';h.textContent=emTarget?'🕺 Make '+(emTarget.e.nm||'them')+' 💤 do a move:':'🕺 Pick a move:';emPanel.append(h);
+  EMOTES.forEach((E,k)=>{const b=document.createElement('button');b.textContent=((k+1)%10)+'.  '+E.e+'  '+E.n;
+    b.style.cssText='display:block;width:100%;text-align:left;margin:3px 0;padding:7px 10px;border:0;border-radius:8px;background:#2a1a5e;color:#fff;font:bold 15px system-ui;cursor:pointer';
+    b.onmouseenter=()=>b.style.background='#4a2a9e';b.onmouseleave=()=>b.style.background='#2a1a5e';b.onclick=()=>pickEmote(k);emPanel.append(b);});
+  const f=document.createElement('div');f.style.cssText='opacity:.7;font-size:12px;margin-top:6px';f.textContent='Press 1-0 or click · X or Esc to close';emPanel.append(f);}
+function openEmotes(){if(!started||game)return;emTarget=(typeof nearAfkPeer==='function')?nearAfkPeer(facingFn):null;renderEmPanel();emPanel.style.display='block';emOpen=true;unlockMouse();}
+function closeEmotes(){emPanel.style.display='none';emOpen=false;}
+function pickEmote(k){closeEmotes();
+  if(emTarget&&peers.has(emTarget.id)&&peers.get(emTarget.id).afk){me.puppet=[emTarget.id,k,Date.now()];sendPresence(true);toast(EMOTES[k].e+' You made '+(emTarget.e.nm||'them')+' '+EMOTES[k].n.toLowerCase()+'!');}
+  else doEmote(k);}
+emBtn.onclick=()=>emOpen?closeEmotes():openEmotes();
+addEventListener('keydown',e=>{if(document.activeElement&&document.activeElement.tagName==='INPUT')return;
+  if(e.code==='KeyX'&&started&&!game&&!chatting&&!linkOpen){emOpen?closeEmotes():openEmotes();return;}
+  if(emOpen){if(e.code==='Escape')closeEmotes();const m=/^Digit(\d)$/.exec(e.code);if(m){pickEmote((+m[1]+9)%10);e.preventDefault();}}});
+setInterval(()=>{emBtn.style.display=started&&!game?'block':'none';},500);
+const facingFn=(x,z)=>{const dx=x-me.x,dz=z-me.z,l=Math.hypot(dx,dz)||1;return(dx*Math.sin(me.ry)+dz*Math.cos(me.ry))/l;};
+
+// ======================================================================
+// 📸 PHOTOS: press P to take a picture of what you see, then pin it on the 📌 bulletin board
+// ======================================================================
+me.photos=[];
+const flashEl=document.createElement('div');flashEl.style.cssText='position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:60;transition:opacity .4s';document.body.appendChild(flashEl);
+// you need the 📷 camera (hanging on the bulletin board). Y switches between a normal photo and a 🤳 selfie
+me.hasCam=false;me.selfie=false;const selfieCam=new THREE.PerspectiveCamera(55,1.6,.1,80);
+function toggleSelfie(){if(!me.hasCam)return;me.selfie=!me.selfie;updInv();toast(me.selfie?'🤳 Selfie mode! Do a pose (X) and press P — the camera points at YOU':'📷 Normal mode: press P to take a picture of the room and other players');}
+// ----- seeing photos: a little preview after you take one, O for your photo album, big view of pinned photos -----
+const photoPrev=document.createElement('div');
+photoPrev.style.cssText='position:fixed;right:16px;top:90px;z-index:61;background:#fdfdfd;padding:8px 8px 26px;border-radius:4px;box-shadow:0 8px 28px #000a;transform:rotate(3deg);display:none;cursor:pointer;font:bold 14px "Comic Sans MS",cursive;color:#333;text-align:center';
+document.body.appendChild(photoPrev);let photoPrevT=0;
+function showPhotoPreview(url,cap){photoPrev.textContent='';const im=document.createElement('img');im.src=url;im.style.cssText='display:block;width:240px;height:150px';
+  const c=document.createElement('div');c.textContent=cap;c.style.marginTop='6px';photoPrev.append(im,c);photoPrev.style.display='block';
+  clearTimeout(photoPrevT);photoPrevT=setTimeout(()=>photoPrev.style.display='none',3500);}
+photoPrev.onclick=()=>{photoPrev.style.display='none';openAlbum();};
+const photoView=document.createElement('div');
+photoView.style.cssText='position:fixed;inset:0;z-index:80;background:rgba(5,4,20,.88);display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;font:bold 18px system-ui;color:#fff';
+document.body.appendChild(photoView);let photoViewOpen=false;
+function closePhotoView(){photoView.style.display='none';photoViewOpen=false;}
+function openPhotoView(list,start){if(!list.length)return;let i=Math.max(0,Math.min(start||0,list.length-1));unlockMouse();photoViewOpen=true;
+  const draw=()=>{photoView.textContent='';const card=document.createElement('div');card.style.cssText='background:#fdfdfd;padding:14px 14px 40px;border-radius:6px;box-shadow:0 12px 40px #000;transform:rotate(-1deg)';
+    const im=document.createElement('img');im.src=list[i].url;im.style.cssText='display:block;width:min(720px,86vw);aspect-ratio:240/150;image-rendering:auto';
+    const cap=document.createElement('div');cap.textContent=list[i].cap;cap.style.cssText='color:#333;font:bold 22px "Comic Sans MS",cursive;text-align:center;margin-top:10px';card.append(im,cap);
+    const row=document.createElement('div');row.style.cssText='display:flex;gap:10px';
+    const mk=(t,f)=>{const b=document.createElement('button');b.textContent=t;b.style.cssText='font:bold 16px system-ui;padding:8px 16px;border:0;border-radius:10px;background:#2a1a5e;color:#fff;cursor:pointer';b.onclick=e=>{e.stopPropagation();f();};return b;};
+    if(list.length>1)row.append(mk('◀',()=>{i=(i+list.length-1)%list.length;draw();}));
+    row.append(mk('✕ Close',closePhotoView));
+    if(list.length>1)row.append(mk('▶',()=>{i=(i+1)%list.length;draw();}));
+    const n=document.createElement('div');n.style.cssText='opacity:.7;font-size:14px';n.textContent=(i+1)+' / '+list.length+'  ·  ← → to flip · Esc to close';
+    photoView.append(card,row,n);};
+  draw();photoView.style.display='flex';photoView.onkeydown=null;
+  photoView._key=e=>{if(!photoViewOpen)return;if(e.code==='Escape')closePhotoView();if(e.code==='ArrowRight'&&list.length>1){i=(i+1)%list.length;draw();}if(e.code==='ArrowLeft'&&list.length>1){i=(i+list.length-1)%list.length;draw();}};}
+addEventListener('keydown',e=>{if(photoViewOpen&&photoView._key){photoView._key(e);e.stopImmediatePropagation();}},true);
+function openAlbum(){if(!me.photos.length){toast(me.hasCam?'📸 No photos yet — press P to take one!':'📷 Find a camera sitting around the arcade to take photos');return;}
+  openPhotoView(me.photos.map((u,k)=>({url:u,cap:'📸 Your photo '+(k+1)})),me.photos.length-1);}
+function boardPhotos(){const L=[];notesData.forEach(n=>{if(n&&n.img)L.push({url:n.img,cap:n.text,t:n.t});});return L.sort((a,b)=>b.t-a.t);}
+addEventListener('keydown',e=>{if(document.activeElement&&document.activeElement.tagName==='INPUT')return;if(e.code==='KeyO'&&started&&!game&&!chatting&&!linkOpen&&!emOpen&&!photoViewOpen)openAlbum();});
+function takePhoto(){
+  if(!me.hasCam){toast('📷 You need a camera! Look around the arcade — there are cameras sitting on tables');return;}
+  try{let cam=camera;
+    if(me.selfie){const fx=Math.sin(me.ry),fz=Math.cos(me.ry),eyeY=me.y+1.45*mySize();
+      selfieCam.aspect=innerWidth/innerHeight;selfieCam.updateProjectionMatrix();
+      selfieCam.position.set(me.x+fx*2.4,eyeY+.25,me.z+fz*2.4);selfieCam.lookAt(me.x,eyeY-.35,me.z);cam=selfieCam;setMeVisible(true);meAv.userData.label.visible=false;hand.visible=false;}
+    renderer.render(scene,cam);
+    if(me.selfie){setMeVisible(thirdPerson);hand.visible=!thirdPerson;}const src=renderer.domElement,c=document.createElement('canvas');c.width=240;c.height=150;const g=c.getContext('2d');
+    const sw=src.width,sh=src.height,ar=240/150;let w=sw,h=sw/ar;if(h>sh){h=sh;w=sh*ar;}
+    g.drawImage(src,(sw-w)/2,(sh-h)/2,w,h,0,0,240,150);const url=c.toDataURL('image/jpeg',.7);
+    me.photos.push(url);if(me.photos.length>4)me.photos.shift();updInv();
+    flashEl.style.transition='none';flashEl.style.opacity='.9';requestAnimationFrame(()=>{flashEl.style.transition='opacity .4s';flashEl.style.opacity='0';});
+    try{const ac=window._ac||(window._ac=new (window.AudioContext||window.webkitAudioContext)());const o=ac.createOscillator(),gg=ac.createGain(),t0=ac.currentTime;o.type='square';o.frequency.value=1800;gg.gain.setValueAtTime(.06,t0);gg.gain.exponentialRampToValueAtTime(.0001,t0+.08);o.connect(gg);gg.connect(ac.destination);o.start(t0);o.stop(t0+.1);}catch(e){}
+    toast((me.selfie?'🤳 Nice selfie!':'📸 Click! Photo taken')+' ('+me.photos.length+'/4). O = see your photos · pin them on the 📌 board!');
+    showPhotoPreview(url,me.selfie?'🤳 selfie!':'📸 click!');
+  }catch(e){toast('📸 The camera jammed! Try again');}}
+addEventListener('keydown',e=>{if(document.activeElement&&document.activeElement.tagName==='INPUT')return;if(!started||game||chatting||linkOpen||emOpen)return;if(e.code==='KeyP')takePhoto();if(e.code==='KeyY')toggleSelfie();});
+// 📌 pinned photos go on the bulletin board and are SAVED, so they stay up even after the player leaves
+function shrinkPhoto(url,w,h,q){return new Promise(res=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);res(c.toDataURL('image/jpeg',q));};im.onerror=()=>res(null);im.src=url;});}
+async function pinPhoto(i){const url=me.photos[i];if(!url)return;
+  let slot=-1;for(let k=0;k<10;k++)if(!notesData[k]){slot=k;break;}
+  if(slot<0){slot=0;for(let k=1;k<10;k++)if(notesData[k].t<notesData[slot].t)slot=k;}
+  let img=await shrinkPhoto(url,224,140,.6);if(img&&img.length>17000)img=await shrinkPhoto(url,192,120,.45);if(!img)img=url;
+  const data={img,text:'📸 '+(me.name||'someone'),ci:0,rot:+((Math.random()-.5)*.25).toFixed(3),t:Date.now()};
+  me.photos.splice(i,1);updInv();renderNote(slot,Object.assign({local:!notesDb},data));toast('📌 Photo pinned to the bulletin board — it stays up for everyone!');
+  if(notesDb){try{await notesDb.doc('notes/s'+slot).set(data);}catch(e){if(notesData[slot])notesData[slot].local=true;toast("📌 Hmm, your photo couldn't be saved for everyone — try again");}}}
+
+// ======================================================================
+// 📷 CAMERAS sitting around the arcade: press E to pick one up, E at an empty spot to put it down
+// ======================================================================
+const CAMSPOTS=[{x:-3.45,y:.6,z:6.3,ry:.4,n:'coffee table'},{x:12.9,y:1.1,z:-8.25,ry:-.6,n:'prize counter'},{x:2.15,y:1.25,z:1.2,ry:2.4,n:'pool table'},{x:.95,y:1,z:-64.85,ry:3.4,n:'hacker desk'}];
+function makeCamMesh(){const cg=new THREE.Group();
+  const cb=new THREE.Mesh(new THREE.BoxGeometry(.34,.22,.14),std(0x222222,{roughness:.5}));cb.position.y=.11;cg.add(cb);
+  const ln=new THREE.Mesh(new THREE.CylinderGeometry(.075,.085,.1,16),std(0x555a66,{metalness:.7,roughness:.25}));ln.rotation.x=Math.PI/2;ln.position.set(0,.11,.1);cg.add(ln);
+  const gl=new THREE.Mesh(new THREE.CircleGeometry(.055,16),new THREE.MeshBasicMaterial({color:0x2a4a8a}));gl.position.set(0,.11,.151);cg.add(gl);
+  const fl=new THREE.Mesh(new THREE.BoxGeometry(.08,.05,.02),new THREE.MeshBasicMaterial({color:0xeeeeee}));fl.position.set(.1,.18,.075);cg.add(fl);
+  const st=new THREE.Mesh(new THREE.BoxGeometry(.24,.03,.03),std(0xff3b3b));st.position.set(0,.235,0);cg.add(st);   // strap
+  return cg;}
+CAMSPOTS.forEach((c,i)=>{c.has=true;c.m=makeCamMesh();c.m.position.set(c.x,c.y,c.z);c.m.rotation.y=c.ry;house.add(c.m);
+  houseInter.push({x:c.x,z:c.z,cond:()=>c.has||me.hasCam,get verb(){return c.has?(me.hasCam?'📷 (you already have a camera)':'Pick up the 📷 camera'):'Put the 📷 camera down here';},
+    act:()=>{if(c.has&&!me.hasCam){c.has=false;c.m.visible=false;me.hasCam=true;me.selfie=false;updInv();toast('📷 You picked up a camera! P = take a picture · Y = 🤳 selfie · O = your photos');}
+      else if(!c.has&&me.hasCam){c.has=true;c.m.visible=true;me.hasCam=false;me.selfie=false;updInv();toast('📷 You put the camera down on the '+c.n);}}});});
+// ✏️ CHALK: draw a chalk outline around a sleeping (AFK) player — it stays on the floor
+// ======================================================================
+me.chalk=[];const chalkMeshes=new Map();let chalkTex=null;
+function chalkTexture(){if(chalkTex)return chalkTex;const c=document.createElement('canvas');c.width=256;c.height=256;const g=c.getContext('2d');
+  g.strokeStyle='rgba(255,255,255,.92)';g.lineWidth=7;g.lineCap=g.lineJoin='round';g.setLineDash([16,9]);
+  g.beginPath();g.arc(128,48,30,0,7);g.stroke();
+  g.beginPath();g.moveTo(100,80);g.lineTo(50,120);g.lineTo(42,150);g.moveTo(156,80);g.lineTo(206,110);g.lineTo(220,140);
+  g.moveTo(100,80);g.lineTo(98,170);g.lineTo(70,240);g.moveTo(156,80);g.lineTo(158,170);g.lineTo(190,238);g.moveTo(98,170);g.lineTo(158,170);g.stroke();
+  chalkTex=new THREE.CanvasTexture(c);return chalkTex;}
+function drawChalk(t){const e=t.e;me.chalk.push([+e.tx.toFixed(2),+e.tz.toFixed(2),+(e.try||0).toFixed(2),Date.now()%1e9]);if(me.chalk.length>6)me.chalk.shift();
+  sendPresence(true);toast('✏️ You drew a chalk outline around '+(e.nm||'them')+'! It stays on the floor 😆');}
+function updateChalk(){if(level!==0){for(const m of chalkMeshes.values())m.visible=false;return;}
+  const want=new Set(),add=(key,c)=>{want.add(key);let m=chalkMeshes.get(key);
+    if(!m){m=new THREE.Mesh(new THREE.PlaneGeometry(1.6,1.6),new THREE.MeshBasicMaterial({map:chalkTexture(),transparent:true,depthWrite:false}));m.rotation.x=-Math.PI/2;scene.add(m);chalkMeshes.set(key,m);}
+    m.visible=true;m.position.set(c[0],.015,c[1]);m.rotation.z=c[2]+Math.PI;};
+  me.chalk.forEach(c=>add('me:'+c[3],c));
+  for(const [id,e] of peers)if(e.ck&&e.lv===0)e.ck.forEach(c=>add(id+':'+c[3],c));
+  for(const [k,m] of chalkMeshes)if(!want.has(k)){scene.remove(m);chalkMeshes.delete(k);}}
+// ======================================================================
+// ✏️ CHALK ANYWHERE: press L to pick up chalk, hold the mouse to draw on the floor.
+// Drawings are saved, so everyone sees them and they stay.
+// ======================================================================
+const CHALK_COLS=['#ffffff','#ff7ad9','#46f3ff','#ffd36e','#7dff7a'];
+var CHALK={on:false,col:0,cur:null,strokes:new Map(),zones:[],lastPt:null,db:null,dirty:false};
+// a see-through drawing layer over the floor of each room
+for(const [x0,z0,x1,z1] of [[-16,-11,16,11],[-33,-7,-17,7],[17,2.5,25,11.25],[-6,-66,6,-54]]){
+  const w=x1-x0,d=z1-z0,c=document.createElement('canvas');c.width=Math.round(w*40);c.height=Math.round(d*40);
+  const tex=new THREE.CanvasTexture(c);const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));
+  m.rotation.x=-Math.PI/2;m.position.set((x0+x1)/2,.013,(z0+z1)/2);m.renderOrder=2;house.add(m);CHALK.zones.push({x0,z0,x1,z1,c,g:c.getContext('2d'),tex});}
+function chalkZone(x,z){return CHALK.zones.find(q=>x>q.x0&&x<q.x1&&z>q.z0&&z<q.z1);}
+function chalkSeg(q,col,ax,az,bx,bz){const g=q.g;g.strokeStyle=col;g.lineWidth=5;g.lineCap=g.lineJoin='round';g.globalAlpha=.9;
+  g.beginPath();g.moveTo((ax-q.x0)*40,(az-q.z0)*40);g.lineTo((bx-q.x0)*40,(bz-q.z0)*40);g.stroke();q.tex.needsUpdate=true;}
+function chalkDrawStroke(st){const col=CHALK_COLS[st.c]||'#fff',p=st.p;
+  if(p.length===2){const q=chalkZone(p[0],p[1]);if(q)chalkSeg(q,col,p[0],p[1],p[0]+.01,p[1]);return;}
+  for(let i=2;i<p.length;i+=2){const q=chalkZone(p[i-2],p[i-1]);if(q&&q===chalkZone(p[i],p[i+1]))chalkSeg(q,col,p[i-2],p[i-1],p[i],p[i+1]);}}
+function chalkRedraw(){for(const q of CHALK.zones){q.g.clearRect(0,0,q.c.width,q.c.height);q.tex.needsUpdate=true;}
+  [...CHALK.strokes.values()].sort((a,b)=>a.t-b.t).forEach(chalkDrawStroke);if(CHALK.cur)chalkDrawStroke(CHALK.cur);}
+function cleanStroke(d){if(!d||!Array.isArray(d.p))return null;const p=d.p.slice(0,160).filter(v=>typeof v==='number'&&isFinite(v));if(p.length<2||p.length%2)return null;
+  return{c:Number.isInteger(d.c)&&d.c>=0&&d.c<CHALK_COLS.length?d.c:0,p,t:typeof d.t==='number'?d.t:0};}
+async function connectChalk(){
+  for(let i=0;i<40&&!(window.claude&&typeof window.claude.use==='function');i++)await new Promise(r=>setTimeout(r,250));
+  try{CHALK.db=window.claude?await window.claude.use('db'):null;}catch(e){CHALK.db=null;}
+  if(!CHALK.db)return;
+  try{CHALK.db.collection('chalk').onSnapshot(snap=>{CHALK.strokes.clear();for(const doc of snap.docs){if(!/^k\d{1,2}$/.test(doc.id))continue;const st=cleanStroke(doc.data());if(st)CHALK.strokes.set(doc.id,st);}chalkRedraw();},()=>{});}catch(e){}
+}
+connectChalk();
+async function saveStroke(st){if(st.p.length<2)return;
+  let id=null;for(let k=0;k<60;k++)if(!CHALK.strokes.has('k'+k)){id='k'+k;break;}
+  if(!id){let old=null;for(const [k,v] of CHALK.strokes)if(!old||v.t<CHALK.strokes.get(old).t)old=k;id=old;}   // 60 drawings max: the oldest gets wiped
+  st.t=Date.now();CHALK.strokes.set(id,st);
+  if(CHALK.db){try{await CHALK.db.doc('chalk/'+id).set({c:st.c,p:st.p,t:st.t});}catch(e){toast("✏️ Your drawing is only on your screen — it couldn't be saved for everyone");}}}
+function toggleChalk(){CHALK.on=!CHALK.on;setTimeout(updInv,0);
+  toast(CHALK.on?'✏️ You picked up chalk! Hold the mouse to draw on the floor · 1-5 = color · L = put it away':'✏️ You put the chalk away');}
+function updateChalkDraw(){
+  if(!CHALK.on||level!==0||game||!started)return;
+  for(let i=0;i<5;i++)if(P.has('Digit'+(i+1))&&!emOpen){CHALK.col=i;toast('✏️ Chalk color: '+['white','pink','blue','yellow','green'][i]);}
+  const drawing=mouseHeld&&locked();
+  if(drawing){
+    // where is the crosshair pointing on the floor?
+    const d=new THREE.Vector3();camera.getWorldDirection(d);if(d.y>-.05){return;}
+    const t=-(camera.position.y-.01)/d.y;if(t>9)return;const x=camera.position.x+d.x*t,z=camera.position.z+d.z*t;
+    if(!chalkZone(x,z))return;
+    if(!CHALK.cur){CHALK.cur={c:CHALK.col,p:[+x.toFixed(2),+z.toFixed(2)],t:Date.now()};chalkDrawStroke(CHALK.cur);return;}
+    const p=CHALK.cur.p,lx=p[p.length-2],lz=p[p.length-1];
+    if(Math.hypot(x-lx,z-lz)>.06){p.push(+x.toFixed(2),+z.toFixed(2));const q=chalkZone(lx,lz);if(q&&q===chalkZone(x,z))chalkSeg(q,CHALK_COLS[CHALK.cur.c],lx,lz,x,z);
+      if(p.length>=150){const st=CHALK.cur;CHALK.cur={c:st.c,p:[p[p.length-2],p[p.length-1]],t:Date.now()};saveStroke(st);}}}
+  else if(CHALK.cur){const st=CHALK.cur;CHALK.cur=null;saveStroke(st);}
+}
+// 🧹 MOP: swing it (or hold the mouse and walk around with it) to scrub chalk drawings off the floor
+let lastMop=0;
+function mopErase(quiet){const fx=Math.sin(me.ry),fz=Math.cos(me.ry),x=me.x+fx*1.1,z=me.z+fz*1.1,R=1.05,R2=R*R;let n=0;
+  // saved drawings: cut out the scrubbed part, keep the rest
+  for(const [id,st] of [...CHALK.strokes]){const p=st.p;let hit=false;for(let i=0;i<p.length;i+=2)if((p[i]-x)**2+(p[i+1]-z)**2<R2){hit=true;break;}
+    if(!hit)continue;n++;const runs=[];let cur=[];
+    for(let i=0;i<p.length;i+=2){if((p[i]-x)**2+(p[i+1]-z)**2<R2){if(cur.length>=4)runs.push(cur);cur=[];}else cur.push(p[i],p[i+1]);}
+    if(cur.length>=4)runs.push(cur);
+    const first=runs.shift();
+    if(first){st.p=first;st.t=Date.now();if(CHALK.db)CHALK.db.doc('chalk/'+id).set({c:st.c,p:first,t:st.t}).catch(()=>{});}
+    else{CHALK.strokes.delete(id);if(CHALK.db)CHALK.db.doc('chalk/'+id).set({c:0,p:[],t:Date.now()}).catch(()=>{});}   // all scrubbed away
+    for(const r of runs)saveStroke({c:st.c,p:r,t:Date.now()});}
+  // chalk outlines around sleeping players: mine go right away, everyone else's get scrubbed on their screen
+  const before=me.chalk.length;me.chalk=me.chalk.filter(c=>(c[0]-x)**2+(c[1]-z)**2>R2*1.6);if(me.chalk.length!==before)n++;
+  for(const [id,e] of peers)if(e.ck&&e.ck.some(c=>(c[0]-x)**2+(c[1]-z)**2<R2*1.6))n++;
+  me.eraseSend=[+x.toFixed(2),+z.toFixed(2),Date.now()];sendPresence(true);
+  if(n){chalkRedraw();if(!quiet||performance.now()-lastMop>1500){lastMop=performance.now();toast('🧹 Scrub scrub! Chalk wiped away ✨');}}}
+function gotErase(x,z){const R2=1.05*1.05*1.6,b=me.chalk.length;me.chalk=me.chalk.filter(c=>(c[0]-x)**2+(c[1]-z)**2>R2);if(me.chalk.length!==b)sendPresence(true);}
+let mopScrubT=0;
+function updateMopScrub(){const hp=me.holding!=null?PLANTS[me.holding]:null;if(!hp||hp.kind!=='mop'||level!==0)return;
+  if(toolCharge.on&&me.moving&&performance.now()-mopScrubT>300){mopScrubT=performance.now();mopErase(true);}}
 function openSodaBag(){if(!me.sodaBag||!me.sodaBag.length){toast('🥤 You have no drinks saved. Buy some at the Hacker Soda machine in the Code Cave!');return;}startGame(SodaBag());}
 function SodaBag(){
   let sel=0;
@@ -3584,7 +3962,7 @@ function updateStore(){
 // ======================================================================
 // JUKEBOX: original arcade songs made with the computer's synthesizer
 // ======================================================================
-const SONGS=[
+var SONGS=[
   {name:'Neon Nights',emo:'🌃',col:'#ff3df2',bpm:118,wave:'square',
    bass:[45,45,0,45,41,41,0,41,43,43,0,43,40,40,0,40],
    lead:[69,0,72,0,76,0,74,72,71,0,72,0,67,0,0,0, 69,0,72,0,76,0,79,77,76,0,74,0,72,0,71,0],
@@ -3606,7 +3984,7 @@ const SONGS=[
    lead:[77,0,0,81,0,0,84,0,82,0,0,79,0,0,0,0, 77,0,0,76,0,0,72,0,74,0,0,72,0,0,0,0],
    drums:'k...h...k...h...'},
 ];
-const JUKE={x:-32.55,z:0,song:-1,t:0,playing:-1,startT:0,step:0,next:0,master:null,noise:null,scr:null,scrTex:null,lights:[],drawn:''};
+var JUKE={x:-32.55,z:0,song:-1,t:0,playing:-1,startT:0,step:0,next:0,master:null,noise:null,scr:null,scrTex:null,lights:[],drawn:''};
 function getAC(){if(!window._ac)window._ac=new (window.AudioContext||window.webkitAudioContext)();return window._ac;}
 addEventListener('pointerdown',()=>{try{if(window._ac&&window._ac.state==='suspended')window._ac.resume();}catch(e){}});
 addEventListener('keydown',()=>{try{if(window._ac&&window._ac.state==='suspended')window._ac.resume();}catch(e){}});
@@ -4090,7 +4468,7 @@ function loop(){
   // keep telling everyone you're still here, even while playing a machine game
   if(started&&room&&performance.now()-lastSendT>1500){beat=(beat+1)%1000;sendPresence(true);}
   // my avatar
-  meAv.position.set(me.x,me.y,me.z);meAv.rotation.y=me.ry;animAvatar(meAv,me.moving,dt);
+  meAv.position.set(me.x,me.y,me.z);meAv.rotation.y=me.ry;meAv.rotation.z=performance.now()<(me.revUntil||0)?Math.PI:0;meAv.userData.canDance=!game&&!me.afk&&!me.crouch&&!me.inVent&&level===0&&me.z>-40&&!me.hiding;animAvatar(meAv,me.moving,dt);
   // other players
   const now=performance.now();
   for(const e of peers.values()){try{
@@ -4101,6 +4479,8 @@ function loop(){
     e.av.scale.y=(e.v||e.cr)?.5:1;
     {const fx=e.fx,sz=fx?fx[2]:1;e.av.scale.y*=sz;if(!e.matStart)e.av.scale.x=e.av.scale.z=sz;
      if(fx&&fx[1])e.av.visible=false;                                   // ghost fizz: invisible!
+     e.av.rotation.z=(fx&&fx[3])?Math.PI:0;                            // reverse gravity: upside down on the ceiling
+     afkDecor(e,now);
      if(e.hc>=0){if(!e.hcan){e.hcan=makeHCan();e.hcan.position.set(.55,.95,.12);e.av.add(e.hcan);}if(e.hcanK!==e.hc){colorHCan(e.hcan,e.hc);e.hcanK=e.hc;}e.hcan.visible=true;}
      else if(e.hcan)e.hcan.visible=false;
      if(fx&&fx[0]){e.av.userData.mat.color.setHSL((now/1500+e.av.position.x*.1)%1,.9,.6);e.rbOn=true;}
@@ -4109,7 +4489,7 @@ function loop(){
       if(f<1){const q=Math.max(.03,f*f);e.av.scale.y*=q;e.av.scale.x=e.av.scale.z=.5+.5*q+Math.sin(now/25)*.08*(1-f);}
       else{e.matStart=0;e.av.scale.x=e.av.scale.z=e.fx?e.fx[2]:1;}}
     e.av.userData.label.visible=!e.hid&&!e.cr;
-    animAvatar(e.av,e.mv,dt);
+    e.av.userData.canDance=!e.afk&&!e.cr&&!e.v&&e.lv===0&&e.tz>-40&&!e.hid;animAvatar(e.av,e.mv,dt);
   }catch(err){}}
   for(const av of [meAv,...[...peers.values()].map(e=>e.av)])if(av.userData.bubble.visible&&now>av.userData.bubbleUntil)av.userData.bubble.visible=false;
   // animations
@@ -4142,7 +4522,7 @@ function loop(){
   updateDarts(dt);
   updateCamera(dt);
   updateSpray(dt);
-  try{updateHCan(dt);updateHDrops();}catch(e){}
+  try{updateHCan(dt);updateHDrops();updateChalk();updateChalkDraw();updateMopScrub();}catch(e){}
   updateTools(dt);
   updateHelp();
   updateVend();updateSecrets();updateStore();updateVoiceVolumes();updateJuke();updateHockey3D();
@@ -4157,5 +4537,7 @@ function loop(){
 }
 loop();
 </script>
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
 </body>
 </html>
