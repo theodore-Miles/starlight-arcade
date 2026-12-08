@@ -851,7 +851,7 @@ function applyPeer(p){const s=p.presence||{};let r=remotes.get(p.peer);
  r.k.snow=s.s|0;r.k.scoop=!!s.sc;r.h=Math.max(0,s.h|0);r.w=s.w;r.u=typeof s.u==='string'?s.u:(p.by||null);r.sv=!!s.sv;r.sl=!!s.sl;r.k.crouch=!!s.cr;const sd=s.sd;r.sd=sd&&okNum(sd.x,HALF)&&okNum(sd.z,HALF)&&okNum(sd.y,20)&&okNum(sd.a,1e4)?{x:sd.x,y:sd.y,z:sd.z,a:sd.a,l:Math.max(0,Math.min(SLEDMAX,sd.l|0))}:null;
  r.tw=Array.isArray(s.tw)?s.tw.slice(0,3).filter(e=>e&&typeof e.id==='string'&&e.id.length<90&&okNum(e.x,HALF)&&okNum(e.z,HALF)&&okNum(e.y,20)).map(e=>({id:e.id,x:e.x,y:e.y,z:e.z,a:okNum(e.a,1e4)?e.a:0,nm:cleanText(e.nm).slice(0,18)})):null;
  for(const e of Array.isArray(s.th)?s.th:[])if(e&&+e.id>r.seen.th){r.seen.th=+e.id;const a=e.p,v=e.v;
-  if(Array.isArray(a)&&Array.isArray(v)&&a.length===3&&v.length===3&&a.every(n=>okNum(n,60))&&v.every(n=>okNum(n,60))){{const nb=spawnBall(r.k,p.peer,new THREE.Vector3(...a),new THREE.Vector3(...v),Math.max(0,Math.min(3,e.k|0)));if(typeof e.tn==='string'){const tn=cleanText(e.tn).slice(0,18);if(tn)nb.tn=tn}}if(Math.hypot(a[0]-r.k.pos.x,a[2]-r.k.pos.z)<1.5)r.k.throwT=.35;sfx('whoosh',{x:a[0],z:a[2]})}}
+  if(Array.isArray(a)&&Array.isArray(v)&&a.length===3&&v.length===3&&a.every(n=>okNum(n,60))&&v.every(n=>okNum(n,60))){{const nb=spawnBall(r.k,p.peer,new THREE.Vector3(...a),new THREE.Vector3(...v),Math.max(0,Math.min(3,e.k|0)));if(typeof e.tn==='string'){const tn=cleanText(e.tn).slice(0,18);if(tn){nb.tn=tn;for(const T of throwers.values())if(!T.mine&&Math.hypot(T.x-a[0],T.z-a[2])<1.3){T.yaw=T.ta=Math.atan2(-v[0],-v[2]);T.recoil=.18}}}}if(Math.hypot(a[0]-r.k.pos.x,a[2]-r.k.pos.z)<1.5)r.k.throwT=.35;sfx('whoosh',{x:a[0],z:a[2]})}}
  if(r.seen.gv===undefined)r.seen.gv=maxId(s.gv);if(r.seen.cp===undefined)r.seen.cp=maxId(s.cp);if(r.seen.ch===undefined)r.seen.ch=maxId(s.ch);
  r.wv=!!s.wv;r.ih=Array.isArray(s.ih)?s.ih.slice(0,6).filter(h=>h&&okNum(h.x,HALF)&&okNum(h.z,HALF)).map(h=>({id:h.id|0,x:h.x,z:h.z,rs:Array.isArray(h.rs)&&h.rs.length===HN&&h.rs.every(v=>okNum(v,3.5))?h.rs.map(v=>Math.max(.6,v)):null})):null;syncHoles();r.lf=!!s.lf;r.k.noTracks=!!s.hg;r.k.dance=!!s.dn;r.fls=!!s.fls;r.bt=!!s.bt;r.fd=fdOk(s.fd);if(r.seen.ld===undefined)r.seen.ld=maxId(s.ld);
  for(const e of Array.isArray(s.ld)?s.ld:[])if(e&&+e.id>r.seen.ld){r.seen.ld=+e.id;if(e.to===uid&&S&&started){if(S.load<SLEDMAX){S.load++;saveSoon();pushSoon();ammo()}if(Date.now()>ldGotT){ldGotT=Date.now()+6000;toast(name+' is putting snow on your sled!')}}}
@@ -957,7 +957,7 @@ const throwers=new Map(),dbThrowers=new Map();let myThrowers=[],thrRestored=fals
 function makeThrower(ci,name){const g=new THREE.Group(),sh=o=>{o.castShadow=true;g.add(o);return o};
  sh(new THREE.Mesh(new THREE.CylinderGeometry(.45,.55,.45,16),L(PAL[ci]))).position.y=.22;
  sh(new THREE.Mesh(new THREE.SphereGeometry(.4,16,12),L(0xffffff))).position.y=.7;
- const head=new THREE.Group();head.position.y=1.05;g.add(head);
+ const head=new THREE.Group();head.rotation.order='YXZ';head.position.y=1.05;g.add(head);
  const hb=new THREE.Mesh(new THREE.SphereGeometry(.27,14,10),L(0xffffff));hb.castShadow=true;head.add(hb);
  const band=new THREE.Mesh(new THREE.TorusGeometry(.27,.05,8,20),L(PAL[ci]));band.rotation.x=Math.PI/2;head.add(band);
  const bar=new THREE.Mesh(new THREE.CylinderGeometry(.09,.12,.65,10),L(PAL[(ci+3)%8]));bar.rotation.x=Math.PI/2;bar.position.z=-.38;bar.castShadow=true;head.add(bar);
@@ -966,12 +966,12 @@ function makeThrower(ci,name){const g=new THREE.Group(),sh=o=>{o.castShadow=true
  const tag=nameTag(name);tag.position.y=2.15;tag.scale.set(1.2,.3,1);g.add(tag);scene.add(g);return{g,head}}
 function syncThrowers(){const want=new Map(),online=new Set();
  for(const r of remotes.values())if(r.u&&r.tw)online.add(r.u);
- for(const [id,d] of dbThrowers)if(d.u!==uid&&!online.has(d.u))want.set(id,{x:d.x,y:d.y,z:d.z,ci:d.ci,n:d.nm||d.n+"'s shooter"});
+ for(const [id,d] of dbThrowers)if(d.u!==uid&&!online.has(d.u))want.set(id,{x:d.x,y:d.y,z:d.z,ci:d.ci,n:d.nm||d.n+"'s shooter",off:1});
  for(const r of remotes.values())for(const e of r.tw||[])want.set(e.id,{x:e.x,y:e.y,z:e.z,ci:r.k.ci,n:e.nm||r.k.nick+"'s shooter",a:e.a});
  for(const t of myThrowers)want.set(t.id,{x:t.x,y:t.y,z:t.z,ci:colorIdx,n:t.nm||myName()+"'s shooter",mine:t});
  for(const [id,T] of throwers)if(!want.has(id)||want.get(id).ci!==T.ci||want.get(id).n!==T.n){scene.remove(T.m.g);throwers.delete(id)}
  for(const [id,w] of want){let T=throwers.get(id);if(!T){T={id,ci:w.ci,n:w.n,x:w.x,y:w.y,z:w.z,yaw:0,dmg:0,cool:1+Math.random()*2,m:makeThrower(w.ci,w.n)};throwers.set(id,T)}
-  T.mine=w.mine||null;if(!T.mine){T.x=w.x;T.z=w.z;T.y=w.y;if(w.a!==undefined)T.ta=w.a}}}
+  T.mine=w.mine||null;T.off=!!w.off;if(!T.mine){T.x=w.x;T.z=w.z;T.y=w.y;if(w.a!==undefined)T.ta=w.a}}}
 function saveThrower(t){if(db&&canSave)db.doc('winters/'+winter+'/throwers/'+t.id).set({x:t.x,y:t.y,z:t.z,ci:colorIdx,n:myName(),nm:t.nm||'',u:uid}).catch(writeFailed)}
 function placeThrower(){if(!playing)return;if(frozenNow()||needGlobe())return;if(!own.t){toast('Buy the snowball shooter at the pavilion shop');return}if(onSled){toast('Hop off your sled first');return}if(myThrowers.length>=3){toast('You can have 3 throwers at a time');return}
  if(P.snow<5){toast('A thrower costs 5 snowballs. Dig more snow!');return}const a=aimPoint();
@@ -985,16 +985,20 @@ let nameFor=null;
 $('nameBox').addEventListener('submit',e=>{e.preventDefault();const t=nameFor,n=cleanText($('nameIn').value).slice(0,18);closeNameBox();if(!t||!myThrowers.includes(t))return;
  t.nm=n;saveThrower(t);syncThrowers();pushSoon();toast(n?'Your shooter is called '+n+'!':'Your shooter has no name')});
 $('nameIn').addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();closeNameBox()}});
-function throwerFire(T,r){const bx=T.x-Math.sin(T.yaw)*.75,bz=T.z-Math.cos(T.yaw)*.75,p=new THREE.Vector3(bx,T.y+1.05,bz);
+const ghostK={nick:'a shooter',pos:new THREE.Vector3(1e4,0,1e4)};
+function throwerFire(T,r,local){const bx=T.x-Math.sin(T.yaw)*.75,bz=T.z-Math.cos(T.yaw)*.75,p=new THREE.Vector3(bx,T.y+1.05,bz);
  let dx=r.k.pos.x-bx,dz=r.k.pos.z-bz,d=Math.hypot(dx,dz)||1;const err=.25+d*.035;dx+=(Math.random()-.5)*err*2;dz+=(Math.random()-.5)*err*2;d=Math.hypot(dx,dz)||1;
- const vh=15,tt=d/vh,vy=(r.k.pos.y+1.1-p.y+.5*G*tt*tt)/tt,v=new THREE.Vector3(dx/d*vh,vy,dz/d*vh);const tb=spawnBall(P,myPeer,p,v);tb.fromT=true;tb.tn=T.n;sfx('whoosh',p);
+ const vh=15,tt=d/vh,vy=(r.k.pos.y+1.1-p.y+.5*G*tt*tt)/tt,v=new THREE.Vector3(dx/d*vh,vy,dz/d*vh);const tb=spawnBall(local?ghostK:P,local?'ghost':myPeer,p,v);tb.fromT=true;tb.tn=T.n;sfx('whoosh',p);T.recoil=.18;if(local)return;
  const r3=a=>Math.round(a*100)/100;myTh.push({id:++thSeq,p:[r3(p.x),r3(p.y),r3(p.z)],v:[r3(v.x),r3(v.y),r3(v.z)],tn:T.n});if(myTh.length>6)myTh.shift();pushSoon()}
 function updThrowers(dt){for(const T of throwers.values()){T.y=floorAt(T.x,T.z,T.y+.4);if(T.mine)T.mine.y=Math.round(T.y*100)/100;
   if(T.mine&&started){T.cool-=dt;let best=null,bd=18;for(const r of remotes.values()){const d=Math.hypot(r.k.pos.x-T.x,r.k.pos.z-T.z);if(d<bd&&d>1.2){bd=d;best=r}}
-   if(best){const want=Math.atan2(-(best.k.pos.x-T.x),-(best.k.pos.z-T.z));T.yaw+=angTo(T.yaw,want)*Math.min(1,dt*4);if(T.cool<=0&&Math.abs(angTo(T.yaw,want))<.25){T.cool=2.2+Math.random()*1.2;throwerFire(T,best)}}
+   if(best){const want=Math.atan2(-(best.k.pos.x-T.x),-(best.k.pos.z-T.z));T.yaw+=Math.max(-dt*2.6,Math.min(dt*2.6,angTo(T.yaw,want)));if(T.cool<=0&&Math.abs(angTo(T.yaw,want))<.1){T.cool=2.2+Math.random()*1.2;throwerFire(T,best)}}
    else T.yaw+=dt*.4;T.mine.a=Math.round(T.yaw*100)/100}
-  else if(T.ta!==undefined)T.yaw+=angTo(T.yaw,T.ta)*Math.min(1,dt*8);
-  T.m.g.position.set(T.x,T.y,T.z);T.m.head.rotation.y=T.yaw}}
+  else if(T.off&&started){T.cool-=dt;const d=Math.hypot(P.pos.x-T.x,P.pos.z-T.z);
+   if(d<18&&d>1.2&&!frozenNow()){const want=Math.atan2(-(P.pos.x-T.x),-(P.pos.z-T.z));T.yaw+=Math.max(-dt*2.6,Math.min(dt*2.6,angTo(T.yaw,want)));
+    if(T.cool<=0&&Math.abs(angTo(T.yaw,want))<.1){T.cool=2.6+Math.random()*1.4;throwerFire(T,{k:{pos:P.pos}},true)}}else T.yaw+=dt*.4}
+  else if(T.ta!==undefined)T.yaw+=Math.max(-dt*5,Math.min(dt*5,angTo(T.yaw,T.ta)));
+  T.recoil=Math.max(0,(T.recoil||0)-dt);T.m.g.position.set(T.x,T.y,T.z);T.m.head.rotation.y=T.yaw;T.m.head.rotation.x=-T.recoil*.9}}
 function throwerHit(b,p){for(const T of throwers.values()){if((p.x-T.x)**2+(p.z-T.z)**2<.3&&p.y>T.y&&p.y<T.y+1.35){
   if(T.mine&&!b.fromT&&++T.dmg>=5){puff(new THREE.Vector3(T.x,T.y+.8,T.z),24);removeMyThrower(T.id);toast(b.owner===P?'You knocked down your own shooter, '+T.n+'!':'Oh no! '+T.n+' got smashed')}return true}}return false}
 
