@@ -166,7 +166,22 @@ button{font-family:inherit}
 .item b{font-size:18px}.item span{grid-column:1;font-size:14px;opacity:.8}
 .item button{grid-row:1/3;grid-column:2;font:800 15px "Baloo 2",sans-serif;border:0;border-radius:12px;padding:8px 12px;min-height:44px;min-width:104px;cursor:pointer;background:#e8a317;color:#17304f}
 .item button:disabled{background:#dfe7ef;color:#6a7d93;cursor:default}
-.item.own{border-color:#3aa76d}.item button.use{background:var(--ink);color:#fff}
+.item.own{border-color:#3aa76d}
+#shop .card{max-width:min(1180px,97vw)}
+.tree{display:grid;grid-template-columns:repeat(auto-fit,minmax(178px,1fr));gap:14px;margin:0 0 12px;align-items:start}
+.branch{display:flex;flex-direction:column;align-items:stretch;background:#eef4fa;border-radius:18px;padding:10px}
+.branch h3{margin:0 0 8px;font-size:19px;text-align:center}
+.node{display:flex;flex-direction:column;gap:4px;background:#fff;border:3px solid #d6e4f2;border-radius:14px;padding:8px 10px}
+.node b{font-size:16px;line-height:1.15}
+.node span{font-size:12.5px;line-height:1.3;opacity:.8}
+.node button{font:800 14px "Baloo 2",sans-serif;border:0;border-radius:10px;padding:6px 8px;min-height:40px;cursor:pointer;background:#e8a317;color:#17304f;margin-top:2px}
+.node button:disabled{background:#dfe7ef;color:#6a7d93;cursor:default}
+.node button.use{background:var(--ink);color:#fff}
+.node.own{border-color:#3aa76d;background:#f0fbf4}
+.node.ready{border-color:#e8a317;box-shadow:0 0 0 3px rgba(232,163,23,.25)}
+.node.locked{opacity:.55}
+.link{width:6px;height:16px;margin:0 auto;background:#c5d4e3;border-radius:3px}
+.link.on{background:#3aa76d}.item button.use{background:var(--ink);color:#fff}
 </style>
 <div id="shop" class="ov hide"><div class="card">
  <h2>Upgrade shop</h2>
@@ -303,7 +318,7 @@ button{font-family:inherit}
 <script>
 {
 const $=id=>document.getElementById(id);
-const G=14,W=240,HALF=118,MAXSNOW=20;
+const G=14,W=240,HALF=118;let MAXSNOW=20;
 const PAL=[0xe5484d,0x2f8fd8,0x3aa76d,0x8b5cf6,0xff8a3d,0xec4899,0x14b8a6,0xeab308],SKIN=[0xf1c9a5,0x8d5a3b,0xd9a77f,0xf6dcc3,0xb57b52];
 const hex=c=>'#'+c.toString(16).padStart(6,'0');
 const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
@@ -755,7 +770,7 @@ function player(dt){if(lift){liftStep(dt);held.visible=false;return}P.cool-=dt;c
 
 /* ---- HUD ---- */
 let tipT=0;function toast(s){const t=$('tip');t.textContent=s;t.classList.add('show');tipT=2}
-function ammo(){renderHotbar();$('kindN').textContent=ballKind?'Throwing: '+BALLS[ballKind].n:'';$('coinN').textContent='Coins: '+coins;$('ammoN').textContent=P.snow;$('sledN').textContent=S?'On your sled: '+S.load+(nearMySled()?' (throws use these first)':''):'';$('dots').innerHTML=Array.from({length:MAXSNOW},(_,i)=>'<i'+(i<P.snow?' class="on"':'')+'></i>').join('')}
+function ammo(){MAXSNOW=own.p?30:20;SLEDMAX=own.e?45:30;renderHotbar();$('kindN').textContent=ballKind?'Throwing: '+BALLS[ballKind].n:'';$('coinN').textContent='Coins: '+coins;$('ammoN').textContent=P.snow;$('sledN').textContent=S?'On your sled: '+S.load+(nearMySled()?' (throws use these first)':''):'';$('dots').innerHTML=Array.from({length:MAXSNOW},(_,i)=>'<i'+(i<P.snow?' class="on"':'')+'></i>').join('')}
 const sw=$('sw');PAL.forEach((c,i)=>{const b=document.createElement('button');b.style.background=hex(c);b.setAttribute('aria-label','Jacket colour '+(i+1));b.setAttribute('aria-pressed',i===colorIdx);
  b.onclick=()=>{colorIdx=i;for(const x of sw.children)x.setAttribute('aria-pressed',x===b)};sw.appendChild(b)});
 $('nick').value=nick;
@@ -780,7 +795,7 @@ function pushPresence(){if(!room)return;const r2=a=>Math.round(a*100)/100;lastPu
  room.presence({on:started,n:myName(),ci:colorIdx,u:uid,x:r2(P.pos.x),y:r2(P.pos.y),z:r2(P.pos.z),yw:r2(yaw),s:P.snow,h:P.hits,sc:scoopT>0,w:myVote,wi:winter,sv:canSave,th:myTh,hl:myHl,ac:myAc,gv:myGv,cp:myCp,tf:myTf,gm:myGm,fls:flashOn?1:0,ih:myHoles,lf:lift?1:0,hg:started&&!myGlobe?1:0,dn:Date.now()<danceUntil?1:0,bt:myBounty>0?1:0,ch:myCh,wv:waving?1:0,fd:waving?flagD:null,fl:myFlags,fz:frozenNow()?1:0,gl:myGlobe,sl:onSled?1:0,cr:crouch?1:0,sd:S?{x:r2(S.x),y:r2(S.y),z:r2(S.z),a:r2(S.a),l:S.load}:null,tw:myThrowers.map(t=>({id:t.id,x:t.x,y:t.y,z:t.z,a:t.a,nm:t.nm||''}))}).catch(()=>{})}
 function writeFailed(e){if(e&&e.code==='invalid_argument'){canSave=false;netNote="Can't save: ask the owner to give you edit access";status();pushSoon()}}
 async function saveMe(){if(!db||!canSave||!uid||saveBusy||!started)return;saveBusy=true;saveDue=false;lastSave=performance.now();svX=P.pos.x;svZ=P.pos.z;if(S){svSX=S.x;svSZ=S.z}
- try{await db.doc('winters/'+winter+'/players/'+uid).set({n:myName(),c:colorIdx,hits:P.hits,snow:P.snow,coins,gb:globeBonus,fd:flagD,own:{s:!!own.s,k:!!own.k,t:!!own.t,b:!!own.b,h:!!own.h,f:!!own.f,l:!!own.l,i:!!own.i,g:!!own.g,w:!!own.w,v:!!own.v,q:!!own.q,x:!!own.x,y:!!own.y},x:Math.round(P.pos.x*10)/10,z:Math.round(P.pos.z*10)/10,sled:S?{x:Math.round(S.x*10)/10,y:Math.round(S.y*10)/10,z:Math.round(S.z*10)/10,a:Math.round(S.a*100)/100,l:S.load}:null})}catch(e){writeFailed(e)}saveBusy=false}
+ try{await db.doc('winters/'+winter+'/players/'+uid).set({n:myName(),c:colorIdx,hits:P.hits,snow:P.snow,coins,gb:globeBonus,fd:flagD,own:{s:!!own.s,k:!!own.k,t:!!own.t,b:!!own.b,h:!!own.h,f:!!own.f,l:!!own.l,i:!!own.i,g:!!own.g,w:!!own.w,v:!!own.v,q:!!own.q,x:!!own.x,y:!!own.y,p:!!own.p,e:!!own.e},x:Math.round(P.pos.x*10)/10,z:Math.round(P.pos.z*10)/10,sled:S?{x:Math.round(S.x*10)/10,y:Math.round(S.y*10)/10,z:Math.round(S.z*10)/10,a:Math.round(S.a*100)/100,l:S.load}:null})}catch(e){writeFailed(e)}saveBusy=false}
 function status(){const n=1+[...remotes.values()].length;$('wname').textContent='Winter '+winter;
  $('net').textContent=(connected?n+(n===1?' player here':' players here'):'Just you')+' · '+netNote}
 function allPlayers(){const list=[{me:true,w:myVote}];if(room)for(const r of remotes.values())list.push({w:r.w});return list}
@@ -810,7 +825,7 @@ function setWinter(w){const changed=winterKnown&&w!==winter;winter=w;winterKnown
   unsubs.push(db.collection('winters/'+w+'/throwers').onSnapshot(q=>{dbThrowers.clear();for(const d of q.docs){const v=d.data()||{};if(okNum(v.x,HALF)&&okNum(v.z,HALF)&&okNum(v.y,20))dbThrowers.set(d.id,{x:v.x,y:v.y,z:v.z,ci:(v.ci|0)>=0&&(v.ci|0)<8?v.ci|0:0,n:String(v.n||'Snowkid').slice(0,12),nm:cleanText(v.nm).slice(0,18),u:String(v.u||'')})}
    if(!thrRestored&&!q.metadata.fromCache){thrRestored=true;for(const [id,v] of dbThrowers)if(!penalized&&v.u===uid&&(own.t=true)&&!myThrowers.some(t=>t.id===id)&&myThrowers.length<3)myThrowers.push({id,x:v.x,y:v.y,z:v.z,a:0,nm:v.nm||''})}syncThrowers()},err));
   unsubs.push(db.collection('winters/'+w+'/players').onSnapshot(q=>{saved.clear();for(const d of q.docs)saved.set(d.id,d.data());
-   if(!restored&&!q.metadata.fromCache){restored=true;const me=uid&&saved.get(uid);if(me&&!changed&&!penalized){if(okNum(me.hits,1e6))P.hits=Math.max(P.hits,me.hits|0);if(okNum(me.snow,99))P.snow=Math.min(MAXSNOW,me.snow|0);if(me.gb===true)globeBonus=true;if(okNum(me.coins,1e7))coins=Math.max(coins,me.coins|0);if(me.own&&typeof me.own==='object')for(const k of['s','k','t','b','h','f','l','i','g','w','v','q','x','y'])if(me.own[k]===true)own[k]=true;if(me.fd){flagD=fdOk(me.fd);refreshFpFlag()}if(me.sled)own.s=true;const ms=me.sled;if(!S&&ms&&okNum(ms.x,HALF)&&okNum(ms.z,HALF)&&okNum(ms.y,20)){S={x:ms.x,y:floorAt(ms.x,ms.z,ms.y+.5),z:ms.z,a:okNum(ms.a,1e4)?ms.a:0,vx:0,vz:0,load:Math.max(0,Math.min(SLEDMAX,ms.l|0))};mySled=makeSled(colorIdx)}
+   if(!restored&&!q.metadata.fromCache){restored=true;const me=uid&&saved.get(uid);if(me&&!changed&&!penalized){if(okNum(me.hits,1e6))P.hits=Math.max(P.hits,me.hits|0);if(okNum(me.snow,99))P.snow=Math.min(MAXSNOW,me.snow|0);if(me.gb===true)globeBonus=true;if(okNum(me.coins,1e7))coins=Math.max(coins,me.coins|0);if(me.own&&typeof me.own==='object')for(const k of['s','k','t','b','h','f','l','i','g','w','v','q','x','y','p','e'])if(me.own[k]===true)own[k]=true;if(me.fd){flagD=fdOk(me.fd);refreshFpFlag()}if(me.sled)own.s=true;const ms=me.sled;if(!S&&ms&&okNum(ms.x,HALF)&&okNum(ms.z,HALF)&&okNum(ms.y,20)){S={x:ms.x,y:floorAt(ms.x,ms.z,ms.y+.5),z:ms.z,a:okNum(ms.a,1e4)?ms.a:0,vx:0,vz:0,load:Math.max(0,Math.min(SLEDMAX,ms.l|0))};mySled=makeSled(colorIdx)}
     if(!started&&okNum(me.x,HALF)&&okNum(me.z,HALF)){P.pos.x=me.x;P.pos.z=me.z;P.pos.y=floorAt(me.x,me.z,7.2)}ammo()}}board()},err))}
  status();voteUI();board()}
 const offSleds=new Map();
@@ -872,7 +887,7 @@ function makeSled(ci){const g=new THREE.Group(),m=L(PAL[ci]),dk=L(0x3a3f4a),sh=o
  const bg=new THREE.SphereGeometry(.095,8,6),balls=[];for(let q=0;q<15;q++){const b=new THREE.Mesh(bg,ballMat);const row=q%12;b.position.set(((row%3)-1)*.18,q<12?.29:.45,-.38+((row/3)|0)*.22+(q>=12?.1:0));b.visible=false;b.castShadow=true;g.add(b);balls.push(b)}
  g.userData.balls=balls;scene.add(g);return g}
 function showLoad(g,n){g.userData.balls.forEach((b,i)=>b.visible=i<Math.min(15,n))}
-const SLEDMAX=30;
+let SLEDMAX=30;
 let onSled=false,sledYaw=0,mySled=null,sledStep=0,S=null,loadT=0,touchLoad=false,svSX=0,svSZ=0;const sv={x:0,z:0};
 const nearMySled=()=>!!S&&(onSled||Math.hypot(S.x-P.pos.x,S.z-P.pos.z)<2.4&&Math.abs(S.y-P.pos.y)<1.5);
 const sledReach=()=>!!S&&(onSled||Math.hypot(S.x-P.pos.x,S.z-P.pos.z)<6&&Math.abs(S.y-P.pos.y)<3);
@@ -983,16 +998,28 @@ const ITEMS=[{k:'l',n:'Flashlight',p:25,d:'A bright, wide beam that lights up th
  {k:'q',n:'Big shovel',p:30,d:'Digs a wide hole and gets you 2 snowballs every scoop. Press 2 again to switch shovels.'},
  {k:'x',n:'Drill shovel',p:35,d:'Digs straight into the snow, great for tunnels. Gets 2 snowballs a scoop.'},
  {k:'y',n:'Level shovel',p:25,d:'Makes the snow flat at the height of your feet: scoops away bumps and fills holes with your snow. Great for building floors.'},
+ {k:'p',n:'Big pockets',p:40,d:'Carry 30 snowballs instead of 20.'},
+ {k:'e',n:'Big sled',p:35,d:'Your sled carries 45 snowballs instead of 30.'},
  {k:'b',n:'Snow blaster',p:80,d:'A hand-held blaster that fires snowballs really fast (item 3). Hold the mouse button.'}];
-function renderShop(){$('coinsTxt').textContent='You have '+coins+' coins. Earn 50 coins for each snow globe you find. If someone finds yours, you lose everything!';
- const box=$('items');box.textContent='';for(const it of ITEMS){const row=document.createElement('div');row.className='item'+(own[it.k]?' own':'');const b=document.createElement('b');b.textContent=it.n;
-  const sp=document.createElement('span');sp.textContent=it.d;const bt=document.createElement('button');
-  if(own[it.k]&&it.k==='f'){bt.textContent='Design it';bt.className='use';bt.onclick=openFlagEd}
-  else if(own[it.k]&&it.k==='zz'){bt.textContent=blasterOn?'Use hands':'Use blaster';bt.className='use';bt.onclick=()=>{toggleBlaster();renderShop()}}
-  else if(own[it.k]){bt.textContent='Owned';bt.disabled=true}
-  else{bt.textContent=coins>=it.p?'Buy for '+it.p:'Need '+it.p+' coins';bt.disabled=coins<it.p;bt.onclick=()=>buy(it)}
-  row.append(b,bt,sp);box.appendChild(row)}}
-function buy(it){if(own[it.k]||coins<it.p)return;coins-=it.p;own[it.k]=true;{const si=SHOV.findIndex(v=>v.k===it.k);if(si>0){shovKind=si;try{localStorage.setItem('sd-shov',si)}catch(e){}hbKey=''}}sfx('pack');toast('You bought the '+it.n.toLowerCase()+'!');if(it.k==='b')blasterOn=true;ammo();saveSoon();renderShop()}
+const TREE=[{n:'Snowballs',ic:'❄️',k:['i','w','g','b']},{n:'Digging',ic:'⛏️',k:['v','y','q','x','p']},{n:'Sledding',ic:'🛷',k:['s','e','k']},{n:'Building',ic:'🚩',k:['f','t']},{n:'Night & warmth',ic:'🔦',k:['l','h']}];
+const itemBy=k=>ITEMS.find(it=>it.k===k);
+function needFor(k){for(const br of TREE){const i=br.k.indexOf(k);if(i>0)return br.k[i-1]}return null}
+function renderShop(){const total=ITEMS.length,got=ITEMS.filter(it=>own[it.k]).length;
+ $('coinsTxt').textContent='You have '+coins+' coins. You own '+got+' of '+total+' upgrades. Buy one to unlock the next one below it!';
+ const box=$('items');box.textContent='';box.className='tree';
+ for(const br of TREE){const col=document.createElement('div');col.className='branch';const h=document.createElement('h3');h.textContent=br.ic+' '+br.n;col.appendChild(h);
+  br.k.forEach((k,idx)=>{const it=itemBy(k);if(!it)return;const need=needFor(k),locked=!own[k]&&need&&!own[need];
+   if(idx>0){const ln=document.createElement('div');ln.className='link'+(own[br.k[idx-1]]?' on':'');col.appendChild(ln)}
+   const node=document.createElement('div');node.className='node'+(own[k]?' own':locked?' locked':coins>=it.p?' ready':'');
+   const b=document.createElement('b');b.textContent=(own[k]?'✓ ':locked?'🔒 ':'')+it.n;const sp=document.createElement('span');sp.textContent=locked?'Buy '+itemBy(need).n.toLowerCase()+' first. '+it.d:it.d;
+   const bt=document.createElement('button');
+   if(own[k]&&k==='f'){bt.textContent='Design it';bt.className='use';bt.onclick=openFlagEd}
+   else if(own[k]){bt.textContent='Owned';bt.disabled=true}
+   else if(locked){bt.textContent='Locked ('+it.p+')';bt.disabled=true}
+   else{bt.textContent=coins>=it.p?'Buy for '+it.p:'Need '+it.p+' coins';bt.disabled=coins<it.p;bt.onclick=()=>buy(it)}
+   node.append(b,sp,bt);col.appendChild(node)});
+  box.appendChild(col)}}
+function buy(it){if(own[it.k]||coins<it.p)return;{const nd=needFor(it.k);if(nd&&!own[nd]){toast('Buy '+itemBy(nd).n.toLowerCase()+' first');return}}coins-=it.p;own[it.k]=true;{const si=SHOV.findIndex(v=>v.k===it.k);if(si>0){shovKind=si;try{localStorage.setItem('sd-shov',si)}catch(e){}hbKey=''}}sfx('pack');toast('You bought the '+it.n.toLowerCase()+'!');if(it.k==='b')blasterOn=true;ammo();saveSoon();renderShop()}
 function openShop(){if(!started)return;if(!nearShop()){toast('Upgrades are sold at the pavilion with the red roof and the gold light, next to where you start');return}modal=true;renderShop();$('shop').classList.remove('hide');if(document.pointerLockElement)document.exitPointerLock();$('sclose').focus()}
 function closeShop(){modal=false;$('shop').classList.add('hide')}
 function toggleBlaster(){if(!own.b){toast('Buy the snow blaster at the pavilion shop');return}blasterOn=!blasterOn;toast(blasterOn?'Snow blaster ready! Hold to fire':'Back to throwing by hand')}
