@@ -1126,6 +1126,13 @@ function takeFlag(){if(!playing||frozenNow())return false;const f=nearFlag();if(
  if(f.on){coins+=5;myTf.push({id:++tfSeq,f:f.id,u:f.u});if(myTf.length>6)myTf.shift();toast('You took '+f.n+"'s flag! +5 coins")}
  else toast('You picked up '+f.n+"'s flag. They aren't playing right now, so no coins this time");
  sfx('pack');puff(new THREE.Vector3(f.x,f.y+1.2,f.z),12);syncFlags();ammo();saveSoon();pushSoon();return true}
+function nearMine(){let best=null,bd=2.4;for(const f of myFlags){const d=Math.hypot(f.x-P.pos.x,f.z-P.pos.z);if(d<bd&&Math.abs(f.y-P.pos.y)<3){bd=d;best={kind:'flag',f}}}
+ for(const v of dbSigns.values()){if(v.u!==uid)continue;const d=Math.hypot(v.x-P.pos.x,v.z-P.pos.z);if(d<bd&&Math.abs(v.y-P.pos.y)<3){bd=d;best={kind:'sign',f:v}}}return best}
+function pickUpMine(){if(!playing||frozenNow())return false;const m=nearMine();if(!m)return false;
+ if(m.kind==='flag'){myFlags=myFlags.filter(f=>f!==m.f);if(db&&canSave)db.doc('winters/'+winter+'/flags/'+m.f.id).delete().catch(()=>{});syncFlags();pushSoon();puff(new THREE.Vector3(m.f.x,m.f.y+1.2,m.f.z),10);toast('You picked up your flag. Plant it again any time (item 4)')}
+ else{lastSignText=m.f.t;dbSigns.delete(m.f.id);syncSigns();if(db&&canSave)db.doc('winters/'+winter+'/signs/'+m.f.id).delete().catch(()=>{});puff(new THREE.Vector3(m.f.x,m.f.y+1.4,m.f.z),10);toast('You picked up your sign. Put it up somewhere new with item 8, the words are saved')}
+ sfx('pack');return true}
+var lastSignText='';
 function clearMyFlags(){for(const f of myFlags)if(db&&canSave)db.doc('winters/'+winter+'/flags/'+f.id).delete().catch(()=>{});myFlags=[];syncFlags()}
 var lastFlagWant=new Map();
 function syncFlags(){const want=new Map(),online=new Set();
@@ -1135,7 +1142,8 @@ function syncFlags(){const want=new Map(),online=new Set();
  for(const f of myFlags)want.set(f.id,{...f,mine:1});lastFlagWant=want;
  for(const [id,F] of flagsShown){const w=want.get(id);if(!w||JSON.stringify(w.d)!==F.dk||w.x!==F.x||w.z!==F.z){scene.remove(F.g);flagsShown.delete(id)}}
  for(const [id,w] of want)if(!flagsShown.has(id)){const g=makeFlag(w.d,false);g.position.set(w.x,w.y,w.z);g.rotation.y=Math.random()*6;scene.add(g);flagsShown.set(id,{g,x:w.x,z:w.z,dk:JSON.stringify(w.d),y:w.y})}}
-function updFlags(dt){if(playing&&tipT<=0){const nf=nearFlag();if(nf&&!flagHinted.has(nf.id)){flagHinted.add(nf.id);toast('Press E to take '+nf.n+"'s flag"+(nf.on?' (+5 coins)':''))}}
+function updFlags(dt){if(playing&&tipT<=0&&!onSled){const mm=nearMine();if(mm&&!flagHinted.has('m'+mm.f.id)){flagHinted.add('m'+mm.f.id);toast('Press E to pick up your '+mm.kind)}}
+ if(playing&&tipT<=0){const nf=nearFlag();if(nf&&!flagHinted.has(nf.id)){flagHinted.add(nf.id);toast('Press E to take '+nf.n+"'s flag"+(nf.on?' (+5 coins)':''))}}
  for(const F of flagsShown.values()){F.y=floorAt(F.x,F.z,F.y+.4);F.g.position.y=F.y;waveFlag(F.g,time+F.x,.12)}
  fpFlag.visible=waving&&!third&&started;if(fpFlag.visible){waveFlag(fpFlag,time,.1);fpFlag.rotation.z=.2+Math.sin(time*5)*.4}
  const all=[...remotes.values()].map(r=>[r.k,r.wv,r.fd]);if(meK)all.push([meK,waving,flagD]);
@@ -1251,10 +1259,10 @@ function startSign(){if(!playing||frozenNow())return;if(mySigns().length>=MYSIGN
  if(Math.abs(a.x-PAVX)<5&&Math.abs(a.z-PAVZ)<5){toast("You can't put a sign inside the pavilion");return}
  for(const v of dbSigns.values())if(Math.hypot(v.x-a.x,v.z-a.z)<1.4){toast('There is already a sign right there');return}
  signAt={x:Math.round(a.x*100)/100,y:Math.round(a.y*100)/100,z:Math.round(a.z*100)/100,r:Math.round(yaw*100)/100};
- modal=true;$('signBox').classList.remove('hide');if(document.pointerLockElement)document.exitPointerLock();$('signIn').value='';$('signIn').focus()}
+ modal=true;$('signBox').classList.remove('hide');if(document.pointerLockElement)document.exitPointerLock();$('signIn').value=lastSignText;$('signIn').focus();$('signIn').select()}
 function closeSignBox(){modal=false;signAt=null;$('signBox').classList.add('hide');$('signIn').blur()}
 $('signBox').addEventListener('submit',e=>{e.preventDefault();const t=cleanText($('signIn').value).slice(0,60),at=signAt;closeSignBox();if(!at)return;if(!t){toast('Your sign needs some words!');return}
- const id=uid+'_'+Date.now().toString(36),sg={id,...at,t,u:uid,n:myName()};dbSigns.set(id,sg);syncSigns();sfx('pack');toast('You put up a sign!');
+ lastSignText='';const id=uid+'_'+Date.now().toString(36),sg={id,...at,t,u:uid,n:myName()};dbSigns.set(id,sg);syncSigns();sfx('pack');toast('You put up a sign!');
  if(db&&canSave)db.doc('winters/'+winter+'/signs/'+id).set({x:sg.x,y:sg.y,z:sg.z,r:sg.r,t,u:uid,n:sg.n}).catch(writeFailed)});
 $('signIn').addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();closeSignBox()}e.stopPropagation()});
 function removeSign(){if(!playing)return;const a=aimPoint(),px=a?a.x:P.pos.x,pz=a?a.z:P.pos.z;let best=null,bd=2.5;
@@ -1279,11 +1287,11 @@ $('giveBox').addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefaul
 const SLOTS=[{n:'Snowballs',l:'Click: throw',r:'Right-click: change snowball type, or load your sled next to it'},
  {n:'Shovel',l:'Click: dig',r:'Right-click: pile snow'},
  {n:'Blaster',k:'b',l:'Hold click: rapid fire'},
- {n:'Flag',k:'f',l:'Click: plant your flag',r:'Right-click: wave it'},
+ {n:'Flag',k:'f',l:'Click: plant your flag (E next to it picks it up)',r:'Right-click: wave it'},
  {n:'Shooter',k:'t',l:'Click: place a snowball shooter'},
  {n:'Snow globe',l:'Click: hide your globe where the ring points'},
  {n:'Snow bricks',l:'Click: place a snow brick',r:'Right-click: take one of your bricks away'},
- {n:'Sign',l:'Click: put up a sign with your own words',r:'Right-click: take one of your signs down'}];
+ {n:'Sign',l:'Click: put up a sign with your own words (E next to it picks it up)',r:'Right-click: take one of your signs down'}];
 let slot=5,mouseL=false,mouseR=false,touchUse=false,touchUse2=false,tapL=false,prevL=false,prevR=false,digHeld=false,buildHeld=false,loadHeld=false,useL=false,hbKey='';
 function slotOk(i){return i!==5||!myGlobe}
 function selectSlot(i){if(!slotOk(i))return;if(i===1&&slot===1){nextShovel();return}if(i===6&&slot===6){nextBrickSize();return}slot=i;if(i===6)toast('Snow bricks! Press 7 again to change size, R to turn. Snowballs can smash them!');const s2=SLOTS[i];if(s2.k&&!own[s2.k])toast('Buy the '+s2.n.toLowerCase()+' at the pavilion shop');renderHotbar()}
@@ -1303,9 +1311,10 @@ function readUse(fr){const L=(mouseL||touchUse||tapL)&&!modal&&!fr,R=(mouseR||to
  if(slot===6){if(Lp)placeBrick();if(Rp)removeBrick()}
  if(slot===7){if(Lp)startSign();if(Rp)removeSign()}}
 function interact(){if(!playing)return;if(nearShop()){openShop();return}if(Math.hypot(P.pos.x-LB.x,P.pos.z-LB.z)<4.5&&Math.abs(P.pos.y-LBY)<3){rideLift();return}
+ if(!onSled&&pickUpMine())return;
  if(takeFlag())return;
  if(!onSled){const np=nearPlayer();if(np){openGive(np);return}}
- if(own.s||onSled){toggleSled();return}toast('Press E at the pavilion to shop, at the ski lift to ride, next to a flag to take it, next to a player to give them coins, or next to your sled to hop on')}
+ if(own.s||onSled){toggleSled();return}toast('Press E at the pavilion to shop, at the ski lift to ride, next to a flag to take it, next to your flag or sign to pick it up, next to a player to give them coins, or next to your sled to hop on')}
 function openVote(){if(!started)return;modal=true;$('vote').classList.remove('hide');voteUI();if(document.pointerLockElement)document.exitPointerLock();$('vyes').focus()}
 function closeVote(){modal=false;$('vote').classList.add('hide')}
 $('vbtn').onclick=openVote;$('vclose').onclick=closeVote;
