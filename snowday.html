@@ -103,6 +103,7 @@ button{font-family:inherit}
 <div class="hud" id="water"></div>
 <div class="hud" id="frost"></div>
 <div class="hud pill" id="chatLog"></div>
+<div id="btyPill" style="display:none;position:fixed;top:58px;left:50%;transform:translateX(-50%);z-index:4;background:rgba(40,20,0,.82);color:#ffd23f;font:800 16px 'Baloo 2',sans-serif;padding:6px 14px;border-radius:14px;border:3px solid #ffd23f;pointer-events:none;text-align:center;max-width:92vw"></div>
 <form id="nameBox" class="hide chatlike"><input id="nameIn" maxlength="18" autocomplete="off" placeholder="Name your shooter" aria-label="Shooter name"><button>Save</button></form>
 <form id="signBox" class="hide"><input id="signIn" maxlength="60" autocomplete="off" placeholder="What should your sign say?" aria-label="Sign words"><button>Put it up</button></form>
 <div id="giveBox" class="hide" role="dialog" aria-label="Give coins"><b id="giveName"></b><span id="giveHave"></span><div class="gbtns"><button data-g="1">1</button><button data-g="5">5</button><button data-g="10">10</button><button data-g="25">25</button></div><button id="giveX" class="gx">Cancel</button></div>
@@ -662,13 +663,14 @@ mk(.68,1.02,0x17304f,.75);const mIn=mk(.76,.94,0xff7a2f,1),mDot=mk(0,.1,0xff7a2f
 const balls=[],puffs=[],puffGeo=new THREE.SphereGeometry(.05,5,4);
 function puff(p,n=8){for(let i=0;i<n;i++){const m=new THREE.Mesh(puffGeo,ballMat);m.position.copy(p);scene.add(m);puffs.push({m,v:new THREE.Vector3((Math.random()-.5)*4,Math.random()*3,(Math.random()-.5)*4),life:.4+Math.random()*.4})}}
 function spawnBall(owner,peer,p,v,kind){kind=kind|0;const m=new THREE.Mesh(ballGeo,ballMats[kind]||ballMat);if(kind===2)m.scale.setScalar(2.3);m.position.copy(p);m.castShadow=true;scene.add(m);const b={m,v,owner,peer,life:5,kind};balls.push(b);return b}
-function hitMe(b){const kb=b.kind===2?10:3;P.kx=b.v.x/(Math.hypot(b.v.x,b.v.z)||1)*kb;P.kz=b.v.z/(Math.hypot(b.v.x,b.v.z)||1)*kb;sfx('splat');
+function hitMe(b){if(myBounty>0)bountyHitOnMe();const kb=b.kind===2?10:3;P.kx=b.v.x/(Math.hypot(b.v.x,b.v.z)||1)*kb;P.kz=b.v.z/(Math.hypot(b.v.x,b.v.z)||1)*kb;sfx('splat');
  const s=$('splat');s.classList.add('on');requestAnimationFrame(()=>requestAnimationFrame(()=>s.classList.remove('on')));freezeUntil=Date.now()+(b.kind===1?(own.h?2000:5000):(own.h?1000:3000));slowUntil=freezeUntil+(own.h?2000:7000);ls.set('sd-frz',freezeUntil);ls.set('sd-slow',slowUntil);toast((b.tn?b.tn+' hit you with a snowball':'You were hit by '+b.owner.nick)+(b.kind===1?'! An icy snowball! Frozen solid!':b.kind===2?'! A GIANT snowball!':'! Frozen!'));tipT=3;
  myHl.push({id:++hlSeq,by:b.peer});if(myHl.length>6)myHl.shift();pushSoon()}
 function updBalls(dt){for(let i=balls.length-1;i>=0;i--){const b=balls[i],p=b.m.position;b.v.y-=G*dt;b.v.x+=wind.x*7*dt;b.v.z+=wind.z*7*dt;p.addScaledVector(b.v,dt);b.life-=dt;let done=false;
  const near=k=>{const dx=p.x-k.pos.x,dz=p.z-k.pos.z;return dx*dx+dz*dz<(b.kind===2?.55:.2)&&p.y>k.pos.y&&p.y<k.pos.y+1.75};
- if(started&&b.owner!==P&&near(P)){hitMe(b);puff(p,12);done=true}
- if(!done)for(const r of remotes.values())if(r.k!==b.owner&&near(r.k)){puff(p,12);sfx('splat',p);done=true;break}
+ if(snowmanHitBy(p)){hitSnowman(b,p);done=true}
+ if(!done&&started&&b.owner!==P&&near(P)){hitMe(b);puff(p,12);done=true}
+ if(!done)for(const r of remotes.values())if(r.k!==b.owner&&near(r.k)){puff(p,12);sfx('splat',p);if(b.owner===P&&r.bt)bountyHitOther(r);done=true;break}
  if(!done&&throwerHit(b,p)){puff(p);sfx('thud',p);done=true}
  if(!done){
   const hb=nBricks?brickAt(p.x,p.y,p.z):null;
@@ -775,7 +777,7 @@ const okNum=(v,lim)=>typeof v==='number'&&isFinite(v)&&Math.abs(v)<=lim;
 function pushSoon(){pushDue=true}
 function saveSoon(){saveDue=true}
 function pushPresence(){if(!room)return;const r2=a=>Math.round(a*100)/100;lastPush=performance.now();pushDue=false;
- room.presence({on:started,n:myName(),ci:colorIdx,u:uid,x:r2(P.pos.x),y:r2(P.pos.y),z:r2(P.pos.z),yw:r2(yaw),s:P.snow,h:P.hits,sc:scoopT>0,w:myVote,wi:winter,sv:canSave,th:myTh,hl:myHl,ac:myAc,gv:myGv,cp:myCp,tf:myTf,gm:myGm,fls:flashOn?1:0,ih:myHoles,lf:lift?1:0,hg:started&&!myGlobe?1:0,dn:Date.now()<danceUntil?1:0,ch:myCh,wv:waving?1:0,fd:waving?flagD:null,fl:myFlags,fz:frozenNow()?1:0,gl:myGlobe,sl:onSled?1:0,cr:crouch?1:0,sd:S?{x:r2(S.x),y:r2(S.y),z:r2(S.z),a:r2(S.a),l:S.load}:null,tw:myThrowers.map(t=>({id:t.id,x:t.x,y:t.y,z:t.z,a:t.a,nm:t.nm||''}))}).catch(()=>{})}
+ room.presence({on:started,n:myName(),ci:colorIdx,u:uid,x:r2(P.pos.x),y:r2(P.pos.y),z:r2(P.pos.z),yw:r2(yaw),s:P.snow,h:P.hits,sc:scoopT>0,w:myVote,wi:winter,sv:canSave,th:myTh,hl:myHl,ac:myAc,gv:myGv,cp:myCp,tf:myTf,gm:myGm,fls:flashOn?1:0,ih:myHoles,lf:lift?1:0,hg:started&&!myGlobe?1:0,dn:Date.now()<danceUntil?1:0,bt:myBounty>0?1:0,ch:myCh,wv:waving?1:0,fd:waving?flagD:null,fl:myFlags,fz:frozenNow()?1:0,gl:myGlobe,sl:onSled?1:0,cr:crouch?1:0,sd:S?{x:r2(S.x),y:r2(S.y),z:r2(S.z),a:r2(S.a),l:S.load}:null,tw:myThrowers.map(t=>({id:t.id,x:t.x,y:t.y,z:t.z,a:t.a,nm:t.nm||''}))}).catch(()=>{})}
 function writeFailed(e){if(e&&e.code==='invalid_argument'){canSave=false;netNote="Can't save: ask the owner to give you edit access";status();pushSoon()}}
 async function saveMe(){if(!db||!canSave||!uid||saveBusy||!started)return;saveBusy=true;saveDue=false;lastSave=performance.now();svX=P.pos.x;svZ=P.pos.z;if(S){svSX=S.x;svSZ=S.z}
  try{await db.doc('winters/'+winter+'/players/'+uid).set({n:myName(),c:colorIdx,hits:P.hits,snow:P.snow,coins,gb:globeBonus,fd:flagD,own:{s:!!own.s,k:!!own.k,t:!!own.t,b:!!own.b,h:!!own.h,f:!!own.f,l:!!own.l,i:!!own.i,g:!!own.g,w:!!own.w,v:!!own.v,q:!!own.q,x:!!own.x,y:!!own.y},x:Math.round(P.pos.x*10)/10,z:Math.round(P.pos.z*10)/10,sled:S?{x:Math.round(S.x*10)/10,y:Math.round(S.y*10)/10,z:Math.round(S.z*10)/10,a:Math.round(S.a*100)/100,l:S.load}:null})}catch(e){writeFailed(e)}saveBusy=false}
@@ -829,7 +831,7 @@ function applyPeer(p){const s=p.presence||{};let r=remotes.get(p.peer);
  for(const e of Array.isArray(s.th)?s.th:[])if(e&&+e.id>r.seen.th){r.seen.th=+e.id;const a=e.p,v=e.v;
   if(Array.isArray(a)&&Array.isArray(v)&&a.length===3&&v.length===3&&a.every(n=>okNum(n,60))&&v.every(n=>okNum(n,60))){{const nb=spawnBall(r.k,p.peer,new THREE.Vector3(...a),new THREE.Vector3(...v),Math.max(0,Math.min(3,e.k|0)));if(typeof e.tn==='string'){const tn=cleanText(e.tn).slice(0,18);if(tn)nb.tn=tn}}if(Math.hypot(a[0]-r.k.pos.x,a[2]-r.k.pos.z)<1.5)r.k.throwT=.35;sfx('whoosh',{x:a[0],z:a[2]})}}
  if(r.seen.gv===undefined)r.seen.gv=maxId(s.gv);if(r.seen.cp===undefined)r.seen.cp=maxId(s.cp);if(r.seen.ch===undefined)r.seen.ch=maxId(s.ch);
- r.wv=!!s.wv;r.ih=Array.isArray(s.ih)?s.ih.slice(0,6).filter(h=>h&&okNum(h.x,HALF)&&okNum(h.z,HALF)).map(h=>({id:h.id|0,x:h.x,z:h.z,rs:Array.isArray(h.rs)&&h.rs.length===HN&&h.rs.every(v=>okNum(v,3.5))?h.rs.map(v=>Math.max(.6,v)):null})):null;syncHoles();r.lf=!!s.lf;r.k.noTracks=!!s.hg;r.k.dance=!!s.dn;r.fls=!!s.fls;r.fd=fdOk(s.fd);if(r.seen.gm===undefined)r.seen.gm=maxId(s.gm);
+ r.wv=!!s.wv;r.ih=Array.isArray(s.ih)?s.ih.slice(0,6).filter(h=>h&&okNum(h.x,HALF)&&okNum(h.z,HALF)).map(h=>({id:h.id|0,x:h.x,z:h.z,rs:Array.isArray(h.rs)&&h.rs.length===HN&&h.rs.every(v=>okNum(v,3.5))?h.rs.map(v=>Math.max(.6,v)):null})):null;syncHoles();r.lf=!!s.lf;r.k.noTracks=!!s.hg;r.k.dance=!!s.dn;r.fls=!!s.fls;r.bt=!!s.bt;r.fd=fdOk(s.fd);if(r.seen.gm===undefined)r.seen.gm=maxId(s.gm);
  for(const e of Array.isArray(s.gm)?s.gm:[])if(e&&+e.id>r.seen.gm){r.seen.gm=+e.id;if(e.to===uid&&Number.isInteger(e.a)&&e.a>0&&e.a<=100000){coins+=e.a;if(started){toast(name+' gave you '+e.a+' coin'+(e.a>1?'s':'')+'!');sfx('pack')}ammo();saveSoon()}}
  if(r.seen.tf===undefined)r.seen.tf=maxId(s.tf);
  for(const e of Array.isArray(s.tf)?s.tf:[])if(e&&+e.id>r.seen.tf&&typeof e.f==='string'&&e.f.length<90){r.seen.tf=+e.id;takenFl.add(e.f);
@@ -1283,6 +1285,34 @@ function giveCoins(r,a){a=Math.floor(a);if(!r||!r.u||r.u===uid)return;if(!(a>0))
 $('giveX').onclick=closeGive;
 for(const b of $('giveBox').querySelectorAll('[data-g]'))b.onclick=()=>{const r=giveTo;closeGive();giveCoins(r,+b.dataset.g)};
 $('giveBox').addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();closeGive()}});
+/* ---- the snowman: hit him for coins, but it puts a bounty on your head ---- */
+const SMX=PAVX+10,SMZ=PAVZ+2,SM_COINS=5,SM_WAIT=15000,BTY_HITS=5,BTY_COINS=10;
+let smY=floorAt(SMX,SMZ,12),smNext=0,smT=0,myBounty=0,btyHitT=0;try{myBounty=Math.max(0,Math.min(BTY_HITS,+localStorage.getItem('sd-bty')||0))}catch(e){}
+const snowman=(()=>{const g=new THREE.Group(),wm=new THREE.MeshLambertMaterial({color:0xffffff}),blk=new THREE.MeshLambertMaterial({color:0x1d1d22});
+ const ball=(r,y)=>{const m=new THREE.Mesh(new THREE.SphereGeometry(r,18,14),wm);m.position.y=y;m.castShadow=true;m.receiveShadow=true;g.add(m)};ball(.75,.62);ball(.55,1.55);ball(.4,2.25);
+ for(const sx of[-.14,.14]){const e=new THREE.Mesh(new THREE.SphereGeometry(.055,8,6),blk);e.position.set(sx,2.35,.35);g.add(e)}
+ for(let i=0;i<3;i++){const b=new THREE.Mesh(new THREE.SphereGeometry(.06,8,6),blk);b.position.set(0,1.75-i*.22,.52-i*.02);g.add(b)}
+ const nose=new THREE.Mesh(new THREE.ConeGeometry(.07,.38,10),new THREE.MeshLambertMaterial({color:0xf08a24}));nose.rotation.x=Math.PI/2;nose.position.set(0,2.25,.55);g.add(nose);
+ const arm=new THREE.MeshLambertMaterial({color:0x6b4a32});for(const sd of[-1,1]){const a=new THREE.Mesh(new THREE.CylinderGeometry(.03,.04,1.1,5),arm);a.position.set(sd*.85,1.75,0);a.rotation.z=sd*1.05;g.add(a)}
+ const hat=new THREE.Mesh(new THREE.CylinderGeometry(.3,.3,.42,16),blk);hat.position.y=2.75;g.add(hat);const brim=new THREE.Mesh(new THREE.CylinderGeometry(.45,.45,.05,16),blk);brim.position.y=2.55;g.add(brim);
+ const sc=new THREE.Mesh(new THREE.TorusGeometry(.42,.07,8,18),new THREE.MeshLambertMaterial({color:0xd2423a}));sc.rotation.x=Math.PI/2;sc.position.y=1.98;g.add(sc);
+ g.position.set(SMX,smY,SMZ);g.rotation.y=Math.atan2(-SMX,-2-SMZ);scene.add(g);return g})();
+obst.push({x:SMX,z:SMZ,r:.75});
+function snowmanHitBy(p){return Math.hypot(p.x-SMX,p.z-SMZ)<.85&&p.y>smY&&p.y<smY+2.9}
+function hitSnowman(b,p){puff(p,10);sfx('thud',p);snowman.rotation.z=(Math.random()-.5)*.12;if(b.owner!==P||!started)return;
+ const now=Date.now();if(now<smNext){if(now>smT){smT=now+3000;toast('The snowman needs a rest. Try again in '+Math.ceil((smNext-now)/1000)+' seconds')}return}
+ smNext=now+SM_WAIT;coins+=SM_COINS;setBounty(BTY_HITS);toast('You hit the snowman! +'+SM_COINS+' coins... but now there is a BOUNTY on you! Every hit on you gives coins. Survive '+BTY_HITS+' hits');ammo();saveSoon()}
+const btyTex=(()=>{const c=document.createElement('canvas');c.width=256;c.height=96;const x=c.getContext('2d');x.fillStyle='rgba(40,20,0,.75)';x.beginPath();x.roundRect?x.roundRect(4,4,248,88,26):x.rect(4,4,248,88);x.fill();
+ x.strokeStyle='#ffd23f';x.lineWidth=6;x.stroke();x.fillStyle='#ffd23f';x.font='900 44px "Baloo 2",system-ui,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('$ BOUNTY $',128,50);return new THREE.CanvasTexture(c)})();
+function tagFor(k){if(k.btag)return k.btag;const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:btyTex,transparent:true}));sp.scale.set(1.5,.56,1);sp.position.y=2.75;k.mesh.add(sp);k.btag=sp;return sp}
+function setBounty(n){myBounty=n;try{localStorage.setItem('sd-bty',n)}catch(e){}const el=$('btyPill');el.textContent=n>0?'$ BOUNTY on you! '+n+' more hit'+(n>1?'s':'')+' and you go back to the start':'';el.style.display=n>0?'block':'none';pushSoon()}
+function bountyHitOnMe(){if(myBounty<=0)return;setBounty(myBounty-1);if(myBounty>0)return;
+ if(onSled)onSled=false;P.pos.set((Math.random()-.5)*10,0,-6+Math.random()*8);P.pos.y=floorAt(P.pos.x,P.pos.z,7.2);P.vy=0;P.ivx=P.ivz=0;P.kx=P.kz=0;
+ puff(new THREE.Vector3(P.pos.x,P.pos.y+1,P.pos.z),18);toast('You got hit '+BTY_HITS+' times! Back to the start, and your bounty is gone');pushSoon()}
+function bountyHitOther(r){const now=Date.now();if(now<btyHitT)return;btyHitT=now+150;coins+=BTY_COINS;toast('You hit '+r.k.nick+"'s bounty! +"+BTY_COINS+' coins');ammo();saveSoon()}
+function updSnowman(dt){snowman.rotation.z*=Math.max(0,1-dt*6);smT2=(smT2||0)-dt;if(smT2<=0){smT2=.5;const y=floorAt(SMX,SMZ,smY+3);if(Math.abs(y-smY)>.02){smY=y;snowman.position.y=y}}}
+var smT2=0;
+setTimeout(()=>setBounty(myBounty),0);
 /* ---- the item bar: pick an item, left click uses it, right click does its second job ---- */
 const SLOTS=[{n:'Snowballs',l:'Click: throw',r:'Right-click: change snowball type, or load your sled next to it'},
  {n:'Shovel',l:'Click: dig',r:'Right-click: pile snow'},
@@ -1358,11 +1388,11 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
  if(playing)player(dt);
  for(const r of remotes.values()){const k=r.k,ox=k.pos.x,oz=k.pos.z;if(r.tx!==undefined){const far=Math.hypot(r.tx-k.pos.x,r.tz-k.pos.z)>8,a=far?1:Math.min(1,dt*10);
    k.pos.x+=(r.tx-k.pos.x)*a;k.pos.z+=(r.tz-k.pos.z)*a;k.pos.y+=(r.ty-k.pos.y)*a;if(r.tyaw!==undefined)k.yaw+=angTo(k.yaw,r.tyaw)*a}
-  const d=Math.hypot(k.pos.x-ox,k.pos.z-oz);k.speed=d/dt;k.walk+=d*3.2;k.step+=d;if(k.step>.55){k.step=0;if(k.pos.y>-.4)foot(k);sfx('step',k.pos)}k.throwT-=dt;r.vx=(k.pos.x-ox)/dt;r.vz=(k.pos.z-oz)/dt;k.sit=r.sl||r.lf;if(r.fls||k.beam)beamFor(k).visible=!!r.fls;if(r.fz&&!k.ice){k.ice=new THREE.Mesh(new THREE.BoxGeometry(.9,1.9,.9),new THREE.MeshPhongMaterial({color:0xbfe6ff,transparent:true,opacity:.45,shininess:90,depthWrite:false}));k.ice.position.y=.95;k.mesh.add(k.ice)}if(k.ice)k.ice.visible=r.fz;
+  const d=Math.hypot(k.pos.x-ox,k.pos.z-oz);k.speed=d/dt;k.walk+=d*3.2;k.step+=d;if(k.step>.55){k.step=0;if(k.pos.y>-.4)foot(k);sfx('step',k.pos)}k.throwT-=dt;r.vx=(k.pos.x-ox)/dt;r.vz=(k.pos.z-oz)/dt;k.sit=r.sl||r.lf;if(r.fls||k.beam)beamFor(k).visible=!!r.fls;if(r.bt||k.btag)tagFor(k).visible=!!r.bt;if(r.fz&&!k.ice){k.ice=new THREE.Mesh(new THREE.BoxGeometry(.9,1.9,.9),new THREE.MeshPhongMaterial({color:0xbfe6ff,transparent:true,opacity:.45,shininess:90,depthWrite:false}));k.ice.position.y=.95;k.mesh.add(k.ice)}if(k.ice)k.ice.visible=r.fz;
   if(r.sd){if(!r.sled)r.sled=makeSled(k.ci);const g=r.sled,gx=g.position.x,gz=g.position.z,tx=r.sl?k.pos.x:r.sd.x,ty=r.sl?k.pos.y:r.sd.y,tz=r.sl?k.pos.z:r.sd.z,fa=!g.visible||Math.hypot(tx-gx,tz-gz)>8?1:Math.min(1,dt*10);
    g.visible=true;g.position.set(gx+(tx-gx)*fa,g.position.y+(ty-g.position.y)*fa,gz+(tz-gz)*fa);g.rotation.y+=angTo(g.rotation.y,r.sd.a)*fa;r.svx=(g.position.x-gx)/dt;r.svz=(g.position.z-gz)/dt;showLoad(g,r.sd.l)}
   else if(r.sled)r.sled.visible=false;pose(k)}
- updThrowers(dt);updLift(dt);updHoles();updGlobes(dt);updFlags(dt);updBricks();updWeather(dt);updRace(dt);$('globeTip').classList.toggle('on',started&&!myGlobe&&!modal);
+ updThrowers(dt);updLift(dt);updHoles();updGlobes(dt);updFlags(dt);updBricks();updSnowman(dt);updWeather(dt);updRace(dt);$('globeTip').classList.toggle('on',started&&!myGlobe&&!modal);
  updBalls(dt);updFlakes(dt,time);
  {let nb=0;const lim=meshDirty.size>40?24:6;for(const c of meshDirty){meshDirty.delete(c);buildChunk(c);if(++nb>=lim)break}}
  if(playing&&!modal){const a=aimPoint();marker.visible=!!a;if(a){marker.position.set(a.x+a.n.x*.05,a.y+a.n.y*.05,a.z+a.n.z*.05);marker.quaternion.setFromUnitVectors(UP,a.n)}const mc=a&&editable(a)?0xff7a2f:0x8b97a8;mIn.material.color.set(mc);mDot.material.color.set(mc)}else marker.visible=false;
@@ -1377,7 +1407,7 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
   if(third){const bk=new THREE.Vector3(0,0,1).applyQuaternion(cam.quaternion),hy=eye+.35;let dist=4.2;for(let t=.3;t<=4.2;t+=.1)if(solidAll(P.pos.x+bk.x*t,hy+bk.y*t,P.pos.z+bk.z*t)){dist=Math.max(.3,t-.35);break}
    camDist=dist;cam.position.set(P.pos.x+bk.x*dist,hy+bk.y*dist,P.pos.z+bk.z*dist)}else{camDist=0;cam.position.set(P.pos.x,eye,P.pos.z)}
   if(meK){meK.mesh.visible=third;if(third){const d=Math.hypot(P.pos.x-meK.pos.x,P.pos.z-meK.pos.z);meK.speed=d/dt;meK.walk+=d*3.2;meK.pos.copy(P.pos);meK.yaw=onSled?sledYaw:yaw;
-   meK.sit=onSled;meK.dance=Date.now()<danceUntil;meK.crouch=crouch;meK.scoop=scoopT>0;meK.snow=P.snow;meK.throwT-=dt;pose(meK)}}}
+   meK.sit=onSled;meK.dance=Date.now()<danceUntil;if(myBounty>0||meK.btag)tagFor(meK).visible=myBounty>0;meK.crouch=crouch;meK.scoop=scoopT>0;meK.snow=P.snow;meK.throwT-=dt;pose(meK)}}}
  else{const a=time*.08;cam.position.set(Math.sin(a)*34,14,BZ*.5+Math.cos(a)*34);cam.lookAt(0,0,BZ*.6)}
  sun.position.set(cam.position.x+30,24,cam.position.z+16);sun.target.position.set(cam.position.x,0,cam.position.z);
  renderer.render(scene,cam)}
