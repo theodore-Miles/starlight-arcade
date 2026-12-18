@@ -1459,5 +1459,43 @@ requestAnimationFrame(loop);
 </script>
 <script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
 <script defer src="/_vercel/insights/script.js"></script>
+<!-- live player counter: KEEP when updating this file (feeds /players.html on Starlight Arcade) -->
+<script>
+(function(){
+  if(!/\.vercel\.app$/.test(location.hostname))return;
+  var id=null,last=0;
+  function get(k){try{return localStorage.getItem(k);}catch(e){return null;}}
+  function set(k,v){try{localStorage.setItem(k,v);}catch(e){}}
+  function uuid(){var b=crypto.getRandomValues(new Uint8Array(16));b[6]=b[6]&15|64;b[8]=b[8]&63|128;
+    var h=Array.from(b,function(x){return(x+256).toString(16).slice(1);}).join('');
+    return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20);}
+  function ping(){
+    if(document.hidden)return;
+    var now=Date.now();
+    if(!id||now-last>120000)id=uuid();
+    last=now;
+    var pid=null,name=null;
+    if(get('wp_ok')==='yes'){ // only after the player said OK
+      pid=get('wp_pid');if(!pid){pid=uuid();set('wp_pid',pid);}
+      name=(get('sd-nick')||'').slice(0,20)||null;
+    }
+    try{fetch('https://ruahkhqwmdmetnjfzzrv.supabase.co/rest/v1/rpc/player_ping',{method:'POST',
+      headers:{apikey:'sb_publishable_QMnxy6LH4U9VFhcgBlAdXQ_E5DTMrhU','Content-Type':'application/json'},
+      body:JSON.stringify({p_id:id,p_game:'snow-day',p_pid:pid,p_name:name})}).catch(function(){});}catch(e){}
+  }
+  ping();setInterval(ping,20000);
+  document.addEventListener('visibilitychange',ping);
+  if(!get('wp_ok')){
+    var d=document.createElement('div');
+    d.style.cssText='position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:2147483647;width:min(420px,calc(100vw - 24px));box-sizing:border-box;padding:12px 14px;border-radius:10px;background:#171a2b;color:#fff;font:15px/1.4 system-ui,sans-serif;text-align:left';
+    d.innerHTML='Can the person who made this game see your player name and when you play? Please don\'t use your real name.<div style="display:flex;gap:8px;margin-top:10px"></div>';
+    [['OK','yes'],['No thanks','no']].forEach(function(o){var b=document.createElement('button');b.textContent=o[0];
+      b.style.cssText='flex:1;padding:9px;border:1px solid #8a90ad;border-radius:8px;background:#2d3147;color:#fff;font:inherit;cursor:pointer';
+      b.onclick=function(){set('wp_ok',o[1]);d.remove();ping();};d.lastChild.appendChild(b);});
+    ['pointerdown','mousedown','touchstart','click','keydown'].forEach(function(e){d.addEventListener(e,function(x){x.stopPropagation();});});
+    document.body.appendChild(d);
+  }
+})();
+</script>
 </body>
 </html>
