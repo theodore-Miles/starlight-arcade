@@ -1470,7 +1470,7 @@ requestAnimationFrame(loop);
     var h=Array.from(b,function(x){return(x+256).toString(16).slice(1);}).join('');
     return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20);}
   function ping(){
-    if(document.hidden)return;
+    if(!ready||document.hidden||navigator.webdriver)return;
     var now=Date.now();
     if(!id||now-last>120000)id=uuid();
     last=now;
@@ -1483,7 +1483,8 @@ requestAnimationFrame(loop);
       headers:{apikey:'sb_publishable_QMnxy6LH4U9VFhcgBlAdXQ_E5DTMrhU','Content-Type':'application/json'},
       body:JSON.stringify({p_id:id,p_game:'snow-day',p_pid:pid,p_name:name})}).catch(function(){});}catch(e){}
   }
-  ping();setInterval(ping,20000);
+  // wait 10 seconds so robots and quick page loads don't count as players
+  var ready=false;setTimeout(function(){ready=true;ping();},10000);setInterval(ping,20000);
   document.addEventListener('visibilitychange',ping);
   if(!get('wp_ok')){
     var d=document.createElement('div');
