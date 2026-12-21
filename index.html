@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Starlight Arcade</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -2932,7 +2932,7 @@ afkNoteIn.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'
     if(t&&afkNoteFor){me.noteSend=[afkNoteFor.id,t,Date.now()];sendPresence(true);toast('📝 You stuck a note on '+(afkNoteFor.e.nm||'them')+'! It stays until they come back.');}afkNoteFor=null;}});
 function openAfkNote(t){afkNoteFor=t;afkNoteIn.value='';afkNoteIn.style.display='block';unlockMouse();setTimeout(()=>afkNoteIn.focus(),30);}
 // ----- NEW UPDATE notice: tell players on an old version to refresh -----
-const BUILD_ID=1796673148686;let updShown=false;
+const BUILD_ID=1797891478379;let updShown=false;
 // keep your coins and stuff when the game refreshes itself
 function saveCarry(){try{sessionStorage.setItem('starlight_carry',JSON.stringify({t:Date.now(),started,score:me.score,bag:me.sodaBag||[],found:me.found||[],photos:me.photos||[],cam:!!me.hasCam,
   color:me.color,x:me.x,z:me.z,ry:me.ry,lv:level}));}catch(e){}}
@@ -2969,7 +2969,7 @@ function doEmote(k){me.emote=[k,Date.now()];meAv.userData.em={k,t:performance.no
   toast(EMOTES[k].e+' '+EMOTES[k].n+'!'+(thirdPerson?'':'  (press V to see yourself)'));}
 const emBtn=document.createElement('button');emBtn.textContent='🕺 Moves (X)';
 emBtn.style.cssText='position:fixed;right:14px;bottom:120px;z-index:30;font:bold 15px system-ui;padding:8px 12px;border:0;border-radius:10px;background:rgba(20,16,50,.85);color:#fff;cursor:pointer;box-shadow:0 3px 12px #0006;display:none';
-document.body.appendChild(emBtn);
+document.body.appendChild(emBtn);if(window.matchMedia&&matchMedia('(pointer: coarse)').matches)emBtn.style.visibility='hidden';
 const emPanel=document.createElement('div');
 emPanel.style.cssText='position:fixed;right:14px;bottom:166px;z-index:31;background:rgba(20,16,50,.95);border:2px solid #b06bff;border-radius:14px;padding:10px;display:none;width:250px;color:#fff;font:14px system-ui;box-shadow:0 6px 24px #0008';
 document.body.appendChild(emPanel);let emOpen=false,emTarget=null;
@@ -3127,7 +3127,7 @@ function toggleChalk(){CHALK.on=!CHALK.on;setTimeout(updInv,0);
 function updateChalkDraw(){
   if(!CHALK.on||level!==0||game||!started)return;
   for(let i=0;i<5;i++)if(P.has('Digit'+(i+1))&&!emOpen){CHALK.col=i;toast('✏️ Chalk color: '+['white','pink','blue','yellow','green'][i]);}
-  const drawing=mouseHeld&&locked();
+  const drawing=mouseHeld&&(locked()||TOUCH);
   if(drawing){
     // where is the crosshair pointing on the floor?
     const d=new THREE.Vector3();camera.getWorldDirection(d);if(d.y>-.05){return;}
@@ -3160,6 +3160,110 @@ function gotErase(x,z){const R2=1.05*1.05*1.6,b=me.chalk.length;me.chalk=me.chal
 let mopScrubT=0;
 function updateMopScrub(){const hp=me.holding!=null?PLANTS[me.holding]:null;if(!hp||hp.kind!=='mop'||level!==0)return;
   if(toolCharge.on&&me.moving&&performance.now()-mopScrubT>300){mopScrubT=performance.now();mopErase(true);}}
+// ======================================================================
+// 📱 TOUCH CONTROLS: play on a phone or tablet
+// left thumb = joystick (push far to run) · drag anywhere else = look around · buttons on the right
+// ======================================================================
+const TOUCH=!!(window.matchMedia&&(matchMedia('(pointer: coarse)').matches||(!matchMedia('(any-pointer: fine)').matches&&navigator.maxTouchPoints>0)));   // phones & tablets (not laptops with a touch screen + mouse)
+(function(){
+  if(!TOUCH)return;
+  document.documentElement.classList.add('touch');
+  const css=document.createElement('style');css.textContent=`
+    html.touch,html.touch body{overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+    html.touch canvas{touch-action:none}
+    #tpad{position:fixed;inset:0;pointer-events:none;z-index:28;display:none}
+    #tpad .joy{position:absolute;left:max(18px,env(safe-area-inset-left));bottom:max(22px,env(safe-area-inset-bottom));width:140px;height:140px;border-radius:50%;background:rgba(20,16,50,.35);border:3px solid rgba(255,255,255,.35);pointer-events:auto;touch-action:none}
+    #tpad .knob{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px 0 0 -31px;border-radius:50%;background:rgba(255,255,255,.75);box-shadow:0 2px 10px #0007}
+    #tpad .btns{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(3,64px);gap:10px;pointer-events:none;direction:rtl}
+    #tpad .tb{width:64px;height:64px;border-radius:50%;border:3px solid rgba(255,255,255,.5);background:rgba(20,16,50,.55);color:#fff;font:bold 13px system-ui;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:auto;touch-action:none;direction:ltr;line-height:1.1;text-align:center}
+    #tpad .tb b{font-size:24px;line-height:1}
+    #tpad .tb.on{background:rgba(255,61,242,.6)}
+    #tpad .tb.hide{display:none}
+    #tpad .top{position:absolute;left:50%;transform:translateX(-50%);bottom:max(10px,env(safe-area-inset-bottom));display:flex;gap:10px;pointer-events:none}
+    html.touch #help{display:none!important}
+    html.touch.ingame #hud,html.touch.ingame #online,html.touch.ingame #chatlog,html.touch.ingame #toast{display:none!important}
+    @media (max-height:520px){html.touch #hud{transform:scale(.78);transform-origin:top left}html.touch #online{transform:scale(.78);transform-origin:top right}}
+    #tpad .top .tb{width:48px;height:48px}#tpad .top .tb b{font-size:20px}
+    html.touch #clickhint{display:none!important}
+  `;document.head.appendChild(css);
+  const pad=document.createElement('div');pad.id='tpad';document.body.appendChild(pad);
+  const joy=document.createElement('div');joy.className='joy';const knob=document.createElement('div');knob.className='knob';joy.append(knob);pad.append(joy);
+  const btns=document.createElement('div');btns.className='btns';pad.append(btns);
+  const top=document.createElement('div');top.className='top';pad.append(top);
+  // a button that holds a key down while you touch it
+  const press=c=>{if(!K[c])P.add(c);K[c]=true;},release=c=>{K[c]=false;};
+  function mkBtn(parent,emo,label,onDown,onUp){const b=document.createElement('div');b.className='tb';const i=document.createElement('b');i.textContent=emo;b.append(i);
+    if(label){const l=document.createElement('span');l.textContent=label;b.append(l);}
+    b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();try{b.setPointerCapture(e.pointerId);}catch(_){}b.classList.add('on');lastInputAt=Date.now();onDown&&onDown();});
+    const up=e=>{if(!b.classList.contains('on'))return;b.classList.remove('on');onUp&&onUp();};
+    b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('lostpointercapture',up);
+    parent.append(b);return b;}
+  const keyBtn=(parent,emo,label,code)=>mkBtn(parent,emo,label,()=>press(code),()=>release(code));
+  // world buttons (right side, bottom row first)
+  const bJump=keyBtn(btns,'⤴️','jump','Space');
+  const bUse=keyBtn(btns,'✋','use','KeyE');
+  const bAct=mkBtn(btns,'👊','action',()=>touchAction(true),()=>touchAction(false));
+  const bCrouch=keyBtn(btns,'🦆','crouch','KeyC');
+  const bDrink=keyBtn(btns,'🥤','drink','KeyF');
+  const bPhoto=keyBtn(btns,'📸','photo','KeyP');
+  // game buttons
+  const bA=keyBtn(btns,'🅰️','space','Space'),bB=keyBtn(btns,'↩️','enter','Enter'),bQ=keyBtn(btns,'🔁','gun','KeyQ');
+  // small top buttons
+  const tChat=mkBtn(top,'💬','',()=>{if(started&&!game)openChat();});
+  const tMoves=mkBtn(top,'🕺','',()=>{if(typeof openEmotes==='function')openEmotes();});
+  const tView=keyBtn(top,'👀','','KeyV');
+  const tBag=keyBtn(top,'🎒','','KeyB');
+  const tExit=mkBtn(top,'✖️','',()=>{press('Escape');setTimeout(()=>release('Escape'),60);});
+  // the "click" action (throw, swing, draw with chalk…) without a mouse
+  window.touchAction=function(down){
+    if(!down){mouseHeld=false;return;}
+    mouseHeld=true;if(typeof CHALK!=='undefined'&&CHALK.on)return;
+    if(!canThrow()&&!holdingTool()&&!(me.holding!=null&&PLANTS[me.holding].kind==='spray')){if(!clickWorld())clickUse=true;}
+    if(holdingTool()&&!me.ball)swingReq=true;
+    if(canThrow()&&!charge.on){charge.on=true;charge.t=0;charge.src='mouse';}};
+  // joystick → WASD (and arrows inside arcade games)
+  let jid=null,jx=0,jy=0;const JR=58;const DIRS=[['KeyW','ArrowUp'],['KeyS','ArrowDown'],['KeyA','ArrowLeft'],['KeyD','ArrowRight']];
+  function setJoy(x,y){const l=Math.hypot(x,y);if(l>JR){x=x/l*JR;y=y/l*JR;}jx=x;jy=y;knob.style.transform='translate('+x+'px,'+y+'px)';
+    const nx=x/JR,ny=y/JR,useArrows=!!game&&!(game.bb3),useWasd=!game||!!game.bb3||true;
+    const want={KeyW:ny<-.35,KeyS:ny>.35,KeyA:nx<-.35,KeyD:nx>.35};
+    for(const [w,a] of DIRS){const on=want[w];
+      if(useWasd){on?press(w):release(w);}
+      if(useArrows){on?press(a):release(a);}else if(K[a]&&!game)release(a);}
+    const far=Math.hypot(nx,ny)>.92&&!game;far?press('ShiftLeft'):release('ShiftLeft');}
+  joy.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();jid=e.pointerId;try{joy.setPointerCapture(e.pointerId);}catch(_){}lastInputAt=Date.now();
+    const r=joy.getBoundingClientRect();setJoy(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2);});
+  joy.addEventListener('pointermove',e=>{if(e.pointerId!==jid)return;const r=joy.getBoundingClientRect();setJoy(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2);});
+  const jend=e=>{if(e.pointerId!==jid)return;jid=null;setJoy(0,0);for(const [w,a] of DIRS){release(w);release(a);}release('ShiftLeft');};
+  joy.addEventListener('pointerup',jend);joy.addEventListener('pointercancel',jend);
+  // look around: drag with any finger that isn't on the joystick or a button (only that finger!)
+  let lid=null,lx=0,ly=0;
+  addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'||lid!==null)return;if(e.target!==renderer.domElement&&!(game&&game.bb3&&e.target===mini))return;lid=e.pointerId;lx=e.clientX;ly=e.clientY;},true);
+  addEventListener('pointermove',e=>{if(e.pointerId!==lid)return;const dx=e.clientX-lx,dy=e.clientY-ly;lx=e.clientX;ly=e.clientY;
+    if(game&&game.bb3){BB.yaw+=dx*.006;BB.pitch=clamp(BB.pitch-dy*.006,-.9,.7);return;}
+    if(started&&!game&&!linkOpen)look(dx*1.6,dy*1.6);},true);
+  const lend=e=>{if(e.pointerId===lid)lid=null;};addEventListener('pointerup',lend,true);addEventListener('pointercancel',lend,true);
+  // the old one-finger drag-look would fight with the joystick, so turn it off on touch screens
+  renderer.domElement.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse')dragging=false;});
+  addEventListener('pointermove',e=>{if(e.pointerType!=='mouse')dragging=false;},true);
+  // arcade games: taps and drags on the game screen act like the mouse
+  const tpos=t=>{const r=mini.getBoundingClientRect();mouse.x=(t.clientX-r.left)*W/r.width;mouse.y=(t.clientY-r.top)*H/r.height;};
+  mini.addEventListener('touchstart',e=>{e.preventDefault();const t=e.changedTouches[0];tpos(t);mouse.moved=true;if(performance.now()<ignoreClickUntil)return;mouse.down=true;},{passive:false});
+  mini.addEventListener('touchmove',e=>{e.preventDefault();tpos(e.changedTouches[0]);mouse.moved=true;},{passive:false});
+  mini.addEventListener('touchend',e=>{e.preventDefault();tpos(e.changedTouches[0]);mouse.down=false;if(performance.now()<ignoreClickUntil)return;mouse.clicked=true;},{passive:false});
+  // show the right buttons for what you're doing
+  const show=(b,on)=>b.classList.toggle('hide',!on);
+  setInterval(()=>{
+    const busy=linkOpen||chatting||(typeof emOpen!=='undefined'&&emOpen)||(typeof photoViewOpen!=='undefined'&&photoViewOpen)||noteOpen;
+    pad.style.display=started&&!busy?'block':'none';if(!started||busy)return;
+    const g=!!game,held=me.holding!=null?PLANTS[me.holding]:null;document.documentElement.classList.toggle('ingame',g);
+    show(bJump,!g);show(bUse,!g);show(bAct,!g);show(bCrouch,!g);
+    show(bDrink,!g&&((held&&held.kind==='soda')||me.hHeld!=null));show(bPhoto,!g&&!!me.hasCam);
+    show(bA,g);show(bB,g);show(bQ,g&&!!game.bb3);
+    tChat.style.display=g?'none':'';tView.style.display=g?'none':'';tMoves.style.display=g?'none':'';tBag.style.display=!g&&me.sodaBag&&me.sodaBag.length?'':'none';tExit.style.display=g?'':'none';
+    bAct.querySelector('span').textContent=held?(held.kind==='mop'||holdingTool()?'swing':canThrow()?'throw':'action'):(typeof CHALK!=='undefined'&&CHALK.on?'draw':'action');
+    joy.style.display=g&&!game.bb3&&game.noJoy?'none':'';
+  },150);
+})();
 function openSodaBag(){if(!me.sodaBag||!me.sodaBag.length){toast('🥤 You have no drinks saved. Buy some at the Hacker Soda machine in the Code Cave!');return;}startGame(SodaBag());}
 function SodaBag(){
   let sel=0;
