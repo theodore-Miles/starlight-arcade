@@ -527,6 +527,7 @@ const MY_GAMES={
   blockhaven:{t:'🧱 BLOCK HAVEN',c:'#3ddc84',u:'https://block-haven-taupe.vercel.app/',d:'Block survival on an island of hills, sea and caves. Dig, craft, farm and build with friends.'},
   blockraiders:{t:'🚀 BLOCK RAIDERS',c:'#ffd23f',u:'https://claude.ai/artifact/SFrNXk1JEgejHLcZpv1nvP',d:'One ship against giant bosses built from blocks! Dodge the bullets, blast the boss apart block by block, then destroy its golden core.'},
   snowday:{t:'❄ SNOW DAY',c:'#9fd8ff',u:'snowday.html',d:'A big snowy park with hills and a frozen river. Dig tunnels, pile up forts, ride sleds, throw snowballs and slip on the ice!'},
+  rampcity:{t:'🏎 RAMP CITY',c:'#ffc21a',u:'ramp-city/index.html',d:'Drive around a realistic 3D city, launch off ramps, do flips, smash shop windows and earn money for new cars, even one that flies!'},
   tinyme:{t:'🤏 TINY ME',c:'#ffb347',u:'https://tiny-me-game.vercel.app/',d:'Tiny Me in the Big House. You\'re no bigger than a thimble! Explore the giant house, find junk, build inventions — and don\'t let the cat see you.'}
 };
 const linkp=document.getElementById('linkp');let linkOpen=false;
@@ -3560,7 +3561,7 @@ addEventListener('pagehide',()=>{saveNow();});
 // ======================================================================
 // TV + CONTROLLERS (in front of the couch)
 // ======================================================================
-const TV={x:-3,z:6.3};const TV_GAMES=['islandsettlers','pocketgenesis','chickenlasso'];let tvPickAt=0;
+const TV={x:-3,z:6.3};const TV_GAMES=['islandsettlers','pocketgenesis','chickenlasso','rampcity'];let tvPickAt=0;
 // when you come back from the game tab, you're not on the TV any more
 function tvBack(){if(me.tv&&performance.now()-tvPickAt>2500){me.tv=null;sendPresence(true);}}
 addEventListener('focus',tvBack);document.addEventListener('visibilitychange',()=>{if(!document.hidden)tvBack();});let tvCanvas=null,tvTex=null,tvT=0;
@@ -3591,7 +3592,7 @@ function updateTV(){
   let live=null;
   if(me.tv)live={k:TV_GAMES.indexOf(me.tv[0]),who:(me.name||'You')};
   else for(const e of peers.values())if(e.tv){live={k:TV_GAMES.indexOf(e.tv[0]),who:(e.nm||names.get(e.by)||'Player')};break;}
-  const k=live?live.k:Math.floor(t/240)%3,f=t%240;
+  const k=live?live.k:Math.floor(t/240)%TV_GAMES.length,f=t%240;
   if(k===0){ // islands
     g.fillStyle='#1e6fd0';g.fillRect(0,0,W2,H2);
     g.strokeStyle='rgba(255,255,255,.25)';g.lineWidth=2;for(let i=0;i<6;i++){g.beginPath();g.arc((i*97+f)%560-24,60+i*40,18,0,Math.PI);g.stroke();}
@@ -3604,6 +3605,15 @@ function updateTV(){
     g.save();g.beginPath();g.arc(cx,cy,r,0,7);g.clip();g.fillStyle='#3ddc84';
     for(let i=0;i<5;i++){const x=((i*70+f*1.2)%(2*r+120))+cx-r-60;g.beginPath();g.ellipse(x,cy-40+i*20,26,14,i,0,7);g.fill();}g.restore();
     g.fillStyle='#ffd36e';g.font='bold 18px monospace';g.textAlign='center';g.fillText('YEAR '+(1000+Math.floor(t/4)),cx,268);
+  }else if(k===3){ // ramp city: a sunset street with a car jumping a ramp
+    const sky=g.createLinearGradient(0,0,0,170);sky.addColorStop(0,'#5d86c4');sky.addColorStop(1,'#f3c48a');g.fillStyle=sky;g.fillRect(0,0,W2,H2);
+    [[0,70,60],[70,110,45],[125,60,70],[205,95,40],[255,40,55],[320,85,60],[390,55,50],[450,100,62]].forEach(([x,y,w],i)=>{g.fillStyle=i%2?'#6e7b8c':'#8a8f99';g.fillRect(x,y,w,170-y);g.fillStyle='rgba(255,230,170,.5)';for(let wy=y+8;wy<160;wy+=14)for(let wx=x+6;wx<x+w-6;wx+=12)g.fillRect(wx,wy,6,7);});
+    g.fillStyle='#9a958b';g.fillRect(0,170,W2,118);g.fillStyle='#3a3d42';g.beginPath();g.moveTo(0,H2);g.lineTo(226,170);g.lineTo(286,170);g.lineTo(W2,H2);g.fill();g.fillStyle='#b8b2a6';g.fillRect(0,170,W2,6);
+    g.fillStyle='#e8b020';for(let i=0;i<6;i++){const d=((i*48+f*3)%288)/288,y=172+d*d*120,w=2+d*6;g.fillRect(256-w/2,y,w,4+d*14);}
+    const rx=256,ry=200;g.fillStyle='#e8a81a';g.beginPath();g.moveTo(rx-40,ry+22);g.lineTo(rx+40,ry+22);g.lineTo(rx+30,ry-4);g.lineTo(rx-30,ry-4);g.fill();
+    const j=(f%120)/120,cy=ry+40-Math.sin(j*Math.PI)*120,cs=1.2-j*.5,tilt=j*Math.PI*2*(f%240<120?1:0);
+    g.save();g.translate(256,cy);g.rotate(tilt);g.scale(cs,cs);g.fillStyle='rgba(0,0,0,.3)';g.fillRect(-40,18,80,6);g.fillStyle='#c21418';g.beginPath();g.roundRect(-38,-8,76,26,8);g.fill();g.fillStyle='#1b1d22';g.beginPath();g.roundRect(-24,-20,48,16,6);g.fill();g.fillStyle='#ff3b24';g.fillRect(-36,2,12,5);g.fillRect(24,2,12,5);g.fillStyle='#111';g.fillRect(-36,16,14,10);g.fillRect(22,16,14,10);g.restore();
+    if(j>.15&&j<.85){g.fillStyle='#ffd36e';g.font='bold 26px system-ui';g.textAlign='center';g.fillText(f%240<120?'BACKFLIP! +$800':'BIG AIR! +$250',W2/2,80);}
   }else{ // barnyard
     g.fillStyle='#8fd3ff';g.fillRect(0,0,W2,H2);g.fillStyle='#5fc06a';g.fillRect(0,170,W2,118);
     g.fillStyle='#b0201e';g.fillRect(380,90,100,80);g.fillStyle='#fff';g.fillRect(420,130,22,40);
@@ -3613,7 +3623,7 @@ function updateTV(){
       g.fillStyle='#ff3b3b';g.beginPath();g.arc(x+15,y-21,4,0,7);g.fill();g.fillStyle='#ffa500';g.beginPath();g.moveTo(x+21,y-12);g.lineTo(x+28,y-10);g.lineTo(x+21,y-8);g.fill();}
     g.strokeStyle='#c49a6c';g.lineWidth=3;g.beginPath();g.ellipse(120+Math.sin(f/15)*40,225,30,10,0,0,7);g.stroke();
   }
-  const names=['ISLAND SETTLERS','POCKET GENESIS','CHICKEN LASSO RODEO'];
+  const names=['ISLAND SETTLERS','POCKET GENESIS','CHICKEN LASSO RODEO','RAMP CITY'];
   g.fillStyle='rgba(0,0,0,.55)';g.fillRect(0,0,W2,40);g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';
   if(live){g.font='bold 20px system-ui';g.fillText('🎮 '+live.who.slice(0,16)+' is playing '+names[k],W2/2,21,W2-16);
     g.fillStyle='#ff3b3b';g.beginPath();g.arc(28,62,8,0,7);g.fill();if((T/30|0)%2){g.fillStyle='#fff';g.font='bold 16px system-ui';g.textAlign='left';g.fillText('LIVE',42,63);}}

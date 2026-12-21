@@ -1,0 +1,120 @@
+// City layout: pure data, used by physics, drawing and the minimap. Units are metres.
+export const ROADS = [-240, -160, -80, 0, 80, 160, 240];
+export const ROAD_HALF = 8, BLOCK_HALF = 32, LOT_HALF = 28, KERB = 0.15, EDGE = 252;
+const CENTRES = [-200, -120, -40, 40, 120, 200];
+// B buildings, P park, S stunt yard, D parking deck (drivable roof), T towers
+const MAP = ['BTPBBB', 'BSBTDB', 'BBTTDP', 'PBTTBB', 'BBBBSB', 'TBPBBB'];
+
+let seed = 20261;
+export const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+const pick = a => a[Math.floor(rnd() * a.length)];
+
+export const blocks = [], buildings = [], ramps = [], boxes = [], props = [], trees = [], lamps = [], parked = [], cash = [];
+const TINTS = { brick: [[1, 1, 1], [1.15, 1.02, .92], [.82, .78, .78], [1.25, 1.2, 1.1]], stone: [[1, 1, 1], [1.08, 1.04, 1], [.86, .84, .84]], ribbon: [[1, 1, 1], [1.1, 1.03, .93], [.8, .82, .85]], glass: [[1, 1, 1], [.82, .95, .95], [1.05, 1, .92]], grid: [[1, 1, 1], [1.5, 1.3, 1.1], [2.2, 2.2, 2.2]] };
+function building(x, z, w, d, h, type) {
+  const b = { x, z, w, d, h, type, tint: pick(TINTS[type]), shop: h < 60 && rnd() < .8 };
+  buildings.push(b);
+  if (h > 52 && rnd() < .75) { b.h = 14 + rnd() * 8; b.shop = true; buildings.push({ x, z, w: w * .72, d: d * .72, h, y0: b.h, type, tint: b.tint }); b.podium = true; }
+}
+// dir: 0 = climbs toward +z, 1 = +x, 2 = -z, 3 = -x. (x,z) is the middle of the low edge.
+export function ramp(x, z, dir, w, len, h, opt = {}) { ramps.push({ x, z, dir, w, len, h, base: 0, pow: 1.5, ...opt }); }
+
+CENTRES.forEach((cz, j) => CENTRES.forEach((cx, i) => {
+  const t = MAP[j][i]; blocks.push({ x: cx, z: cz, t });
+  if (t === 'B' || t === 'T') {
+    const tall = t === 'T';
+    const H = () => tall ? 48 + rnd() * 62 : 14 + rnd() * 24;
+    const ty = () => tall ? pick(['glass', 'glass', 'grid', 'stone', 'ribbon']) : pick(['brick', 'brick', 'stone', 'ribbon', 'grid', 'brick']);
+    const m = tall ? pick([1, 2]) : pick([4, 4, 2, 3]);
+    if (m === 1) building(cx, cz, 50, 50, H() + 14, ty());
+    else if (m === 2) { building(cx - 14.5, cz, 27, 56, H(), ty()); building(cx + 14.5, cz, 27, 56, H(), ty()); }
+    else if (m === 3) { building(cx, cz - 14.5, 56, 27, H(), ty()); building(cx - 14.5, cz + 14.5, 27, 27, H(), ty()); building(cx + 14.5, cz + 14.5, 27, 27, H(), ty()); }
+    else for (const a of [-14, 14]) for (const b of [-14, 14]) building(cx + a, cz + b, 28, 28, H(), ty());
+  } else if (t === 'P') {
+    for (let k = 0; k < 13; k++) { const a = rnd() * 6.28, r = 11 + rnd() * 15; trees.push({ x: cx + Math.cos(a) * r, z: cz + Math.sin(a) * r, s: .8 + rnd() * .5, r: rnd() * 6.28, k: k % 2 }); }
+    for (let k = 0; k < 4; k++) props.push({ x: cx + (k % 2 ? 7 : -7), z: cz + (k > 1 ? 7 : -7), t: 'bin' });
+  }
+  // street furniture
+  for (const s of [-1, 1]) for (const a of [-20, 20]) {
+    lamps.push({ x: cx + a, z: cz + s * 30.6, r: s > 0 ? 0 : Math.PI }); 
+    lamps.push({ x: cx + s * 30.6, z: cz + a, r: s > 0 ? Math.PI / 2 : -Math.PI / 2 });
+  }
+  if (t === 'B' || t === 'T') for (const s of [-1, 1]) for (const a of [-9, 9]) {
+    if (rnd() < .42) trees.push({ x: cx + a, z: cz + s * 30, s: .5 + rnd() * .2, r: rnd() * 6.28, k: 0, street: 1 });
+    if (rnd() < .42) trees.push({ x: cx + s * 30, z: cz + a, s: .5 + rnd() * .2, r: rnd() * 6.28, k: 1, street: 1 });
+    if (rnd() < .5) props.push({ x: cx + a * 1.5, z: cz + s * 30.4, t: pick(['bin', 'hydrant', 'bin', 'box']) });
+  }
+}));
+
+// ---- ramps on the ramp roads (0 and +-160). Each pair jumps the ring-road traffic.
+for (const r of [0, -160, 160]) for (const c of [-80, 80]) {
+  const big = r === 0 ? 1 : 0, len = 14 + big * 3, h = 2.5 + big * .7, off = 2.6;
+  const skipX = r === 160 && c < 0, skipZ = r === -160 && c > 0;       // left clear for the mega ramps
+  if (!skipZ) { ramp(r - off, c - 17 - len, 0, 5.4, len, h); ramp(r + off, c + 17 + len, 2, 5.4, len, h); }
+  if (!skipX) { ramp(c - 17 - len, r + off, 1, 5.4, len, h); ramp(c + 17 + len, r - off, 3, 5.4, len, h); }
+}
+ramp(-226, 160, 1, 10, 38, 9, { mega: 1 }); ramp(-160, 226, 2, 10, 38, 9, { mega: 1 });
+ramp(226, 0, 3, 8, 24, 5.5); ramp(0, -226, 0, 8, 24, 5.5);
+
+// ---- stunt yard 1: funbox
+{ const x = -120, z = -120, b = 7; boxes.push({ x, z, w: 2 * b, d: 2 * b, h: 2.4, kind: 'deck' });
+  ramp(x, z - b - 11, 0, 8, 11, 2.4, { pow: 1.15 }); ramp(x, z + b + 11, 2, 8, 11, 2.4, { pow: 1.15 });
+  ramp(x - b - 11, z, 1, 8, 11, 2.4, { pow: 1.15 }); ramp(x + b + 11, z, 3, 8, 11, 2.4, { pow: 1.15 });
+  for (const [a, c] of [[-21, -21], [21, 21], [-21, 21], [21, -21]]) for (let k = 0; k < 5; k++) props.push({ x: x + a + (k % 3) * 1.1 - 1, z: z + c + Math.floor(k / 3) * 1.1, t: 'barrel' }); }
+// ---- stunt yard 2: big gap with crates to clear
+{ const x = 120, z = 120; ramp(x - 6, z - 27, 0, 9, 17, 4); ramp(x - 6, z + 27, 2, 9, 17, 4); ramp(x + 14, z + 24, 2, 7, 10, 2.2); ramp(x + 14, z - 24, 0, 7, 10, 2.2);
+  for (let k = 0; k < 18; k++) props.push({ x: x - 10 + (k % 6) * 1.5, z: z - 2 + Math.floor(k / 6) * 1.5, t: 'box' });
+  for (let k = 0; k < 10; k++) props.push({ x: x + 22, z: z - 18 + k * 4, t: 'cone' }); }
+// ---- two parking decks: drive up, then jump roof to roof across the street
+for (const [z, s] of [[-120, 1], [-40, -1]]) {
+  const x = 120, H = 6;
+  boxes.push({ x: x - 6, z, w: 44, d: 56, h: H, kind: 'deck', garage: 1 }, { x: x + 22, z: z + s * -20, w: 12, d: 16, h: H, kind: 'deck', garage: 1 });
+  ramp(x + 22, z + s * 28, s > 0 ? 2 : 0, 11, 40, H, { pow: 1, plain: 1 });
+  ramp(x - 6, z + s * 16, s > 0 ? 0 : 2, 9, 12, 2.2, { base: H });
+}
+// ---- cones and barrels near ramps, parked cars, cash
+for (const r of ramps) if (!r.plain && !r.base) for (const s of [-1, 1]) { const p = rampPoint(r, s * (r.w / 2 + .7), -1); props.push({ x: p.x, z: p.z, t: 'cone' }); }
+for (const r of [0, -160, 160]) for (const c of CENTRES) for (const s of [-1, 1]) {
+  const clear = (x, z) => !ramps.some(q => { const p = rampPoint(q, 0, q.len / 2); return Math.hypot(p.x - x, p.z - z) < q.len / 2 + 5; });
+  if (rnd() < .5) { const p = { x: r + s * 6.7, z: c + (rnd() - .5) * 30, r: s > 0 ? Math.PI : 0 }; if (clear(p.x, p.z)) parked.push(p); }
+  if (rnd() < .5) { const p = { x: c + (rnd() - .5) * 30, z: r + s * 6.7, r: s > 0 ? Math.PI / 2 : -Math.PI / 2 }; if (clear(p.x, p.z)) parked.push(p); }
+}
+export function rampPoint(r, side, along) { const a = r.dir * Math.PI / 2, fx = Math.sin(a), fz = Math.cos(a); return { x: r.x + fx * along + fz * side, z: r.z + fz * along - fx * side }; }
+for (const r of ramps) if (!r.plain) { // an arc of cash over every jump
+  const slope = r.pow * r.h / r.len, n = r.mega ? 7 : 3, v = r.mega ? 38 : 27, vx = v / Math.hypot(1, slope), vy = vx * slope;
+  for (let k = 1; k <= n; k++) { const t = k * .34, p = rampPoint(r, 0, r.len + vx * t); cash.push({ x: p.x, z: p.z, y: r.base + r.h + vy * t - 5.6 * t * t + 1, v: r.mega ? 250 : 100 }); }
+}
+for (const r of ROADS) for (const c of CENTRES) if (rnd() < .45) for (let k = -1; k < 2; k++) cash.push(rnd() < .5 ? { x: r + 2.8, z: c + k * 6, y: .9, v: 25 } : { x: c + k * 6, z: r - 2.8, y: .9, v: 25 });
+
+// ---- solid things for physics: axis-aligned boxes {x0,x1,z0,z1,h}
+export const solids = [];
+const solid = (x, z, w, d, h, y0 = 0, k, more) => solids.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, h, y0, k, ...more });
+for (const b of buildings) solid(b.x, b.z, b.w, b.d, b.h, b.y0 || 0, undefined, { b });
+for (const b of boxes) solid(b.x, b.z, b.w, b.d, b.h, 0, 'deck');
+for (const t of trees) solid(t.x, t.z, .6, .6, 5, 0, 'tree');
+for (const l of lamps) solid(l.x, l.z, .35, .35, 7, 0, 'tree');
+for (const x of ROADS) for (const z of ROADS) for (const s of [-1, 1]) if (Math.max(Math.abs(x + s * 10.5), Math.abs(z + s * 10.5)) <= 251) solid(x + s * 10.5, z + s * 10.5, .3, .3, 6, 0, 'tree');
+for (const p of parked) { const s = Math.abs(Math.cos(p.r)) > .5; solid(p.x, p.z, s ? 2.1 : 4.5, s ? 4.5 : 2.1, 1.15, 0, 'car'); }
+for (const s of [-1, 1]) { solid(s * (EDGE + 20), 0, 40, 700, 400, 0, undefined, { edge: 1 }); solid(0, s * (EDGE + 20), 700, 40, 400, 0, undefined, { edge: 1 }); }
+const CELL = 20, grid = new Map(), key = (a, b) => a * 1000 + b;
+function put(o, x0, x1, z0, z1, f) { for (let a = Math.floor(x0 / CELL); a <= Math.floor(x1 / CELL); a++) for (let b = Math.floor(z0 / CELL); b <= Math.floor(z1 / CELL); b++) { const k = key(a, b); if (!grid.has(k)) grid.set(k, { s: [], r: [] }); grid.get(k)[f].push(o); } }
+for (const s of solids) put(s, s.x0, s.x1, s.z0, s.z1, 's');
+for (const r of ramps) { const a = rampPoint(r, -r.w / 2, 0), b = rampPoint(r, r.w / 2, r.len); r.x0 = Math.min(a.x, b.x); r.x1 = Math.max(a.x, b.x); r.z0 = Math.min(a.z, b.z); r.z1 = Math.max(a.z, b.z); put(r, r.x0, r.x1, r.z0, r.z1, 'r'); }
+const EMPTY = { s: [], r: [] };
+export const near = (x, z) => grid.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) || EMPTY;
+
+const G = { h: 0, nx: 0, ny: 1, nz: 0, kind: 'road' };
+// Highest surface at (x,z) that is not above y. Returns a shared object.
+export function ground(x, z, y) {
+  G.nx = G.nz = 0; G.ny = 1; G.kind = 'road'; G.h = 0;
+  const ax = Math.abs(x) % 80, az = Math.abs(z) % 80, kx = Math.min(ax, 80 - ax) - ROAD_HALF, kz = Math.min(az, 80 - az) - ROAD_HALF, k = Math.min(kx, kz);
+  if (k > 0 || Math.max(Math.abs(x), Math.abs(z)) > 248) { G.h = KERB * Math.min(1, Math.max(k, 0) / .3); G.kind = 'pave'; }
+  const n = near(x, z);
+  for (const s of n.s) if (s.h > G.h && s.h <= y && x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1) { G.h = s.h; G.kind = 'roof'; }
+  for (const r of n.r) if (x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1) {
+    const a = r.dir * Math.PI / 2, fx = Math.round(Math.sin(a)), fz = Math.round(Math.cos(a)), t = ((x - r.x) * fx + (z - r.z) * fz) / r.len;
+    const h = r.base + r.h * Math.pow(Math.max(t, 0), r.pow);
+    if (h > G.h && h <= y) { const s = r.pow * r.h / r.len * Math.pow(Math.max(t, 0), r.pow - 1), l = Math.hypot(1, s); G.h = h; G.nx = -fx * s / l; G.nz = -fz * s / l; G.ny = 1 / l; G.kind = 'ramp'; G.ramp = r; }
+  }
+  return G;
+}

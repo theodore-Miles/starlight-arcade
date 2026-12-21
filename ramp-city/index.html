@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Ramp City</title>
+<meta name="claude:search" content="Ramp City is a realistic 3D stunt driving game. Drive a sports car around an open city at golden hour, launch off ramps, do flips, spins and barrel rolls, drift, shift gears, smash shop windows and earn money to buy new cars and upgrades. An open-world car stunt game for keyboard or touch.">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,700;1,700;1,800&display=swap">
+<style>
+:root{--y:#ffc21a;--ink:#fff;--road:#1b1d20;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:#8d7f70;color:var(--ink);font:500 19px/1.35 "Barlow Condensed","Arial Narrow",sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block}
+button{font:inherit;color:inherit;border:0;cursor:pointer;min-height:44px}button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.big,.txt,#title>*{flex:none}.big{background:var(--y);color:#17130a;font-weight:800;font-style:italic;font-size:30px;padding:10px 38px;border-radius:4px}.big:hover{background:#ffd252}
+.txt{background:rgba(20,21,23,.72);padding:8px 18px;border-radius:4px;font-size:20px}.txt:hover{background:#34373b}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body><canvas id="view" aria-label="3D driving game"></canvas>
+
+<style>
+#load,#title,#paused,#shop{position:fixed;inset:0;z-index:5}
+#load{display:grid;place-content:center;justify-items:center;gap:14px;background:#1b1d20}
+h1{font-weight:800;font-style:italic;font-size:clamp(64px,13vw,168px);line-height:.82;margin:0;letter-spacing:-.02em}
+#load h1{font-size:72px}#track{width:260px;height:8px;background:#3a3d41;border-radius:2px;overflow:hidden}#bar{height:100%;width:0;background:var(--y);transition:width .2s}#lbl{max-width:320px;text-align:center}
+#title{display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;gap:16px;padding:clamp(20px,5vw,64px);background:linear-gradient(90deg,rgba(15,13,10,.72),rgba(15,13,10,.12) 55%,transparent)}
+#title p{margin:0;max-width:34ch;font-size:23px}#title dl,#paused dl{display:grid;grid-template-columns:auto auto;gap:3px 16px;margin:0;font-size:18px}dt{font-weight:700;color:var(--y)}dd{margin:0}
+#title small{font-size:14px;opacity:.75}#title small a{color:inherit}
+</style>
+<div id="load"><h1>Ramp City</h1><div id="track"><div id="bar"></div></div><div id="lbl">Loading the city</div></div>
+<div id="title" hidden><h1>Ramp<br>City</h1><p>Hit the ramps, land the tricks, take the money.</p>
+<dl class="kb"><dt>W A S D or arrows</dt><dd>Drive</dd><dt>Shift</dt><dd>Nitro</dd><dt>Space</dt><dd>Drift</dd><dt>In the air</dt><dd>W, S flip. A, D spin. Q, E barrel roll.</dd><dt>F</dt><dd>Fly, in the Aero Roadster</dd><dt>X, Z</dt><dd>Shift up, shift down. T for automatic.</dd><dt>R, C, G, Esc</dt><dd>Reset, camera, garage, pause</dd></dl>
+<dl class="tc"><dt>In the air</dt><dd>Tap Gas or Brake to flip. Steer to spin. Hold Drift and steer to barrel roll.</dd></dl>
+<button class="big" id="go">Start driving</button><div id="stat"></div>
+<small>Car model: "Car Concept" by Unity Fan and Eric Chadwick, simplified, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Trees made with EZ-Tree.</small></div>
+
+<style>
+#hud{position:fixed;inset:0;pointer-events:none;display:none;text-shadow:0 1px 5px rgba(0,0,0,.6)}.playing #hud{display:block}
+#money{position:absolute;right:26px;top:16px;font-weight:800;font-style:italic;font-size:50px;line-height:1;font-variant-numeric:tabular-nums}
+#jobs{position:absolute;left:26px;top:18px;max-width:300px;line-height:1.2}#job{font-weight:700;font-size:23px}#jobn{color:var(--y);white-space:pre}
+#speed{position:absolute;right:26px;bottom:22px;text-align:right;width:190px}#kmh{font-weight:800;font-style:italic;font-size:92px;line-height:.8;font-variant-numeric:tabular-nums}
+.line{height:9px;background:rgba(15,16,18,.6);margin-top:9px;overflow:hidden;border-radius:2px;transform:skewX(-14deg)}.line i{display:block;height:100%;background:var(--y);transform-origin:0 0}#nos{background:#58b8ff!important}
+#speed{width:270px}#gear{float:left;font-weight:800;font-style:italic;font-size:64px;line-height:1.06;color:var(--y)}.rv{height:14px}#rev.hot{background:#ff3b24}#shiftup{font-weight:800;font-style:italic;font-size:30px;color:#ff5a40}
+#map{position:absolute;left:24px;bottom:22px;width:168px;height:168px;border-radius:50%;border:3px solid rgba(255,255,255,.85)}
+#trick{position:absolute;left:0;right:0;top:19%;text-align:center;opacity:0}#tname{font-weight:800;font-style:italic;font-size:clamp(34px,6vw,62px);line-height:1}#tval{font-size:30px;font-weight:700;color:var(--y)}
+#trick.go{animation:tr 1.7s}@keyframes tr{0%{opacity:0;transform:scale(1.5)}9%{opacity:1;transform:scale(1)}75%{opacity:1}100%{opacity:0;transform:translateY(-18px)}}
+#combo{position:absolute;left:50%;bottom:34px;transform:translateX(-50%);width:210px;text-align:center;opacity:0;transition:opacity .2s}#combo.on{opacity:1}#pot{font-weight:800;font-size:38px;line-height:1}#mult{font-weight:800;font-style:italic;font-size:38px;color:var(--y);margin-left:10px}
+#toast{position:absolute;left:50%;top:10%;transform:translate(-50%,-12px);background:var(--y);color:#17130a;text-shadow:none;font-weight:700;font-size:24px;padding:6px 20px;border-radius:4px;opacity:0;transition:.25s;white-space:nowrap}#toast.on{opacity:1;transform:translate(-50%,0)}#toast.bad{background:#c9201a;color:#fff}
+#pops i{position:absolute;top:44%;font-weight:800;font-size:32px;color:#a8f08e;animation:up .9s forwards}@keyframes up{to{transform:translateY(-90px);opacity:0}}
+#pad{display:none}.tc{display:none!important}#hb{position:absolute;right:26px;top:72px;display:flex;gap:8px;pointer-events:auto}#hb button{text-shadow:none;font-size:17px;padding:6px 12px}
+@media (pointer:coarse){.kb{display:none!important}#title{background:linear-gradient(0deg,rgba(15,13,10,.85) 35%,transparent 85%)}.tc{display:grid!important}.playing #pad{display:block}#speed{bottom:auto;top:104px;width:150px}#gear{font-size:40px}#shiftup{display:none}#hb #bgear{display:none}#hb{gap:5px}#hb button{padding:5px 9px;font-size:16px}#gup,#gdn,#bfly{display:none}.canfly #bfly{display:block}.manual #gup,.manual #gdn{display:block}#kmh{font-size:52px}#map{width:104px;height:104px;bottom:auto;top:96px;left:16px}#jobs{left:16px;top:12px;max-width:46vw}#job{font-size:18px}#money{right:16px;top:12px;font-size:36px}#hb{right:16px;top:54px}#speed{right:16px}#combo{bottom:auto;top:216px}#toast{top:290px}#trick{top:345px}
+#pad button{position:absolute;pointer-events:auto;width:78px;height:78px;border-radius:50%;background:rgba(20,21,23,.5);border:2px solid rgba(255,255,255,.6);font-weight:700;font-size:19px;touch-action:none}#pad button.on{background:var(--y);color:#17130a}}
+@media (pointer:coarse) and (max-height:500px){#combo{top:60px}#toast{top:12px}#trick{top:120px}#title dl,#title p{display:none!important}h1{font-size:64px}}
+</style>
+<div id="hud"><div id="jobs"><div id="job"></div><div id="jobn"></div></div><div id="money">$0</div><div id="hb"><button class="txt" id="bgear">Auto gears</button><button class="txt" id="bshop">Garage</button><button class="txt" id="bflip">Reset</button><button class="txt" id="bpause">Pause</button></div>
+<canvas id="map" width="336" height="336"></canvas><div id="speed"><div id="shiftup" hidden>Shift up</div><span id="gear">1</span><span id="kmh">0</span> km/h<div class="line rv"><i id="rev"></i></div><div class="line"><i id="nos"></i></div>Nitro</div>
+<div id="trick"><div id="tname"></div><div id="tval"></div></div><div id="combo"><span id="pot"></span><span id="mult"></span><div class="line"><i id="ctime"></i></div></div><div id="toast" role="status"></div><div id="pops"></div>
+<div id="pad"><button data-k="left" style="left:16px;bottom:30px" aria-label="Steer left">&#9664;</button><button data-k="right" style="left:106px;bottom:30px" aria-label="Steer right">&#9654;</button><button id="bfly" style="right:20px;bottom:210px">Fly</button><button id="gup" style="left:106px;bottom:120px">Gear +</button><button id="gdn" style="left:16px;bottom:120px">Gear −</button><button data-k="gas" style="right:16px;bottom:30px">Gas</button><button data-k="brake" style="right:104px;bottom:22px">Brake</button><button data-k="nitro" style="right:20px;bottom:120px">Nitro</button><button data-k="drift" style="right:110px;bottom:110px">Drift</button></div></div>
+
+<style>
+#paused,#shop{display:grid;place-items:center;background:rgba(15,14,12,.55);overflow:auto;touch-action:auto}.card{background:var(--road);padding:28px 32px;border-radius:6px;width:min(560px,94vw);display:grid;gap:14px}
+h2{font-weight:800;font-style:italic;font-size:46px;line-height:1;margin:0}.btns{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.card .txt{background:#34373b}
+.row{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:5px 0}.row p{margin:0}.row b{display:block;font-size:24px;white-space:pre}.row button{background:var(--y);color:#17130a;font-weight:700;min-width:104px;border-radius:4px;font-size:21px}button:disabled{opacity:.4;cursor:default}
+#paints{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.sw{background:#2a2d31;border-radius:4px;padding:8px;display:grid;gap:5px;font-size:17px;border:2px solid transparent}.sw.on{border-color:var(--y)}.sw i{height:26px;border-radius:3px}#shop{place-items:stretch start;background:linear-gradient(90deg,rgba(15,14,12,.5),transparent 60%)}#shop .card{width:min(440px,94vw);border-radius:0;align-content:start;overflow:auto;padding:16px 24px;gap:7px;max-height:100vh}#pick{display:grid;grid-template-columns:48px 1fr 48px;align-items:center;gap:8px;text-align:center}#pick button{background:#34373b;border-radius:4px;font-size:22px}#cname{font-weight:800;font-style:italic;font-size:34px;line-height:1}#cnote{line-height:1.2;min-height:2.4em}.st{display:grid;grid-template-columns:86px 1fr;gap:3px 10px;align-items:center;font-size:17px}.st div{height:9px;background:#3a3d41;border-radius:2px}.st i{display:block;height:100%;background:var(--y);transition:width .25s}#buy{background:var(--y);color:#17130a;font-weight:700;font-size:23px;border-radius:4px;padding:6px}#shop h2{font-size:38px}.row{padding:2px 0}.row b{font-size:21px}.row span{line-height:1.1}.sw{padding:6px;gap:3px;font-size:15px;min-height:0}.sw i{height:18px}
+@media (max-width:800px){#shop{place-items:end center;background:none}#shop .card{width:100%;max-height:62vh;border-radius:8px 8px 0 0}}
+#cashin{color:var(--y);font-weight:700;font-size:28px}
+</style>
+<div id="paused" hidden><div class="card"><h2>Paused</h2><div class="btns"><button class="big" id="resume">Drive</button><button class="txt" id="gar">Garage</button><button class="txt" id="gearmode">Auto gears</button><button class="txt" id="reset">Back to road</button><button class="txt" id="mute">Sound on</button></div></div></div>
+<div id="shop" hidden><div class="card"><div class="row"><h2>Garage</h2><span id="cashin"></span></div><div id="pick"><button id="prevc" aria-label="Previous car">&#9664;</button><div id="cname"></div><button id="nextc" aria-label="Next car">&#9654;</button></div><div id="cnote"></div><div class="st">Power<div><i id="power"></i></div>Top speed<div><i id="topsp"></i></div>Grip<div><i id="gripb"></i></div></div><button id="buy"></button><div id="items"></div><div id="paints"></div><div class="btns"><button class="big" id="back">Drive</button></div></div></div>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+<script type="module" src="game.js"></script>
+</body></html>
