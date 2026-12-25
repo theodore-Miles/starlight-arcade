@@ -28,7 +28,7 @@ h2{font-size:22px;margin:34px 0 6px}.dim{color:var(--dim);margin:0 0 12px}input{
 <form id="lock"><p class="dim">This part is locked. Type your secret code to see names.</p><input id="code" type="password" autocomplete="off" aria-label="Secret code"> <button>Unlock</button> <span id="lockmsg" role="status"></span></form>
 <div id="open" hidden><p class="dim">From the last 30 days. Tap a player to see when they play.</p>
 <div class="box"><b id="who"></b><svg id="h" role="img" aria-label="Minutes played by hour of the day"></svg></div>
-<div class="scroll"><table><thead><tr><th>Player</th><th>On the most</th><th>Days played</th><th>Plays</th><th>Time</th><th>Last on</th></tr></thead><tbody id="people"></tbody></table></div>
+<div class="scroll"><table><thead><tr><th>Player</th><th>On the most</th><th>Where</th><th>Days played</th><th>Plays</th><th>Time</th><th>Last on</th></tr></thead><tbody id="people"></tbody></table></div>
 <p><button id="relock">Lock</button></p></div>
 </main><script>
 var G=[['starlight-arcade','Starlight Arcade','#7a5cf0'],['block-raiders','Block Raiders','#d9480f'],['snow-day','Snow Day','#1c8fd1'],['block-haven','Block Haven','#2f9e44'],['skybound','Skybound','#c99700'],['island-settlers','Island Settlers','#d6336c']];
@@ -94,7 +94,7 @@ async function loadPeople(){
     if(d===null){code='';try{localStorage.removeItem('wp_code');}catch(e){}$('lockmsg').textContent='That code is not right.';$('lock').hidden=false;$('open').hidden=true;return;}
     try{localStorage.setItem('wp_code',code);}catch(e){}
     people=d;$('lock').hidden=true;$('open').hidden=false;$('lockmsg').textContent='';hours();
-    $('people').innerHTML=d.map(function(p){return '<tr><td><button type="button" data-p="'+esc(p.pid)+'" aria-pressed="'+(p.pid===pick)+'">'+esc(nm(p))+'</button></td><td>'+hr(top1(p))+'</td><td>'+p.days+' of 30</td><td>'+p.plays+'</td><td>'+mins(p.minutes)+'</td><td class="'+(p.on?'live':'')+'">'+(p.on?'On now: '+esc(gname(p.game)):new Date(p.last).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))+'</td></tr>';}).join('');
+    $('people').innerHTML=d.map(function(p){return '<tr><td><button type="button" data-p="'+esc(p.pid)+'" aria-pressed="'+(p.pid===pick)+'">'+esc(nm(p))+'</button></td><td>'+hr(top1(p))+'</td><td>'+(p.place?esc(p.place):'—')+'</td><td>'+p.days+' of 30</td><td>'+p.plays+'</td><td>'+mins(p.minutes)+'</td><td class="'+(p.on?'live':'')+'">'+(p.on?'On now: '+esc(gname(p.game)):new Date(p.last).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))+'</td></tr>';}).join('');
   }catch(e){if(!$('lock').hidden)$('lockmsg').textContent="Can't reach the counter. Try again.";}
 }
 $('lock').onsubmit=function(e){e.preventDefault();code=$('code').value.trim().toLowerCase();$('code').value='';loadPeople();};
