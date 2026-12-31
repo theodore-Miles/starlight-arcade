@@ -7,7 +7,7 @@ const H = [.33, 3.31], UNIT = [24 / 512, 330 / 512]; // where the window sits in
 function findWindow(s, n, x, z) {
   let b = s.b, w, d, cx, cz, count;
   if (b) { if (!b.shop || b.y0) return null; w = b.w + .3; d = b.d + .3; cx = b.x; cz = b.z; }
-  else if (s.edge) { const alongX = Math.abs(n[2]) > .5, c = Math.floor(((alongX ? x : z) + 278) / 28) * 28 - 264, o = 266; w = d = 28.2; count = 5; cx = alongX ? c : -n[0] * o; cz = alongX ? -n[2] * o : c; }
+  else if (s.edge) { const alongX = Math.abs(n[2]) > .5, c = Math.floor(((alongX ? x : z) + L.SIZE + 38) / 28) * 28 - L.SIZE - 24, o = L.SIZE + 26; w = d = 28.2; count = 5; cx = alongX ? c : -n[0] * o; cz = alongX ? -n[2] * o : c; }
   else return null;
   // each wall's shop fronts run left to right as seen from the street
   const len = Math.abs(n[2]) > .5 ? w : d, dir = n[2] > .5 ? [1, 0] : n[2] < -.5 ? [-1, 0] : n[0] > .5 ? [0, -1] : [0, 1], units = count || Math.max(1, Math.round(len / 6)), size = len / units;

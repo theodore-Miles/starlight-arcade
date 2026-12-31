@@ -41,6 +41,10 @@ export function play(n, a = 1) {
   if (n === 'glass') { noise(t, .5, 'highpass', 2500, 6500, .55); noise(t + .04, .9, 'bandpass', 6000, 4200, .25, 1.5); for (let i = 0; i < 34; i++) tone(2200 + Math.random() * 5200, t + Math.random() ** 2 * 1.3, .05 + Math.random() * .16, 'sine', .05); }
   if (n === 'fly') { tone(220, t, .7, 'sawtooth', .06, 880); noise(t, .8, 'bandpass', 500, 3200, .3, 1); }
   if (n === 'land2') { tone(700, t, .5, 'sawtooth', .05, 200); noise(t, .5, 'bandpass', 2400, 500, .2, 1); }
+  if (n === 'splash') { noise(t, .9, 'lowpass', 2600, 200, .7, .6); tone(90, t, .5, 'sine', .4, 40); for (let i = 0; i < 14; i++) tone(300 + Math.random() * 700, t + .15 + Math.random() * .8, .08, 'sine', .06, 900); }
+  if (n === 'horn') { tone(392, t, .4, 'square', .07 * a); tone(494, t, .4, 'square', .06 * a); tone(392, t + .45, .3, 'square', .06 * a); tone(494, t + .45, .3, 'square', .05 * a); }
+  if (n === 'beep') tone(660, t, .25, 'square', .09);
+  if (n === 'beepgo') { tone(1320, t, .6, 'square', .1); tone(990, t, .6, 'square', .06); }
   if (n === 'near') noise(t, .3, 'bandpass', 700, 2400, .3, 1.2);
   if (n === 'click') tone(700, t, .05, 'square', .05);
 }

@@ -84,11 +84,11 @@ export function makeCarBuilder(M, bodyParts, wheelParts) {
     }
   };
   const cache = {};
-  return id => {
-    if (cache[id]) return cache[id]; const c = CARS[id], root = new THREE.Group(), body = new THREE.Group(), wheels = []; body.position.y = -(c.ride - .05); root.add(body);
+  return (id, fresh) => {
+    if (cache[id] && !fresh) return cache[id]; const c = CARS[id], root = new THREE.Group(), body = new THREE.Group(), wheels = []; body.position.y = -(c.ride - .05); root.add(body);
     build[id](body, (geo, mat) => body.add(new THREE.Mesh(geo, mat))); body.traverse(m => { if (m.isMesh) { m.castShadow = m.material !== M.Glass; m.receiveShadow = true; } });
     const s = c.r / .38, rim = id === 'rally' ? white : id === 'longtail' ? plastic : id === 'monster' ? chrome : null;
     for (const [x, z] of [[c.wx, c.wf], [-c.wx, c.wf], [c.wx, c.wr], [-c.wx, c.wr]]) { const hub = new THREE.Group(), spin = new THREE.Group(), w = wheelMesh(id === 'monster' ? 2.3 : id === 'ridge' ? 1.15 : 1, s, rim); if (x < 0) w.rotation.y = Math.PI; spin.add(w); hub.add(spin); hub.position.set(x, 0, z); root.add(hub); wheels.push({ hub, spin }); }
-    return cache[id] = { root, wheels, extra: body.userData };
+    const made = { root, wheels, extra: body.userData }; if (!fresh) cache[id] = made; return made;
   };
 }

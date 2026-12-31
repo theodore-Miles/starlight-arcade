@@ -21,6 +21,9 @@ class Geo { // collects quads into one mesh
     side([a, e], [b, e], w); side([b, c], [a, c], w); side([b, e], [b, c], d); side([a, c], [a, e], d);
   }
   box(x, z, w, d, y0, y1, s, col) { this.walls(x, z, w, d, y0, y1, (l, h) => [l / s, h / s], col || [1, 1, 1]); this.flat(x - w / 2, z - d / 2, x + w / 2, z + d / 2, y1, s, col); }
+  cable(a, b, w, col) { // two crossed ribbons make a thin bar between two points
+    for (const o of [[0, w, 0], [0, 0, w]]) this.quad([a[0] - o[0], a[1] - o[1], a[2] - o[2]], [b[0] - o[0], b[1] - o[1], b[2] - o[2]], [b[0] + o[0], b[1] + o[1], b[2] + o[2]], [a[0] + o[0], a[1] + o[1], a[2] + o[2]], [0, 0, 1, 1], col);
+  }
   build(mat, cast = true) {
     const g = new THREE.BufferGeometry(); const f = (n, a, s) => g.setAttribute(n, new THREE.Float32BufferAttribute(a, s));
     f('position', this.p, 3); f('normal', this.n, 3); f('uv', this.u, 2); f('color', this.c, 3); g.setIndex(this.i); g.computeBoundingSphere();
@@ -47,19 +50,35 @@ export function makeMaterials(tex, aniso) {
 export function buildCity(scene, M, tex, treeData) {
   const G = {}; const g = k => G[k] ||= new Geo();
   // ground: road slab everywhere, raised blocks on top
-  for (let x = -7; x < 7; x++) for (let z = -7; z < 7; z++) g('asphalt').flat(x * 40, z * 40, x * 40 + 40, z * 40 + 40, 0, 8);
+  const E1 = L.SIZE + 8, E2 = L.SIZE + 40, [R0, R1] = L.RIVER;
+  g('asphalt').flat(-E2, -E2, R0, E2, 0, 8); g('asphalt').flat(R1, -E2, E2, E2, 0, 8);
+  // the river: concrete channel, bridges, and one big suspension bridge on the middle road
+  const cc = [1.05, 1.02, .96], wallUV = (l, h) => [l / 6, h / 6];
+  g('conc').quad([R0, -7, E1], [R0, -7, -E1], [R0, 0, -E1], [R0, 0, E1], [0, 0, 2 * E1 / 6, 7 / 6], [.45, .45, .44], cc);
+  g('conc').quad([R1, -7, -E1], [R1, -7, E1], [R1, 0, E1], [R1, 0, -E1], [0, 0, 2 * E1 / 6, 7 / 6], [.45, .45, .44], cc);
+  for (const s of [-1, 1]) g('conc').quad(s > 0 ? [R1, -7, E1] : [R0, -7, -E1], s > 0 ? [R0, -7, E1] : [R1, -7, -E1], s > 0 ? [R0, 0, E1] : [R1, 0, -E1], s > 0 ? [R1, 0, E1] : [R0, 0, -E1], [0, 0, 64 / 6, 7 / 6], [.45, .45, .44], cc);
+  g('conc').flat(R0, -E1, R1, E1, -7, 6, [.3, .32, .3]);
+  for (const r of L.ROADS) if (r !== L.BROKEN) {
+    g('asphalt').flat(R0, r - 8, R1, r + 8, 0, 8); g('conc').walls(L.RIVER_X, r, R1 - R0, 16.8, -1.8, 0, wallUV, [.8, .78, .74]);
+    for (let x = R0 + 16; x < R1; x += 16) g('conc').box(x, r, 2.2, 12, -7, -1.8, 6, [.75, .73, .7]);
+  }
+  for (const s of L.solids) if (s.k === 'rail') { g('conc').box((s.x0 + s.x1) / 2, (s.z0 + s.z1) / 2, s.x1 - s.x0, s.z1 - s.z0, 0, .85, 6, cc); g('metal').box((s.x0 + s.x1) / 2, (s.z0 + s.z1) / 2, s.x1 - s.x0 + .02, s.z1 - s.z0 + .02, .85, 1.0, 1, [.6, .62, .64]); }
+  { const T = [R0 + 16, R1 - 16], top = 30, cy = x => x < T[0] ? 1 + (top - 1) * (x - R0) / 16 : x > T[1] ? 1 + (top - 1) * (R1 - x) / 16 : top - 21 * (1 - ((x - L.RIVER_X) / 16) ** 2), tc = [.86, .3, .2];
+    for (const x of T) { for (const s of [-1, 1]) g('conc').box(x, s * 9.4, 1.5, 1.5, -7, top + 1, 6, [.95, .93, .88]); g('conc').box(x, 0, 1.3, 20.3, top - 2.5, top - .5, 6, [.95, .93, .88]); g('conc').box(x, 0, 1.3, 20.3, 12, 13.4, 6, [.95, .93, .88]); }
+    for (const s of [-1, 1]) { const z = s * 9.4; for (let x = R0; x < R1; x += 2) g('metal').cable([x, cy(x), z], [x + 2, cy(x + 2), z], .16, tc); for (let x = T[0] + 2; x < T[1] - 1; x += 2.5) g('metal').box(x, z, .07, .07, 1.0, cy(x), 1, tc); } }
   for (const b of L.blocks) {
-    const a = L.BLOCK_HALF, l = L.LOT_HALF, { x, z, t } = b;
+    const a = L.BLOCK_HALF, l = L.LOT_HALF, { x, z, t } = b; if (t === 'R') continue;
     const dim = t === 'S' || t === 'D' ? [.72, .71, .7] : undefined, top = t === 'P' ? 'grass' : t === 'S' || t === 'D' ? 'conc' : 'pave';
     g('pave').flat(x - a, z - a, x + a, z - l, L.KERB, 4); g('pave').flat(x - a, z + l, x + a, z + a, L.KERB, 4); g('pave').flat(x - a, z - l, x - l, z + l, L.KERB, 4); g('pave').flat(x + l, z - l, x + a, z + l, L.KERB, 4);
     g(top).flat(x - l, z - l, x + l, z + l, L.KERB, top === 'grass' ? 5 : 6, dim);
     g('conc').walls(x, z, 2 * a, 2 * a, 0, L.KERB + .002, (w, h) => [w / 6, h / 6], [1.15, 1.12, 1.05]);
     if (t === 'P') { for (const [w, d] of [[4, 56], [56, 4]]) g('pave').flat(x - w / 2, z - d / 2, x + w / 2, z + d / 2, L.KERB + .012 + w * 1e-4, 4, [1.1, 1, .85]); g('conc').box(x, z, 9, 9, L.KERB, .55, 6, [1.1, 1.08, 1]); g('conc').box(x, z, 3, 3, .55, 2.2, 6, [1.1, 1.08, 1]); g('metal').box(x, z, .9, .9, 2.2, 5.2, 1, [.5, .36, .2]); }
   }
-  for (const s of [-1, 1]) { g('pave').flat(s > 0 ? 248 : -280, -280, s > 0 ? 280 : -248, 280, L.KERB, 4); g('pave').flat(-248, s > 0 ? 248 : -280, 248, s > 0 ? 280 : -248, L.KERB, 4); }
+  for (const s of [-1, 1]) { g('pave').flat(s > 0 ? E1 : -E2, -E2, s > 0 ? E2 : -E1, E2, L.KERB, 4); g('pave').flat(-E1, s > 0 ? E1 : -E2, E1, s > 0 ? E2 : -E1, L.KERB, 4); }
   // road paint
   const W = [.86, .86, .82], Y = [.86, .58, .10], P = g('paint'), mark = (x, z, w, d, c) => { const k = P.p.length; P.flat(x - w / 2, z - d / 2, x + w / 2, z + d / 2, .012, 3.1, c); };
-  for (const r of L.ROADS) for (const c of [-200, -120, -40, 40, 120, 200]) for (const swap of [0, 1]) {
+  for (const r of L.ROADS) for (const c of L.CENTRES) for (const swap of [0, 1]) {
+    if (swap && r === L.BROKEN && c === L.RIVER_X) continue;
     const m = (u, v, w, d, col) => swap ? mark(v, u, d, w, col) : mark(u, v, w, d, col);
     for (const s of [-.16, .16]) m(r + s, c, .12, 54, Y);
     for (const s of [-1, 1]) { m(r + s * 5.5, c, .1, 54, W); m(r + s * 4, c + s * (swap ? 1 : -1) * 27.6, 7, .4, W); for (let k = 0; k < 9; k++) m(r - 6.8 + k * 1.7, c + s * 30.2, .62, 3, W); }
@@ -99,17 +118,26 @@ export function buildCity(scene, M, tex, treeData) {
   }
   // the wall of buildings around the map, then a hazy skyline
   const types = ['brick', 'stone', 'ribbon', 'grid', 'glass', 'brick'];
-  for (let s = 0; s < 4; s++) for (let a = -278; a < 278; a += 28) { const h = 18 + rnd() * 34, t = types[Math.floor(rnd() * 6)], [tw, th, bays, fl] = FACADE[t], c = a + 14, sg = s % 2 ? 1 : -1, x = s < 2 ? c : sg * 266, z = s < 2 ? sg * 266 : c, col = [.8 + rnd() * .4, .85 + rnd() * .25, .85 + rnd() * .2];
-    if (Math.abs(x) > 252 && Math.abs(z) > 252 && s >= 2) continue;
+  for (let s = 0; s < 4; s++) for (let a = -(L.SIZE + 38); a < L.SIZE + 38; a += 28) { const h = 18 + rnd() * 34, t = types[Math.floor(rnd() * 6)], [tw, th, bays, fl] = FACADE[t], c = a + 14, sg = s % 2 ? 1 : -1, x = s < 2 ? c : sg * (L.SIZE + 26), z = s < 2 ? sg * (L.SIZE + 26) : c, col = [.8 + rnd() * .4, .85 + rnd() * .25, .85 + rnd() * .2];
+    if (Math.abs(x) > L.SIZE + 12 && Math.abs(z) > L.SIZE + 12 && s >= 2) continue;
     g('shop').walls(x, z, 28.2, 28.2, .1, 4.8, () => [5 / 4, 1], [1, 1, 1]); g(t).walls(x, z, 28, 28, 4.8, h, l => [Math.round(28 / (tw / bays)) / bays, Math.round((h - 4.8) / (th / fl)) / fl], col); g('conc').box(x, z, 28.7, 28.7, h - .6, h + .8, 6, [.9, .87, .8]); }
-  for (let k = 0; k < 170; k++) { const a = rnd() * 6.283, r = 330 + rnd() * 460, w = 22 + rnd() * 24, h = 25 + Math.pow(rnd(), 2.2) * 190 * (1 - Math.abs(r - 480) / 700), t = types[1 + Math.floor(rnd() * 4)], [tw, th] = FACADE[t], x = Math.cos(a) * r, z = Math.sin(a) * r; if (Math.max(Math.abs(x), Math.abs(z)) < 305) continue;
+  for (let k = 0; k < 230; k++) { const a = rnd() * 6.283, r = L.SIZE + 90 + rnd() * 460, w = 22 + rnd() * 24, h = 25 + Math.pow(rnd(), 2.2) * 190 * (1 - Math.abs(r - L.SIZE - 240) / 700), t = types[1 + Math.floor(rnd() * 4)], [tw, th] = FACADE[t], x = Math.cos(a) * r, z = Math.sin(a) * r; if (Math.max(Math.abs(x), Math.abs(z)) < L.SIZE + 65) continue;
     g('far_' + t).walls(x, z, w, w, 0, h, (l, hh) => [l / tw, Math.round(hh / th * 3) / 3], [1, 1, 1]); g('conc').flat(x - w / 2, z - w / 2, x + w / 2, z + w / 2, h, 6, [.6, .6, .6]); }
   // street lamps
   const lampG = new Geo(); for (const l of L.lamps) { const c = [.16, .17, .18], dx = Math.sin(l.r), dz = Math.cos(l.r); lampG.box(l.x, l.z, .34, .34, .15, .9, 1, c); lampG.box(l.x, l.z, .15, .15, .9, 7.4, 1, c); lampG.box(l.x + dx * 1.1, l.z + dz * 1.1, Math.abs(dx) * 2.2 + .12, Math.abs(dz) * 2.2 + .12, 7.3, 7.42, 1, c); lampG.box(l.x + dx * 2.1, l.z + dz * 2.1, .3 + Math.abs(dx) * .5, .3 + Math.abs(dz) * .5, 7.2, 7.34, 1, [.5, .5, .5]); }
   scene.add(lampG.build(M.metal));
   // traffic lights on ring crossings
-  const tl = g('metal'), heads = []; for (const x of L.ROADS) for (const z of L.ROADS) for (const s of [-1, 1]) { const px = x + s * 10.5, pz = z + s * 10.5; if (Math.max(Math.abs(px), Math.abs(pz)) > 251) continue; const c = [.12, .13, .13]; tl.box(px, pz, .2, .2, .1, 6, 1, c); tl.box(px - s * 3.4, pz, 6.8, .13, 5.8, 5.95, 1, c); tl.box(px - s * 6.6, pz, .42, .42, 4.9, 6.1, 1, [.1, .1, .1]); heads.push([px - s * 6.6, pz]); }
-  const lg = new THREE.PlaneGeometry(.26, .26), lm = [0xff2a1a, 0xffa81a, 0x2aff8a]; const cols = new THREE.InstancedMesh(lg, new THREE.MeshBasicMaterial({ side: 2 }), heads.length * 2); const m4 = new THREE.Matrix4(), c3 = new THREE.Color(); heads.forEach(([x, z], i) => [1, -1].forEach((s, q) => { const k = i % 2 ? 2 : 0; m4.makeRotationY(s > 0 ? 0 : Math.PI).setPosition(x, 5.85 - k * .37, z + s * .22); cols.setMatrixAt(i * 2 + q, m4); cols.setColorAt(i * 2 + q, c3.set(lm[k]).multiplyScalar(3)); })); scene.add(cols);
+  const tl = g('metal'), heads = L.signals, m4 = new THREE.Matrix4(), c3 = new THREE.Color(), pc = [.12, .13, .13];
+  for (const s of heads) { tl.box(s.px, s.pz, .2, .2, .1, 6, 1, pc); if (s.ax === 'ns') tl.box((s.px + s.hx) / 2, s.pz, Math.abs(s.px - s.hx), .13, 5.8, 5.95, 1, pc); else tl.box(s.px, (s.pz + s.hz) / 2, .13, Math.abs(s.pz - s.hz), 5.8, 5.95, 1, pc); tl.box(s.hx, s.hz, .42, .42, 4.9, 6.1, 1, [.1, .1, .1]); }
+  // three lamps (red, amber, green) on both faces of every head
+  const lamps = new THREE.InstancedMesh(new THREE.PlaneGeometry(.26, .26), new THREE.MeshBasicMaterial({ side: 2 }), heads.length * 6), LC = [0xff2a1a, 0xffa81a, 0x2aff8a], LIT = [2, 1, 0];
+  heads.forEach((s, i) => { for (let k = 0; k < 3; k++) for (let q = 0; q < 2; q++) { const sg = q ? 1 : -1, y = 5.85 - k * .37; if (s.ax === 'ns') m4.makeRotationY(sg > 0 ? 0 : Math.PI).setPosition(s.hx, y, s.hz + sg * .22); else m4.makeRotationY(sg * Math.PI / 2).setPosition(s.hx + sg * .22, y, s.hz); lamps.setMatrixAt(i * 6 + k * 2 + q, m4); lamps.setColorAt(i * 6 + k * 2 + q, c3.set(LC[k])); } });
+  lamps.frustumCulled = false; scene.add(lamps); let lastL = -1, ov = null; const setOverride = o => { ov = o; lastL = -1; };
+  const lights = t => { const q = Math.floor(t * 4); if (q === lastL) return; lastL = q; heads.forEach((s, i) => { let st = L.light(s.x, s.z, s.ax, t); if (ov && s.x === ov.x && s.z === ov.z) st = s.ax === ov.ax ? ov.st : 2; for (let k = 0; k < 3; k++) { c3.set(LC[k]).multiplyScalar(LIT[k] === st ? 3 : .06); lamps.setColorAt(i * 6 + k * 2, c3); lamps.setColorAt(i * 6 + k * 2 + 1, c3); } }); lamps.instanceColor.needsUpdate = true; };
+  lights(0);
+  // water
+  const wt = tex.water_n; wt.wrapS = wt.wrapT = THREE.RepeatWrapping; wt.repeat.set(4, 4 * (2 * E1) / 64);
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(R1 - R0, 2 * E1).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x17363d, roughness: .13, metalness: .2, envMapIntensity: .6, normalMap: wt, normalScale: new THREE.Vector2(.5, .5) })); water.position.set(L.RIVER_X, L.WATER, 0); water.receiveShadow = true; scene.add(water);
   // billboards
   const bb = []; L.buildings.filter(b => b.h < 34 && !b.y0).slice(0, 14).forEach((b, i) => { const gm = new THREE.PlaneGeometry(13, 6.5), v = 1 - (i % 4 + 1) / 4, uv = gm.attributes.uv; for (let q = 0; q < 4; q++) uv.setY(q, v + uv.getY(q) / 4); const m = new THREE.Mesh(gm, M.boards), f = i % 4; m.position.set(b.x, b.h + 6.2, b.z); const rx = [0, 1, 0, -1][f], rz = [1, 0, -1, 0][f]; m.position.x += rx * (b.w / 2 - 1.5); m.position.z += rz * (b.d / 2 - 1.5); m.rotation.y = Math.atan2(rx, rz); m.castShadow = true; scene.add(m); for (const s of [-4.5, 4.5]) g('metal').box(m.position.x + rz * s - rx * .3, m.position.z - rx * s - rz * .3, .25, .25, b.h, b.h + 9.4, 1, [.25, .25, .26]); g('metal').box(m.position.x - rx * .2, m.position.z - rz * .2, Math.abs(rz) * 13.4 + .22, Math.abs(rx) * 13.4 + .22, b.h + 2.8, b.h + 9.6, 1, [.2, .2, .21]); m.position.x += rx * .05; m.position.z += rz * .05; });
   for (const k in G) { const far = k.startsWith('far_'), mesh = G[k].build(M[far ? k.slice(4) : k], !far && !['asphalt', 'pave', 'grass', 'paint'].includes(k)); if (far) mesh.receiveShadow = false; scene.add(mesh); }
@@ -133,8 +161,8 @@ export function buildCity(scene, M, tex, treeData) {
     B.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: lt, alphaTest: .42, side: THREE.DoubleSide });
   });
   // draw only trees near the camera and roughly in front of it
-  const f = new THREE.Vector3(); const cull = cam => { cam.getWorldDirection(f); for (const { A, B, ms, cs } of sets) { let n = 0; for (let i = 0; i < ms.length; i++) { const e = ms[i].elements, dx = e[12] - cam.position.x, dz = e[14] - cam.position.z, d = dx * f.x + dz * f.z; if (d < -22 || dx * dx + dz * dz > 180 * 180) continue; A.setMatrixAt(n, ms[i]); B.setMatrixAt(n, ms[i]); B.setColorAt(n, cs[i]); n++; } A.count = B.count = n; A.instanceMatrix.needsUpdate = B.instanceMatrix.needsUpdate = B.instanceColor.needsUpdate = true; } };
-  return { wind, cull };
+  const f = new THREE.Vector3(); const cull = cam => { cam.getWorldDirection(f); for (const { A, B, ms, cs } of sets) { let n = 0; for (let i = 0; i < ms.length; i++) { const e = ms[i].elements, dx = e[12] - cam.position.x, dz = e[14] - cam.position.z, d = dx * f.x + dz * f.z; if (d < -22 || dx * dx + dz * dz > 160 * 160) continue; A.setMatrixAt(n, ms[i]); B.setMatrixAt(n, ms[i]); B.setColorAt(n, cs[i]); n++; } A.count = B.count = n; A.instanceMatrix.needsUpdate = B.instanceMatrix.needsUpdate = B.instanceColor.needsUpdate = true; } };
+  return { wind, cull, lights, setOverride, water: wt };
 }
 
 // Small things you can knock over. Returns {list, hit, update}.
@@ -164,7 +192,7 @@ export function buildProps(scene) {
         if (!p.v) { const dx = p.x - car.p[0], dz = p.z - car.p[2]; if (Math.abs(dx) > 4 || Math.abs(dz) > 4 || Math.abs(car.p[1] - p.y - .4) > 1.3) continue;
           const lx = dx * car.R[0] + dz * car.R[2], lz = dx * car.F[0] + dz * car.F[2]; if (Math.abs(lx) > 1 + p.r || lz > 2.4 + p.r || lz < -2.1 - p.r) continue;
           const s = Math.hypot(car.v[0], car.v[2]); if (s < 1.5) continue; p.v = [car.v[0] * 1.15 + car.R[0] * lx * 3, 2 + s * .16 + Math.random() * 2, car.v[2] * 1.15 + car.R[2] * lx * 3]; p.w = [Math.random() * 14 - 7, Math.random() * 10 - 5, Math.random() * 14 - 7]; p.t = 0; car.v[0] *= .985; car.v[2] *= .985; onHit(p, s);
-        } else { p.t += dt; p.v[1] -= 11 * dt; p.x += p.v[0] * dt; p.y += p.v[1] * dt; p.z += p.v[2] * dt; const g = L.ground(p.x, p.z, p.y + 1).h; if (Math.max(Math.abs(p.x), Math.abs(p.z)) > 251) { p.v[0] *= -.4; p.v[2] *= -.4; }
+        } else { p.t += dt; p.v[1] -= 11 * dt; p.x += p.v[0] * dt; p.y += p.v[1] * dt; p.z += p.v[2] * dt; const g = L.ground(p.x, p.z, p.y + 1).h; if (Math.max(Math.abs(p.x), Math.abs(p.z)) > L.SIZE + 11) { p.v[0] *= -.4; p.v[2] *= -.4; }
           if (p.y < g + .2) { p.y = g + .2; p.v[1] = Math.abs(p.v[1]) * .35; const f = Math.exp(-dt * 5); p.v[0] *= f; p.v[2] *= f; p.w = p.w.map(e => e * f); }
           for (let i = 0; i < 3; i++) p.rot[i] += p.w[i] * dt; if (p.t > 14) { p.v = null; p.x = p.home.x; p.z = p.home.z; p.y = L.ground(p.x, p.z, 1).h; p.rot = [0, p.rot[1], 0]; } place(p); }
       }

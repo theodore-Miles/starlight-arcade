@@ -1,9 +1,13 @@
 // City layout: pure data, used by physics, drawing and the minimap. Units are metres.
-export const ROADS = [-240, -160, -80, 0, 80, 160, 240];
-export const ROAD_HALF = 8, BLOCK_HALF = 32, LOT_HALF = 28, KERB = 0.15, EDGE = 252;
-const CENTRES = [-200, -120, -40, 40, 120, 200];
+export const SIZE = 400; // the outermost roads are at +-SIZE
+export const ROADS = []; for (let r = -SIZE; r <= SIZE; r += 80) ROADS.push(r);
+export const ROAD_HALF = 8, BLOCK_HALF = 32, LOT_HALF = 28, KERB = 0.15, EDGE = SIZE + 12;
+export const CENTRES = ROADS.slice(1).map(r => r - 40);
+// a river runs north to south through one column of blocks; every east-west road crosses it on a bridge except one
+export const RIVER = [168, 232], RIVER_X = 200, BROKEN = -320, WATER = -1.4;
 // B buildings, P park, S stunt yard, D parking deck (drivable roof), T towers
-const MAP = ['BTPBBB', 'BSBTDB', 'BBTTDP', 'PBTTBB', 'BBBBSB', 'TBPBBB'];
+// one letter per block, west to east; R is the river
+const MAP = ['BBPBTTBRBP', 'PBBBTBBRTB', 'BBBTPBBRBT', 'TBBSBTDRPB', 'BPBBTTDRBB', 'BBPBTTBRTB', 'PBBBBBSRBB', 'BTTBPBBRPB', 'BBPBBTBRBB', 'TBBPBBBRBT'];
 
 let seed = 20261;
 export const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -34,6 +38,7 @@ CENTRES.forEach((cz, j) => CENTRES.forEach((cx, i) => {
     for (let k = 0; k < 13; k++) { const a = rnd() * 6.28, r = 11 + rnd() * 15; trees.push({ x: cx + Math.cos(a) * r, z: cz + Math.sin(a) * r, s: .8 + rnd() * .5, r: rnd() * 6.28, k: k % 2 }); }
     for (let k = 0; k < 4; k++) props.push({ x: cx + (k % 2 ? 7 : -7), z: cz + (k > 1 ? 7 : -7), t: 'bin' });
   }
+  if (t === 'R') return;
   // street furniture
   for (const s of [-1, 1]) for (const a of [-20, 20]) {
     lamps.push({ x: cx + a, z: cz + s * 30.6, r: s > 0 ? 0 : Math.PI }); 
@@ -54,7 +59,10 @@ for (const r of [0, -160, 160]) for (const c of [-80, 80]) {
   if (!skipX) { ramp(c - 17 - len, r + off, 1, 5.4, len, h); ramp(c + 17 + len, r - off, 3, 5.4, len, h); }
 }
 ramp(-226, 160, 1, 10, 38, 9, { mega: 1 }); ramp(-160, 226, 2, 10, 38, 9, { mega: 1 });
-ramp(226, 0, 3, 8, 24, 5.5); ramp(0, -226, 0, 8, 24, 5.5);
+ramp(372, 0, 3, 8, 22, 5.5);
+// the river jump: the bridge on this road is gone, so take the ramp and fly across
+ramp(144, BROKEN, 1, 8, 22, 4.5, { mega: 1 });
+for (const r of [-320, 320]) for (const c of [-240, 240]) { ramp(r - 2.6, c - 31, 0, 5.4, 14, 2.5); ramp(r + 2.6, c + 31, 2, 5.4, 14, 2.5); } ramp(0, -226, 0, 8, 24, 5.5);
 
 // ---- stunt yard 1: funbox
 { const x = -120, z = -120, b = 7; boxes.push({ x, z, w: 2 * b, d: 2 * b, h: 2.4, kind: 'deck' });
@@ -75,6 +83,7 @@ for (const [z, s] of [[-120, 1], [-40, -1]]) {
 // ---- cones and barrels near ramps, parked cars, cash
 for (const r of ramps) if (!r.plain && !r.base) for (const s of [-1, 1]) { const p = rampPoint(r, s * (r.w / 2 + .7), -1); props.push({ x: p.x, z: p.z, t: 'cone' }); }
 for (const r of [0, -160, 160]) for (const c of CENTRES) for (const s of [-1, 1]) {
+  if (c === RIVER_X) continue;
   const clear = (x, z) => !ramps.some(q => { const p = rampPoint(q, 0, q.len / 2); return Math.hypot(p.x - x, p.z - z) < q.len / 2 + 5; });
   if (rnd() < .5) { const p = { x: r + s * 6.7, z: c + (rnd() - .5) * 30, r: s > 0 ? Math.PI : 0 }; if (clear(p.x, p.z)) parked.push(p); }
   if (rnd() < .5) { const p = { x: c + (rnd() - .5) * 30, z: r + s * 6.7, r: s > 0 ? Math.PI / 2 : -Math.PI / 2 }; if (clear(p.x, p.z)) parked.push(p); }
@@ -84,7 +93,7 @@ for (const r of ramps) if (!r.plain) { // an arc of cash over every jump
   const slope = r.pow * r.h / r.len, n = r.mega ? 7 : 3, v = r.mega ? 38 : 27, vx = v / Math.hypot(1, slope), vy = vx * slope;
   for (let k = 1; k <= n; k++) { const t = k * .34, p = rampPoint(r, 0, r.len + vx * t); cash.push({ x: p.x, z: p.z, y: r.base + r.h + vy * t - 5.6 * t * t + 1, v: r.mega ? 250 : 100 }); }
 }
-for (const r of ROADS) for (const c of CENTRES) if (rnd() < .45) for (let k = -1; k < 2; k++) cash.push(rnd() < .5 ? { x: r + 2.8, z: c + k * 6, y: .9, v: 25 } : { x: c + k * 6, z: r - 2.8, y: .9, v: 25 });
+for (const r of ROADS) for (const c of CENTRES) if (!(r === BROKEN && c === RIVER_X) && rnd() < .45) for (let k = -1; k < 2; k++) cash.push(rnd() < .5 ? { x: r + 2.8, z: c + k * 6, y: .9, v: 25 } : { x: c + k * 6, z: r - 2.8, y: .9, v: 25 });
 
 // ---- solid things for physics: axis-aligned boxes {x0,x1,z0,z1,h}
 export const solids = [];
@@ -93,9 +102,24 @@ for (const b of buildings) solid(b.x, b.z, b.w, b.d, b.h, b.y0 || 0, undefined, 
 for (const b of boxes) solid(b.x, b.z, b.w, b.d, b.h, 0, 'deck');
 for (const t of trees) solid(t.x, t.z, .6, .6, 5, 0, 'tree');
 for (const l of lamps) solid(l.x, l.z, .35, .35, 7, 0, 'tree');
-for (const x of ROADS) for (const z of ROADS) for (const s of [-1, 1]) if (Math.max(Math.abs(x + s * 10.5), Math.abs(z + s * 10.5)) <= 251) solid(x + s * 10.5, z + s * 10.5, .3, .3, 6, 0, 'tree');
+// traffic lights: one pole for north-south traffic and one for east-west traffic at every crossing
+export const signals = [];
+for (const x of ROADS) for (const z of ROADS) for (const ax of ['ns', 'ew']) {
+  let sx = ax === 'ns' ? 1 : -1, px = x + sx * 10.5; const pz = z + (ax === 'ns' ? 10.5 : -10.5);
+  if (px > RIVER[0] - 2 && px < RIVER[1] + 2) { sx = -sx; px = x + sx * 10.5; }
+  if (Math.max(Math.abs(px), Math.abs(pz)) > SIZE + 11) continue;
+  signals.push({ x, z, ax, px, pz, hx: ax === 'ns' ? x + sx * 3.9 : px, hz: ax === 'ns' ? pz : z - 3.9 });
+}
+for (const s of signals) solid(s.px, s.pz, .3, .3, 6, 0, 'tree');
+// 0 green, 1 amber, 2 red. Each crossing runs a 16 second cycle, started at its own moment
+export function light(x, z, ax, t) { const i = Math.round(x / 80), j = Math.round(z / 80), c = (t + ((i * 5 + j * 3) % 16 + 16) % 16) % 16; return ax === 'ns' ? (c < 6 ? 0 : c < 8 ? 1 : 2) : (c < 8 ? 2 : c < 14 ? 0 : 1); }
+// low walls along the river banks and both sides of every bridge
+const rail = (x, z, w, d) => solid(x, z, w, d, 1.0, 0, 'rail');
+for (let i = 0; i < ROADS.length - 1; i++) { const a = ROADS[i] + 8, b = ROADS[i + 1] - 8; for (const x of RIVER) rail(x + (x < RIVER_X ? -.2 : .2), (a + b) / 2, .4, b - a); }
+for (const r of ROADS) if (r !== BROKEN) for (const s of [-1, 1]) rail(RIVER_X, r + s * 8.2, RIVER[1] - RIVER[0] + .8, .4);
+for (const s of [-1, 1]) rail(RIVER[0] - .2, BROKEN + s * 6.1, .4, 3.8);
 for (const p of parked) { const s = Math.abs(Math.cos(p.r)) > .5; solid(p.x, p.z, s ? 2.1 : 4.5, s ? 4.5 : 2.1, 1.15, 0, 'car'); }
-for (const s of [-1, 1]) { solid(s * (EDGE + 20), 0, 40, 700, 400, 0, undefined, { edge: 1 }); solid(0, s * (EDGE + 20), 700, 40, 400, 0, undefined, { edge: 1 }); }
+for (const s of [-1, 1]) { solid(s * (EDGE + 20), 0, 40, 2 * SIZE + 200, 400, 0, undefined, { edge: 1 }); solid(0, s * (EDGE + 20), 2 * SIZE + 200, 40, 400, 0, undefined, { edge: 1 }); }
 const CELL = 20, grid = new Map(), key = (a, b) => a * 1000 + b;
 function put(o, x0, x1, z0, z1, f) { for (let a = Math.floor(x0 / CELL); a <= Math.floor(x1 / CELL); a++) for (let b = Math.floor(z0 / CELL); b <= Math.floor(z1 / CELL); b++) { const k = key(a, b); if (!grid.has(k)) grid.set(k, { s: [], r: [] }); grid.get(k)[f].push(o); } }
 for (const s of solids) put(s, s.x0, s.x1, s.z0, s.z1, 's');
@@ -108,7 +132,8 @@ const G = { h: 0, nx: 0, ny: 1, nz: 0, kind: 'road' };
 export function ground(x, z, y) {
   G.nx = G.nz = 0; G.ny = 1; G.kind = 'road'; G.h = 0;
   const ax = Math.abs(x) % 80, az = Math.abs(z) % 80, kx = Math.min(ax, 80 - ax) - ROAD_HALF, kz = Math.min(az, 80 - az) - ROAD_HALF, k = Math.min(kx, kz);
-  if (k > 0 || Math.max(Math.abs(x), Math.abs(z)) > 248) { G.h = KERB * Math.min(1, Math.max(k, 0) / .3); G.kind = 'pave'; }
+  if (k > 0 || Math.max(Math.abs(x), Math.abs(z)) > SIZE + 8) { G.h = KERB * Math.min(1, Math.max(k, 0) / .3); G.kind = 'pave'; }
+  if (x > RIVER[0] && x < RIVER[1] && Math.abs(z) <= SIZE + 8 && (k > 0 || Math.round(z / 80) * 80 === BROKEN)) { G.h = -7; G.kind = 'water'; }
   const n = near(x, z);
   for (const s of n.s) if (s.h > G.h && s.h <= y && x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1) { G.h = s.h; G.kind = 'roof'; }
   for (const r of n.r) if (x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1) {
