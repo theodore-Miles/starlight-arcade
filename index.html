@@ -46,14 +46,9 @@
     function send(){if(!connected)return;lastSend=Date.now();dirty=false;ch.send({type:'broadcast',event:'st',payload:{peer:me,by:uid,s:mine}});}
     ch.on('broadcast',{event:'st'},function(m){var p=m.payload||{};if(!p.peer||p.peer===me||typeof p.s!=='object')return;
       var was=peers.has(p.peer);var e={peer:String(p.peer),by:typeof p.by==='string'?p.by:null,isMe:false,sameTab:false,kind:'viewer',guest:false,presence:p.s,updatedAt:Date.now()};
-      peers.set(e.peer,e);emitChange(was?[]:[e],[],was?[e]:[]);});
+      var old=[];if(e.by&&!was)peers.forEach(function(o,k){if(o.by===e.by&&k!==e.peer){old.push(o);}});old.forEach(function(o){peers.delete(o.peer);});
+      peers.set(e.peer,e);emitChange(was?[]:[e],old,was?[e]:[]);});
     ch.on('presence',{event:'join'},function(){dirty=true;});
-    ch.on('presence',{event:'sync'},function(){var st;try{st=ch.presenceState();}catch(e){return;}var now=Date.now(),j=[],u=[];
-      for(var key in st){if(key===me)continue;var arr=st[key]||[],last=arr[arr.length-1];if(!last||typeof last.s!=='object'||!last.s)continue;
-        var cur=peers.get(key);if(cur&&now-cur.updatedAt<1500)continue;   // broadcasts are newer: keep them
-        var e={peer:String(key),by:typeof last.by==='string'?last.by:null,isMe:false,sameTab:false,kind:'viewer',guest:false,presence:last.s,updatedAt:now};
-        peers.set(e.peer,e);(cur?u:j).push(e);}
-      if(j.length||u.length)emitChange(j,[],u);});
     ch.on('presence',{event:'leave'},function(m){var gone=[];(m.leftPresences||[]).forEach(function(lp){});var k=m.key;if(k&&peers.has(k)){gone.push(peers.get(k));peers.delete(k);}if(gone.length)emitChange([],gone,[]);});
     document.addEventListener('visibilitychange',function(){dirty=true;if(connected)send();});
     ch.subscribe(function(status){if(status==='SUBSCRIBED'){connected=true;lastTrack=Date.now();ch.track({by:uid,s:mine,t:Date.now()});dirty=true;send();}else if(status==='CLOSED'||status==='CHANNEL_ERROR'||status==='TIMED_OUT'){connected=false;}});
@@ -64,7 +59,7 @@
       if(connected&&now-lastTrack>30000){lastTrack=now;try{ch.track({by:uid,s:mine,t:now});}catch(e){}}
       // a player in a background tab sends slowly (browsers slow down hidden tabs), so keep them while they're still connected
       var ps={};try{ps=ch.presenceState()||{};}catch(e){}
-      var gone=[];peers.forEach(function(e,k){var age=now-e.updatedAt;if((age>9000&&!ps[k])||age>180000){gone.push(e);peers.delete(k);}});if(gone.length)emitChange([],gone,[]);
+      var gone=[];peers.forEach(function(e,k){var age=now-e.updatedAt;if((age>9000&&!ps[k])||age>75000){gone.push(e);peers.delete(k);}});if(gone.length)emitChange([],gone,[]);
     },100);
     return{
       presence:async function(patch){for(var k in patch){if(patch[k]===null)delete mine[k];else mine[k]=patch[k];}dirty=true;},
@@ -2932,7 +2927,7 @@ afkNoteIn.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'
     if(t&&afkNoteFor){me.noteSend=[afkNoteFor.id,t,Date.now()];sendPresence(true);toast('📝 You stuck a note on '+(afkNoteFor.e.nm||'them')+'! It stays until they come back.');}afkNoteFor=null;}});
 function openAfkNote(t){afkNoteFor=t;afkNoteIn.value='';afkNoteIn.style.display='block';unlockMouse();setTimeout(()=>afkNoteIn.focus(),30);}
 // ----- NEW UPDATE notice: tell players on an old version to refresh -----
-const BUILD_ID=1797891478379;let updShown=false;
+const BUILD_ID=1798761292719;let updShown=false;
 // keep your coins and stuff when the game refreshes itself
 function saveCarry(){try{sessionStorage.setItem('starlight_carry',JSON.stringify({t:Date.now(),started,score:me.score,bag:me.sodaBag||[],found:me.found||[],photos:me.photos||[],cam:!!me.hasCam,
   color:me.color,x:me.x,z:me.z,ry:me.ry,lv:level}));}catch(e){}}
