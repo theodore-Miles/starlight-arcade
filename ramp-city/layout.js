@@ -1,5 +1,5 @@
 // City layout: pure data, used by physics, drawing and the minimap. Units are metres.
-export const SIZE = 400; // the outermost roads are at +-SIZE
+export const SIZE = 560; // the outermost roads are at +-SIZE
 export const ROADS = []; for (let r = -SIZE; r <= SIZE; r += 80) ROADS.push(r);
 export const ROAD_HALF = 8, BLOCK_HALF = 32, LOT_HALF = 28, KERB = 0.15, EDGE = SIZE + 12;
 export const CENTRES = ROADS.slice(1).map(r => r - 40);
@@ -7,10 +7,21 @@ export const CENTRES = ROADS.slice(1).map(r => r - 40);
 export const RIVER = [168, 232], RIVER_X = 200, BROKEN = -320, WATER = -1.4;
 // B buildings, P park, S stunt yard, D parking deck (drivable roof), T towers
 // one letter per block, west to east; R is the river
-const MAP = ['BBPBTTBRBP', 'PBBBTBBRTB', 'BBBTPBBRBT', 'TBBSBTDRPB', 'BPBBTTDRBB', 'BBPBTTBRTB', 'PBBBBBSRBB', 'BTTBPBBRPB', 'BBPBBTBRBB', 'TBBPBBBRBT'];
+const OLD = ['BBPBTTBRBP', 'PBBBTBBRTB', 'BBBTPBBRBT', 'TBBSBTDRPB', 'BPBBTTDRBB', 'BBPBTTBRTB', 'PBBBBBSRBB', 'BTTBPBBRPB', 'BBPBBTBRBB', 'TBBPBBBRBT'];
 
 let seed = 20261;
 export const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+// G: the big park (its inside roads become grass). H: a grassy hill with a road tunnel through it.
+export const PARK = { x0: -552, x1: -408, z0: -312, z1: 312 }, LAKE = { x: -480, z: 40, rx: 44, rz: 85 };
+export const HILL = { x0: -152, x1: -8, z0: -552, z1: -408, road: -80, top: 18, portal: 8, roof: 6.5 };
+const inBox = (b, x, z, m = 0) => x > b.x0 - m && x < b.x1 + m && z > b.z0 - m && z < b.z1 + m;
+export const inPark = (x, z, m) => inBox(PARK, x, z, m), inHill = (x, z, m) => inBox(HILL, x, z, m);
+const smooth = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+export function hillHeight(x, z) { // rises gently from the side roads, with a concrete portal wall at each tunnel end
+  const H = HILL, dx = Math.min(x - H.x0, H.x1 - x), dz = Math.min(z - H.z0, H.z1 - z);
+  return Math.min(H.top * smooth(dx / 58), H.portal + (H.top - H.portal) * smooth(dz / 40));
+}
+const MAP = []; for (let j = 0; j < 14; j++) { let row = ''; for (let i = 0; i < 14; i++) row += i === 9 ? 'R' : i >= 2 && i <= 11 && j >= 2 && j <= 11 ? OLD[j - 2][i - 2] : i < 2 && j >= 3 && j <= 10 ? 'G' : (i === 5 || i === 6) && j < 2 ? 'H' : 'BBBTBPB'[Math.floor(rnd() * 7)]; MAP.push(row); }
 const pick = a => a[Math.floor(rnd() * a.length)];
 
 export const blocks = [], buildings = [], ramps = [], boxes = [], props = [], trees = [], lamps = [], parked = [], cash = [];
@@ -38,7 +49,7 @@ CENTRES.forEach((cz, j) => CENTRES.forEach((cx, i) => {
     for (let k = 0; k < 13; k++) { const a = rnd() * 6.28, r = 11 + rnd() * 15; trees.push({ x: cx + Math.cos(a) * r, z: cz + Math.sin(a) * r, s: .8 + rnd() * .5, r: rnd() * 6.28, k: k % 2 }); }
     for (let k = 0; k < 4; k++) props.push({ x: cx + (k % 2 ? 7 : -7), z: cz + (k > 1 ? 7 : -7), t: 'bin' });
   }
-  if (t === 'R') return;
+  if (t === 'R' || t === 'G' || t === 'H') return;
   // street furniture
   for (const s of [-1, 1]) for (const a of [-20, 20]) {
     lamps.push({ x: cx + a, z: cz + s * 30.6, r: s > 0 ? 0 : Math.PI }); 
@@ -64,6 +75,13 @@ ramp(372, 0, 3, 8, 22, 5.5);
 ramp(144, BROKEN, 1, 8, 22, 4.5, { mega: 1 });
 for (const r of [-320, 320]) for (const c of [-240, 240]) { ramp(r - 2.6, c - 31, 0, 5.4, 14, 2.5); ramp(r + 2.6, c + 31, 2, 5.4, 14, 2.5); } ramp(0, -226, 0, 8, 24, 5.5);
 
+// ---- the big park: trees, a lake with a path round it, lamps and cash
+for (let k = 0, n = 0; k < 900 && n < 170; k++) { const x = PARK.x0 + 5 + rnd() * (PARK.x1 - PARK.x0 - 10), z = PARK.z0 + 5 + rnd() * (PARK.z1 - PARK.z0 - 10), e = ((x - LAKE.x) / LAKE.rx) ** 2 + ((z - LAKE.z) / LAKE.rz) ** 2; if (e < 1.75 || Math.abs(x - LAKE.x) < 4) continue; trees.push({ x, z, s: .75 + rnd() * .6, r: rnd() * 6.28, k: n++ % 2 }); }
+for (let k = 0; k < 16; k++) { const a = k / 16 * 6.283, c = Math.cos(a), s = Math.sin(a); lamps.push({ x: LAKE.x + c * (LAKE.rx + 11.5), z: LAKE.z + s * (LAKE.rz + 11.5), r: Math.atan2(-c, -s) }); if (k % 2) props.push({ x: LAKE.x + c * (LAKE.rx + 10.8), z: LAKE.z + s * (LAKE.rz + 10.8), t: 'bin' }); }
+for (let k = 0; k < 24; k++) { const a = (k + .5) / 24 * 6.283; cash.push({ x: LAKE.x + Math.cos(a) * (LAKE.rx + 7), z: LAKE.z + Math.sin(a) * (LAKE.rz + 7), y: 1.05, v: 40 }); }
+ramp(LAKE.x - 2.6, LAKE.z + LAKE.rz + 40, 2, 7, 16, 3.2, { mega: 1 }); // jump along the lake
+// ---- trees on the tunnel hill
+for (let k = 0, n = 0; k < 300 && n < 26; k++) { const x = HILL.x0 + 8 + rnd() * (HILL.x1 - HILL.x0 - 16), z = HILL.z0 + 6 + rnd() * (HILL.z1 - HILL.z0 - 12); if (Math.abs(x - HILL.road) < 12) continue; trees.push({ x, z, y: hillHeight(x, z) - .2, s: .7 + rnd() * .5, r: rnd() * 6.28, k: n++ % 2 }); }
 // ---- stunt yard 1: funbox
 { const x = -120, z = -120, b = 7; boxes.push({ x, z, w: 2 * b, d: 2 * b, h: 2.4, kind: 'deck' });
   ramp(x, z - b - 11, 0, 8, 11, 2.4, { pow: 1.15 }); ramp(x, z + b + 11, 2, 8, 11, 2.4, { pow: 1.15 });
@@ -83,7 +101,7 @@ for (const [z, s] of [[-120, 1], [-40, -1]]) {
 // ---- cones and barrels near ramps, parked cars, cash
 for (const r of ramps) if (!r.plain && !r.base) for (const s of [-1, 1]) { const p = rampPoint(r, s * (r.w / 2 + .7), -1); props.push({ x: p.x, z: p.z, t: 'cone' }); }
 for (const r of [0, -160, 160]) for (const c of CENTRES) for (const s of [-1, 1]) {
-  if (c === RIVER_X) continue;
+  if (c === RIVER_X || inPark(r, c, 10) || inPark(c, r, 10) || inHill(r, c, 10) || inHill(c, r, 10)) continue;
   const clear = (x, z) => !ramps.some(q => { const p = rampPoint(q, 0, q.len / 2); return Math.hypot(p.x - x, p.z - z) < q.len / 2 + 5; });
   if (rnd() < .5) { const p = { x: r + s * 6.7, z: c + (rnd() - .5) * 30, r: s > 0 ? Math.PI : 0 }; if (clear(p.x, p.z)) parked.push(p); }
   if (rnd() < .5) { const p = { x: c + (rnd() - .5) * 30, z: r + s * 6.7, r: s > 0 ? Math.PI / 2 : -Math.PI / 2 }; if (clear(p.x, p.z)) parked.push(p); }
@@ -93,7 +111,7 @@ for (const r of ramps) if (!r.plain) { // an arc of cash over every jump
   const slope = r.pow * r.h / r.len, n = r.mega ? 7 : 3, v = r.mega ? 38 : 27, vx = v / Math.hypot(1, slope), vy = vx * slope;
   for (let k = 1; k <= n; k++) { const t = k * .34, p = rampPoint(r, 0, r.len + vx * t); cash.push({ x: p.x, z: p.z, y: r.base + r.h + vy * t - 5.6 * t * t + 1, v: r.mega ? 250 : 100 }); }
 }
-for (const r of ROADS) for (const c of CENTRES) if (!(r === BROKEN && c === RIVER_X) && rnd() < .45) for (let k = -1; k < 2; k++) cash.push(rnd() < .5 ? { x: r + 2.8, z: c + k * 6, y: .9, v: 25 } : { x: c + k * 6, z: r - 2.8, y: .9, v: 25 });
+for (const r of ROADS) for (const c of CENTRES) if (!(r === BROKEN && c === RIVER_X) && !inPark(c, r, 8) && !inPark(r, c, 8) && !inHill(c, r, 8) && rnd() < .45) for (let k = -1; k < 2; k++) cash.push(rnd() < .5 ? { x: r + 2.8, z: c + k * 6, y: .9, v: 25 } : { x: c + k * 6, z: r - 2.8, y: .9, v: 25 });
 
 // ---- solid things for physics: axis-aligned boxes {x0,x1,z0,z1,h}
 export const solids = [];
@@ -107,10 +125,13 @@ export const signals = [];
 for (const x of ROADS) for (const z of ROADS) for (const ax of ['ns', 'ew']) {
   let sx = ax === 'ns' ? 1 : -1, px = x + sx * 10.5; const pz = z + (ax === 'ns' ? 10.5 : -10.5);
   if (px > RIVER[0] - 2 && px < RIVER[1] + 2) { sx = -sx; px = x + sx * 10.5; }
-  if (Math.max(Math.abs(px), Math.abs(pz)) > SIZE + 11) continue;
+  if (Math.max(Math.abs(px), Math.abs(pz)) > SIZE + 11 || inPark(x, z) || inHill(x, z) || inPark(px, pz, 1) || inHill(px, pz, 1)) continue;
   signals.push({ x, z, ax, px, pz, hx: ax === 'ns' ? x + sx * 3.9 : px, hz: ax === 'ns' ? pz : z - 3.9 });
 }
 for (const s of signals) solid(s.px, s.pz, .3, .3, 6, 0, 'tree');
+// the tunnel: side walls inside, and the portal walls at both ends
+for (const s of [-1, 1]) solid(HILL.road + s * 8.2, (HILL.z0 + HILL.z1) / 2, .4, HILL.z1 - HILL.z0, HILL.roof, 0, 'wall');
+for (const z of [HILL.z0, HILL.z1]) { solid((HILL.x0 + HILL.road - 8) / 2, z, HILL.road - 8 - HILL.x0, .6, HILL.portal, 0, 'wall'); solid((HILL.road + 8 + HILL.x1) / 2, z, HILL.x1 - HILL.road - 8, .6, HILL.portal, 0, 'wall'); }
 // 0 green, 1 amber, 2 red. Each crossing runs a 16 second cycle, started at its own moment
 export function light(x, z, ax, t) { const i = Math.round(x / 80), j = Math.round(z / 80), c = (t + ((i * 5 + j * 3) % 16 + 16) % 16) % 16; return ax === 'ns' ? (c < 6 ? 0 : c < 8 ? 1 : 2) : (c < 8 ? 2 : c < 14 ? 0 : 1); }
 // low walls along the river banks and both sides of every bridge
@@ -133,6 +154,9 @@ export function ground(x, z, y) {
   G.nx = G.nz = 0; G.ny = 1; G.kind = 'road'; G.h = 0;
   const ax = Math.abs(x) % 80, az = Math.abs(z) % 80, kx = Math.min(ax, 80 - ax) - ROAD_HALF, kz = Math.min(az, 80 - az) - ROAD_HALF, k = Math.min(kx, kz);
   if (k > 0 || Math.max(Math.abs(x), Math.abs(z)) > SIZE + 8) { G.h = KERB * Math.min(1, Math.max(k, 0) / .3); G.kind = 'pave'; }
+  if (inPark(x, z)) { G.h = KERB; G.kind = 'grass'; if (((x - LAKE.x) / LAKE.rx) ** 2 + ((z - LAKE.z) / LAKE.rz) ** 2 < 1) { G.h = -7; G.kind = 'water'; } }
+  else if (inHill(x, z)) { const hh = hillHeight(x, z); G.h = Math.abs(x - HILL.road) < 8 ? 0 : -1; G.kind = 'road';
+    if (hh <= y || G.h < 0) { const e = .5, gx = (hillHeight(x + e, z) - hillHeight(x - e, z)) / (2 * e), gz = (hillHeight(x, z + e) - hillHeight(x, z - e)) / (2 * e), l = Math.hypot(gx, 1, gz); G.h = hh; G.nx = -gx / l; G.ny = 1 / l; G.nz = -gz / l; G.kind = 'grass'; } }
   if (x > RIVER[0] && x < RIVER[1] && Math.abs(z) <= SIZE + 8 && (k > 0 || Math.round(z / 80) * 80 === BROKEN)) { G.h = -7; G.kind = 'water'; }
   const n = near(x, z);
   for (const s of n.s) if (s.h > G.h && s.h <= y && x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1) { G.h = s.h; G.kind = 'roof'; }
