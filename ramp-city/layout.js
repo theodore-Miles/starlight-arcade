@@ -36,6 +36,17 @@ tunnelPath.forEach(([px, pz], id) => { const cx = Math.floor(px - TB.x0), cz = M
 export function tunnelAt(x, z) { const i = Math.floor(x - TB.x0), j = Math.floor(z - TB.z0); if (i < 0 || j < 0 || i >= TB.w || j >= TB.h) return null; const k = j * TB.w + i; if (tdist[k] > 12) return null; const p = tunnelPath[tidx[k]], dx = x - p[0], dz = z - p[1], side = dx * -p[3] + dz * p[2]; return { d: Math.abs(side), side, s: p[4], p }; }
 export const inUnder = (x, z) => { const t = tunnelAt(x, z); return !!t && t.d < UNDER.half && t.s > 0 && t.s < TLEN; };
 export const inTrench = (x, z) => { const t = tunnelAt(x, z); return !!t && t.d < UNDER.half && (t.s < UNDER.ramp || t.s > TLEN - UNDER.ramp) && t.s > 0 && t.s < TLEN; };
+// the railway: a loop on a deck 9 m up, above Granite-side and East Bank roads and 5th and 11th streets, with tight corners over the crossings
+export const RAIL = { h: 9, a: 240, r: 10 }, railPath = [];
+{ const A = RAIL.a, R = RAIL.r, c = A - R, add = (x, z, tx, tz) => { const l = railPath[railPath.length - 1]; railPath.push([x, z, tx, tz, l ? l[4] + Math.hypot(x - l[0], z - l[1]) : 0]); };
+  for (let x = -c; x < c; x += 2) add(x, -A, 1, 0); for (let a = -Math.PI / 2; a < 0; a += .16) add(c + R * Math.cos(a), -c + R * Math.sin(a), -Math.sin(a), Math.cos(a));
+  for (let z = -c; z < c; z += 2) add(A, z, 0, 1); for (let a = 0; a < Math.PI / 2; a += .16) add(c + R * Math.cos(a), c + R * Math.sin(a), -Math.sin(a), Math.cos(a));
+  for (let x = c; x > -c; x -= 2) add(x, A, -1, 0); for (let a = Math.PI / 2; a < Math.PI; a += .16) add(-c + R * Math.cos(a), c + R * Math.sin(a), -Math.sin(a), Math.cos(a));
+  for (let z = c; z > -c; z -= 2) add(-A, z, 0, -1); for (let a = Math.PI; a < 1.5 * Math.PI; a += .16) add(-c + R * Math.cos(a), -c + R * Math.sin(a), -Math.sin(a), Math.cos(a)); add(-c, -A, 1, 0); }
+export const RLEN = railPath[railPath.length - 1][4];
+export function railAt(s) { s = ((s % RLEN) + RLEN) % RLEN; let lo = 0, hi = railPath.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (railPath[m][4] <= s) lo = m; else hi = m; } const a = railPath[lo], b = railPath[hi], t = (s - a[4]) / ((b[4] - a[4]) || 1); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; }
+export const STATIONS = [{ name: 'North Station', s: RAIL.a - RAIL.r }, { name: 'South Station', s: RLEN / 2 + RAIL.a - RAIL.r }];
+export const railPillars = []; for (const p of railPath) { if (Math.round(p[4]) % 24 !== 0 || Math.abs(p[2]) + Math.abs(p[3]) > 1.01) continue; const along = Math.abs(p[2]) > .5 ? p[0] : p[1], nr = Math.round(along / 80) * 80; if (Math.abs(along - nr) > 13) railPillars.push([p[0], p[1]]); }
 // the Speedway: a region north of the city, reached through a gate at the top of Central Ave
 export const NORTH = { x0: -420, x1: 420, z0: -1040, z1: -612 }, TRACK = { zS: -700, zN: -900, xa: -250, xb: 250, R: 100, half: 10 };
 export const inNorth = (x, z, m) => inBox(NORTH, x, z, m), inGate = (x, z) => Math.abs(x) < 8 && z <= -SIZE - 8 && z >= NORTH.z1 - 90;
@@ -68,6 +79,13 @@ const grids = [RES, RES2].map(R => { const W = R.x1 - R.x0, H = R.z1 - R.z0, dis
   return { R, W, H, dist, id }; });
 export function resStreet(x, z) { for (const g of grids) { const i = Math.floor(x - g.R.x0), j = Math.floor(z - g.R.z0); if (i < 0 || j < 0 || i >= g.W || j >= g.H) continue; const k = j * g.W + i; return { d: g.dist[k], name: lanes[g.id[k]].name }; } return { d: 99, name: '' }; }
 export const STREET_HALF = 5.2;
+// rolling hills in the two neighbourhoods; flat at their edges (and along Summit Ave and 8th St) so the roads join up
+const HILLS = [[RES, [[320, -150, 60, 10], [335, 140, 55, 9], [488, -150, 48, 8], [488, 140, 48, 8]]], [RES2, [[-330, 480, 48, 9], [-470, 500, 42, 7]]]];
+export function resHeight(x, z) {
+  for (const [R, hs] of HILLS) { if (!inBox(R, x, z)) continue; let h = 1.2 + 1.2 * Math.sin(x * .045) * Math.cos(z * .05); for (const [cx, cz, r, a] of hs) h += a * Math.exp(-((x - cx) ** 2 + (z - cz) ** 2) / (r * r));
+    let e = Math.min(x - R.x0, R.x1 - x, z - R.z0, R.z1 - z); if (R === RES) e = Math.min(e, Math.abs(x - 400) - 8, Math.abs(z) - 8); return Math.max(0, h) * smooth(e / 34); }
+  return 0;
+}
 export const houses = [], drives = [];
 const MAP = []; for (let j = 0; j < 14; j++) { let row = ''; for (let i = 0; i < 14; i++) row += i === 9 ? 'R' : inRes(-520 + i * 80, -520 + j * 80) ? 'Y' : i >= 2 && i <= 11 && j >= 2 && j <= 11 ? OLD[j - 2][i - 2] : i < 2 && j >= 3 && j <= 10 ? 'G' : (i === 5 || i === 6) && j < 2 ? 'H' : (i === 4 && j === 1) || (i === 6 && j === 12) ? 'U' : 'BBBTBPBQKC'[Math.floor(rnd() * 10)]; MAP.push(row); }
 // swap some plain blocks in the old middle of the city for plazas, parking lots and building sites
@@ -196,8 +214,12 @@ export const solids = [];
 const solid = (x, z, w, d, h, y0 = 0, k, more) => solids.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, h, y0, k, ...more });
 for (const b of buildings) solid(b.x, b.z, b.w, b.d, b.h, b.y0 || 0, undefined, { b });
 for (const b of boxes) solid(b.x, b.z, b.w, b.d, b.h, 0, 'deck');
-for (const t of trees) solid(t.x, t.z, .6, .6, 5, 0, 'tree');
-for (const l of lamps) solid(l.x, l.z, .35, .35, 7, 0, 'tree');
+// things in the neighbourhoods sit on the hills
+for (const a of [lamps, trees, parked]) for (const o of a) if (inRes(o.x, o.z) && o.y == null) o.y = resHeight(o.x, o.z) - (a === trees ? .2 : 0);
+for (const c of cash) if (inRes(c.x, c.z)) c.y += resHeight(c.x, c.z);
+for (const h of houses) { const c = Math.cos(h.yaw), s = Math.sin(h.yaw); h.y = Math.min(...[[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]].map(([a, b]) => resHeight(h.x + c * a * h.w / 2 + s * b * h.d / 2, h.z - s * a * h.w / 2 + c * b * h.d / 2))); }
+for (const t of trees) solid(t.x, t.z, .6, .6, 5 + (t.y || 0), 0, 'tree');
+for (const l of lamps) solid(l.x, l.z, .35, .35, 7 + (l.y || 0), 0, 'tree');
 // traffic lights: one pole for north-south traffic and one for east-west traffic at every crossing
 export const signals = [];
 for (const x of ROADS) for (const z of ROADS) for (const ax of ['ns', 'ew']) {
@@ -231,8 +253,11 @@ for (const r of ROADS) if (r !== BROKEN) for (const s of [-1, 1]) rail(RIVER_X, 
 for (const s of [-1, 1]) rail(RIVER[0] - .2, BROKEN + s * 6.1, .4, 3.8);
 for (const f of fountains) solid(f.x, f.z, 10, 10, .9, 0, 'wall');
 for (const c of sites) solid(c.x + 18, c.z - 18, 2, 2, 60, 0, 'wall');
-for (const h of houses) solid(h.x, h.z, Math.min(h.w, h.d) * .95, Math.min(h.w, h.d) * .95, h.h + 2.5, 0, 'house');
-for (const p of parked) { const s = Math.abs(Math.cos(p.r)) > .5; solid(p.x, p.z, s ? 2.1 : 4.5, s ? 4.5 : 2.1, 1.15, 0, 'car'); }
+for (const h of houses) solid(h.x, h.z, Math.min(h.w, h.d) * .95, Math.min(h.w, h.d) * .95, h.y + h.h + 2.5, 0, 'house');
+for (const p of parked) { const s = Math.abs(Math.cos(p.r)) > .5; solid(p.x, p.z, s ? 2.1 : 4.5, s ? 4.5 : 2.1, 1.15 + (p.y || 0), 0, 'car'); }
+// the elevated railway: pillars in the middle of the road and a deck you can land on
+for (const p of railPillars) solid(p[0], p[1], 1.3, 1.3, RAIL.h - 1, -8, 'wall');
+for (const [x, z, w, d] of [[0, -RAIL.a, 2 * RAIL.a - 20, 5], [0, RAIL.a, 2 * RAIL.a - 20, 5], [-RAIL.a, 0, 5, 2 * RAIL.a - 20], [RAIL.a, 0, 5, 2 * RAIL.a - 20]]) solid(x, z, w, d, RAIL.h, RAIL.h - 1, 'deck');
 for (const s of [-1, 1]) { solid(s * (EDGE + 20), 0, 40, 2 * SIZE + 200, 400, 0, undefined, { edge: 1 }); solid(s * (SIZE + 100 + 8) / 2, -(EDGE + 20), SIZE + 92, 40, 400, 0, undefined, { edge: 1 }); }
 solid(0, EDGE + 20, 2 * SIZE + 200, 40, 400, 0, undefined, { edge: 1 });
 // underground tunnel walls: the open ramps have a low wall on top; the covered part is walled up to its roof
@@ -259,7 +284,7 @@ export function ground(x, z, y) {
   const ax = Math.abs(x) % 80, az = Math.abs(z) % 80, kx = Math.min(ax, 80 - ax) - ROAD_HALF, kz = Math.min(az, 80 - az) - ROAD_HALF, k = Math.min(kx, kz);
   if (k > 0 || Math.max(Math.abs(x), Math.abs(z)) > SIZE + 8) { G.h = KERB * Math.min(1, Math.max(k, 0) / .3); G.kind = 'pave'; }
   if (z < -SIZE - 8 && (inGate(x, z) || inNorth(x, z))) { G.h = 0; G.kind = inGate(x, z) ? 'road' : 'track'; }
-  if (inRes(x, z)) { G.h = 0; G.kind = onThrough(x, z) || resStreet(x, z).d < STREET_HALF + .2 ? 'road' : 'grass'; }
+  if (inRes(x, z)) { const e = .6, hh = resHeight(x, z), gx = (resHeight(x + e, z) - resHeight(x - e, z)) / (2 * e), gz = (resHeight(x, z + e) - resHeight(x, z - e)) / (2 * e), l = Math.hypot(gx, 1, gz); G.h = hh; G.nx = -gx / l; G.ny = 1 / l; G.nz = -gz / l; G.kind = onThrough(x, z) || resStreet(x, z).d < STREET_HALF + .2 ? 'road' : 'grass'; }
   if (inPark(x, z)) { G.h = KERB; G.kind = 'grass'; if (((x - LAKE.x) / LAKE.rx) ** 2 + ((z - LAKE.z) / LAKE.rz) ** 2 < 1) { G.h = -7; G.kind = 'water'; } }
   else if (inHill(x, z)) { const hh = hillHeight(x, z); G.h = Math.abs(x - HILL.road) < 8 ? 0 : -1; G.kind = 'road';
     if (hh <= y || G.h < 0) { const e = .5, gx = (hillHeight(x + e, z) - hillHeight(x - e, z)) / (2 * e), gz = (hillHeight(x, z + e) - hillHeight(x, z - e)) / (2 * e), l = Math.hypot(gx, 1, gz); G.h = hh; G.nx = -gx / l; G.ny = 1 / l; G.nz = -gz / l; G.kind = 'grass'; } }

@@ -100,7 +100,7 @@ function buildTraffic(g) {
   const cols = [0xd8d8d6, 0x0c0d0f, 0x5d6166, 0x8f1114, 0x17345f, 0xe0a010, 0xf0f0ee, 0x2b2f2c, 0xe0a010], total = 46; const list = [];
   for (const [h, n] of [[77.2, 7], [82.8, 7], [237.2, 13], [242.8, 13], [397.2, 18], [402.8, 18], [557.2, 20], [562.8, 20]]) for (let i = 0; i < n; i++) list.push({ h, dir: h % 80 > 40 || h === 77.2 ? 1 : -1, s: i / n * 8 * h + Math.random() * 14, v: 9 + Math.random() * 5, van: i % 4 === 1 });
   list.forEach((t, i) => { t.dir = t.h % 80 > 40 ? 1 : -1; t.col = new THREE.Color(t.van ? [0xeeeeea, 0xe8e8e4, 0x31506e][i % 3] : cols[i % cols.length]); t.p = [0, 0]; t.yaw = 0; t.y = 0; t.cur = t.v; traffic.push(t); });
-  L.parked.forEach((p, i) => traffic.push({ parked: 1, p: [p.x, p.z], yaw: p.r, home: [p.x, p.z, p.r], y: 0, van: i % 5 === 2, col: new THREE.Color(cols[(i * 5 + 2) % cols.length]) }));
+  L.parked.forEach((p, i) => traffic.push({ parked: 1, p: [p.x, p.z], yaw: p.r, home: [p.x, p.z, p.r, p.y || 0], y: p.y || 0, van: i % 5 === 2, col: new THREE.Color(cols[(i * 5 + 2) % cols.length]) }));
   g.scene.updateMatrixWorld(true); const groups = {}; g.scene.traverse(m => { if (!m.isMesh) return; const q = plain(m.geometry).applyMatrix4(m.matrixWorld); let p = m, w = 0; while (p) { if (/^Wheel/.test(p.name)) w = 1; p = p.parent; } (groups[(w ? 'W' : 'B') + m.material.name] ||= []).push(q); });
   const mats = { Paint: phys({ roughness: .35, metalness: .35, clearcoat: 1, clearcoatRoughness: .06, side: 2 }), Glass: std({ color: 0x0b0f12, roughness: .05, metalness: .3, side: 2 }), Dark: std({ color: 0x0c0c0d, roughness: .6, side: 2 }), Red: std({ color: 0x700806, emissive: 0xff1206, emissiveIntensity: .7 }), White: std({ color: 0xffffff, emissive: 0xfff0d0, emissiveIntensity: 1 }), Rim: std({ color: 0x9a9da0, roughness: .3, metalness: 1 }) };
   const which = n => /Paint 1/.test(n) ? 'Paint' : /Glass/.test(n) ? 'Glass' : /Brake|Signal/.test(n) ? 'Red' : /Headl/.test(n) ? 'White' : /Rim/.test(n) ? 'Rim' : 'Dark';
@@ -122,7 +122,7 @@ function updateTraffic(dt) {
     if (t.loose) { // knocked off its lane by the player
       t.loose += dt; t.p[0] += t.vx * dt; t.p[1] += t.vz * dt; t.yaw += t.w * dt; const f = Math.exp(-dt * 1.5); t.vx *= f; t.vz *= f; t.w *= f;
       for (const s of L.near(t.p[0], t.p[1]).s) if (s.k !== 'car' && !s.y0 && t.p[0] > s.x0 - 1 && t.p[0] < s.x1 + 1 && t.p[1] > s.z0 - 1 && t.p[1] < s.z1 + 1) { t.p[0] -= t.vx * dt * 1.6; t.p[1] -= t.vz * dt * 1.6; t.vx *= -.3; t.vz *= -.3; }
-      t.y = L.ground(t.p[0], t.p[1], 1).h; if (t.loose > 6 && Math.hypot(t.p[0] - car.p[0], t.p[1] - car.p[2]) > 70) { t.loose = 0; if (t.parked) { [t.p[0], t.p[1], t.yaw] = t.home; t.y = 0; } else t.cur = 0; }
+      t.y = L.ground(t.p[0], t.p[1], 1).h; if (t.loose > 6 && Math.hypot(t.p[0] - car.p[0], t.p[1] - car.p[2]) > 70) { t.loose = 0; if (t.parked) { [t.p[0], t.p[1], t.yaw] = t.home; t.y = t.home[3]; } else t.cur = 0; }
     } else if (!t.parked) {
       const fx = Math.sin(t.yaw), fz = Math.cos(t.yaw); let go = t.v;
       const ahead = (x, z, d) => { const dx = x - t.p[0], dz = z - t.p[1], a = dx * fx + dz * fz, s = Math.abs(dx * fz - dz * fx); return a > 0 && a < d && s < 1.9; };
@@ -265,8 +265,10 @@ function drawMapBase() { mapBase = document.createElement('canvas'); mapBase.wid
   { const Q = L.RES, Q2 = L.RES2; x.fillStyle = '#557a45'; for (const [x0, x1] of [[Q.x0, 392], [408, Q.x1]]) for (const [z0, z1] of [[Q.z0, -8], [8, Q.z1]]) x.fillRect(S(x0), Z(z0), (x1 - x0) * 2, (z1 - z0) * 2); x.fillRect(S(Q2.x0), Z(Q2.z0), (Q2.x1 - Q2.x0) * 2, (Q2.z1 - Q2.z0) * 2);
     x.strokeStyle = '#878c90'; x.lineWidth = L.STREET_HALF * 4; x.lineJoin = x.lineCap = 'round'; for (const ln of L.lanes) { x.beginPath(); ln.pts.forEach((p, i) => i ? x.lineTo(S(p[0]), Z(p[1])) : x.moveTo(S(p[0]), Z(p[1]))); x.stroke(); }
     x.fillStyle = '#c9a88a'; for (const h of L.houses) { x.save(); x.translate(S(h.x), Z(h.z)); x.rotate(-h.yaw); x.fillRect(-h.w, -h.d, h.w * 2, h.d * 2); x.restore(); } }
+  x.strokeStyle = '#b83a2e'; x.lineWidth = 6; x.setLineDash([]); x.beginPath(); L.railPath.forEach((p, i) => i ? x.lineTo(S(p[0]), Z(p[1])) : x.moveTo(S(p[0]), Z(p[1]))); x.closePath(); x.stroke();
   x.fillStyle = '#ffc21a'; for (const r of L.ramps) if (!r.plain) x.fillRect(S(r.x0), Z(r.z0), (r.x1 - r.x0) * 2, (r.z1 - r.z0) * 2); }
-function drawMap() { const w = mini.width, c = w / 2, a = Math.atan2(dirV.x, dirV.z); mx.save(); mx.clearRect(0, 0, w, w); mx.beginPath(); mx.arc(c, c, c - 2, 0, 7); mx.clip(); mx.fillStyle = '#23262a'; mx.fillRect(0, 0, w, w); mx.translate(c, c); mx.rotate(a + Math.PI); mx.scale(.62, .62); mx.translate(-(car.p[0] + MO) * 2, -(car.p[2] + MZ) * 2); mx.drawImage(mapBase, 0, 0); mx.fillStyle = '#fff'; for (const t of traffic) if (!t.parked) mx.fillRect((t.p[0] + MO) * 2 - 4, (t.p[1] + MZ) * 2 - 4, 8, 8); if (net) for (const d of net.dots()) { mx.fillStyle = d.c; mx.strokeStyle = '#fff'; mx.lineWidth = 4; mx.beginPath(); mx.arc((d.x + MO) * 2, (d.z + MZ) * 2, 11, 0, 7); mx.fill(); mx.stroke(); }
+function drawMap() { const w = mini.width, c = w / 2, a = Math.atan2(dirV.x, dirV.z); mx.save(); mx.clearRect(0, 0, w, w); mx.beginPath(); mx.arc(c, c, c - 2, 0, 7); mx.clip(); mx.fillStyle = '#23262a'; mx.fillRect(0, 0, w, w); mx.translate(c, c); mx.rotate(a + Math.PI); mx.scale(.62, .62); mx.translate(-(car.p[0] + MO) * 2, -(car.p[2] + MZ) * 2); mx.drawImage(mapBase, 0, 0); mx.fillStyle = '#fff'; for (const t of traffic) if (!t.parked) mx.fillRect((t.p[0] + MO) * 2 - 4, (t.p[1] + MZ) * 2 - 4, 8, 8); mx.fillStyle = '#c4161c'; for (const g of trainCars) { mx.save(); mx.translate((g.position.x + MO) * 2, (g.position.z + MZ) * 2); mx.rotate(-g.rotation.y); mx.fillRect(-6, -14, 12, 28); mx.restore(); }
+  if (net) for (const d of net.dots()) { mx.fillStyle = d.c; mx.strokeStyle = '#fff'; mx.lineWidth = 4; mx.beginPath(); mx.arc((d.x + MO) * 2, (d.z + MZ) * 2, 11, 0, 7); mx.fill(); mx.stroke(); }
   mx.fillStyle = '#7fe06a'; for (const q of cashList) if (q.off <= 0) mx.fillRect((q.x + MO) * 2 - 3, (q.z + MZ) * 2 - 3, 6, 6); mx.restore(); mx.fillStyle = '#e8231c'; mx.strokeStyle = '#fff'; mx.lineWidth = 3; mx.beginPath(); mx.moveTo(c, c - 13); mx.lineTo(c + 9, c + 10); mx.lineTo(c, c + 5); mx.lineTo(c - 9, c + 10); mx.closePath(); mx.fill(); mx.stroke(); }
 let shown = 0; // ---------- street races: two players stopped side by side at a traffic light
 const race = { rq: null, rc: null, on: null };
@@ -340,7 +342,7 @@ function bigMap(on) {
   if (on) { if (state !== 'play' && state !== 'pause') return; mapFrom = state; state = 'map'; show('bigmap'); clear(); drawBigMap(); }
   else if (state === 'map') { state = mapFrom === 'pause' ? 'pause' : 'play'; show(state === 'pause' ? 'paused' : null); clear(); }
 }
-const MARKS = [['Pinewood', 330, 205, 1], ['Willowbend Dr', 352, -100, 0], ['Sunset Loop', 480, -122, 0], ['Birchwood Loop', 480, 122, 0], ['Speedway', 0, -960, 1], ['Start / finish', 0, -724, 0], ['Underground tunnel', -200, -300, 0], ['Tunnel down', -200, -492, 0], ['Tunnel up', -40, 492, 0], ['Hillcrest', -400, 530, 1], ['Big Park', -480, -200, 1], ['Lake', -480, 40, 0], ['Tunnel Hill', -115, -480, 1], ['Stunt Yard', -120, -120, 0], ['Stunt Yard', 120, 120, 0], ['Parking decks', 120, -80, 0], ['Mega ramp', -200, 172, 0], ['Mega ramp', -172, 205, 0], ['River jump', 150, -336, 0], ['Suspension bridge', 200, -16, 0]];
+const MARKS = [['Pinewood', 330, 205, 1], ['Willowbend Dr', 352, -100, 0], ['Sunset Loop', 480, -122, 0], ['Birchwood Loop', 480, 122, 0], ['Speedway', 0, -960, 1], ['Start / finish', 0, -724, 0], ['Underground tunnel', -200, -300, 0], ['Tunnel down', -200, -492, 0], ['Tunnel up', -40, 492, 0], ['Hillcrest', -400, 530, 1], ['North Station', 0, -254, 0], ['South Station', 0, 254, 0], ['Big Park', -480, -200, 1], ['Lake', -480, 40, 0], ['Tunnel Hill', -115, -480, 1], ['Stunt Yard', -120, -120, 0], ['Stunt Yard', 120, 120, 0], ['Parking decks', 120, -80, 0], ['Mega ramp', -200, 172, 0], ['Mega ramp', -172, 205, 0], ['River jump', 150, -336, 0], ['Suspension bridge', 200, -16, 0]];
 function mapView() { const c = $('mapcv'), r = c.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); if (c.width !== Math.round(r.width * d)) { c.width = Math.round(r.width * d); c.height = Math.round(r.height * d); } const k = Math.min(c.width / (2 * MO), c.height / (MO + MZ)) * .97; return { c, d, k, cx: c.width / 2, cy: c.height / 2, zc: (MO - MZ) / 2 }; }
 function drawBigMap() {
   const { c, d, k, cx, cy, zc } = mapView(), x = c.getContext('2d'), S = (px, pz) => [cx + px * k, cy + (pz - zc) * k];
@@ -371,6 +373,29 @@ function updateLap(dt) {
   lap.lastX = onLine ? x : null;
 }
 function updateLapHud() { const inN = state === 'play' && L.inNorth(car.p[0], car.p[2]); $('lap').hidden = !inN; if (inN) $('lap').textContent = (lap.on ? 'Lap ' + (lap.n + 1) + '   ' + clockTxt(lap.t) : 'Cross the start line heading east') + (save.bestLap ? '     Best ' + clockTxt(save.bestLap) : ''); }
+// ---------- the train: runs on a timetable from the clock, so every player sees it in the same place
+const TRAIN = { cars: 5, len: 14.5, v: 20, acc: 1.4, dwell: 8 }, legLen = L.RLEN / 2, tLeg = legLen / TRAIN.v + TRAIN.v / TRAIN.acc, cycle = 2 * (tLeg + TRAIN.dwell);
+function trainS(now) { const ph = (now / 1000) % cycle, leg = Math.floor(ph / (tLeg + TRAIN.dwell)), t = ph - leg * (tLeg + TRAIN.dwell), ta = TRAIN.v / TRAIN.acc, v = TRAIN.v, a = TRAIN.acc; let d;
+  if (t >= tLeg) d = legLen; else if (t < ta) d = .5 * a * t * t; else if (t > tLeg - ta) { const r = tLeg - t; d = legLen - .5 * a * r * r; } else d = .5 * a * ta * ta + v * (t - ta);
+  return { s: L.STATIONS[leg].s + d, moving: t < tLeg, leaving: t < .3, speed: t >= tLeg ? 0 : t < ta ? a * t : t > tLeg - ta ? a * (tLeg - t) : v }; }
+const trainCars = []; let trainWas = false;
+function buildTrain() {
+  const side = (loco) => { const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#d9dcdf'; x.fillRect(0, 0, 512, 128); x.fillStyle = '#c4161c'; x.fillRect(0, 86, 512, 14); x.fillStyle = '#1c2a33';
+    if (loco) { x.fillRect(360, 22, 120, 46); } else { for (let i = 0; i < 7; i++) x.fillRect(20 + i * 70, 24, 52, 44); x.fillStyle = '#9aa2a8'; x.fillRect(236, 20, 40, 88); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshStandardMaterial({ map: t, roughness: .35, metalness: .4 }); };
+  const front = (() => { const c = document.createElement('canvas'); c.width = 128; c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#d9dcdf'; x.fillRect(0, 0, 128, 128); x.fillStyle = '#c4161c'; x.fillRect(0, 86, 128, 14); x.fillStyle = '#1c2a33'; x.fillRect(14, 18, 100, 50); x.fillStyle = '#fff6c8'; x.fillRect(12, 104, 22, 12); x.fillRect(94, 104, 22, 12); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshStandardMaterial({ map: t, roughness: .35, metalness: .4, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .05 }); })();
+  const plainM = new THREE.MeshStandardMaterial({ color: 0xd9dcdf, roughness: .35, metalness: .4 }), under = new THREE.MeshStandardMaterial({ color: 0x222325, roughness: .7 }), body = new THREE.BoxGeometry(3, 3.4, TRAIN.len).translate(0, 2.3, 0), roof = new THREE.CylinderGeometry(1.5, 1.5, TRAIN.len, 12, 1, false, -Math.PI / 2, Math.PI).rotateX(Math.PI / 2).scale(1, .3, 1).translate(0, 4, 0), bog = new THREE.BoxGeometry(2.4, .7, 3).translate(0, .45, 0);
+  for (let i = 0; i < TRAIN.cars; i++) { const g = new THREE.Group(), loco = i === 0 || i === TRAIN.cars - 1, sm = side(loco), m = new THREE.Mesh(body, [sm, sm, plainM, under, i === 0 ? front : plainM, i === TRAIN.cars - 1 ? front : plainM]); if (i === TRAIN.cars - 1) m.rotation.y = Math.PI; g.add(m, new THREE.Mesh(roof, plainM)); for (const z of [-4.8, 4.8]) { const b = new THREE.Mesh(bog, under); b.position.z = z; g.add(b); } g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); scene.add(g); trainCars.push(g); }
+}
+function updateTrain() {
+  const T = trainS(Date.now()), H = L.RAIL.h;
+  trainCars.forEach((g, i) => { const s = T.s - i * (TRAIN.len + .8), a = L.railAt(s + 4.8), b = L.railAt(s - 4.8); g.position.set((a[0] + b[0]) / 2, H, (a[1] + b[1]) / 2); g.rotation.y = Math.atan2(a[0] - b[0], a[1] - b[1]); });
+  if (T.moving && !trainWas && state === 'play' && Math.hypot(car.p[0] - trainCars[0].position.x, car.p[2] - trainCars[0].position.z) < 150) A.play('trainhorn'); trainWas = T.moving;
+  // bump into the train if you are up on the tracks
+  if (state === 'play' && Math.abs(car.p[1] - H - 2) < 3) for (const g of trainCars) { const dx = car.p[0] - g.position.x, dz = car.p[2] - g.position.z, c = Math.cos(g.rotation.y), sn = Math.sin(g.rotation.y), lz = dx * sn + dz * c, lx = dx * c - dz * sn;
+    if (Math.abs(lz) < TRAIN.len / 2 + 1.5 && Math.abs(lx) < 2.6) { const out = Math.sign(lx) || 1, push = 2.6 - Math.abs(lx); car.p[0] += c * out * push; car.p[2] -= sn * out * push; car.v[0] += c * out * 6 + sn * T.speed * .6; car.v[2] += -sn * out * 6 + c * T.speed * .6; bump(8, [car.p[0], car.p[1], car.p[2]]); } }
+  let near = 0; for (const g of trainCars) near = Math.max(near, 1 - Math.hypot(car.p[0] - g.position.x, car.p[1] - H, car.p[2] - g.position.z) / 90); return Math.max(0, near) * (T.speed / TRAIN.v);
+}
+let trainNear = 0;
 // the list of drivers in town; tap one to drive over to them
 function drawPlayers() { const box = $('players'); if (!net || !net.online()) { box.hidden = true; return; } const list = net.list().filter(o => o.model); box.hidden = false;
   box.replaceChildren(); const h = document.createElement('b'); h.textContent = list.length ? (list.length + 1) + ' drivers in town' : 'Online. Share the game to drive with friends'; box.append(h);
@@ -423,12 +448,12 @@ function frame(now) {
 }
 function advance(dt) {
   clock += dt; if (state === 'play') { if (hitStop > 0) hitStop -= dt; else { acc += dt; while (acc >= DT) { step(); acc -= DT; if (state !== 'play') break; } } updateTraffic(dt); effects(dt); glass.update(dt); hud(); } else if (state === 'title') updateTraffic(dt);
-  updateCash(dt, clock); updateCamera(dt, clock); net?.update(dt, state === 'play'); updateRace(dt); if (state === 'map') drawBigMap(); if ((whereT += dt) > .25) { whereT = 0; const w = L.placeName(car.p[0], car.p[2], car.p[1]); updateLapHud(); if (w !== whereS) { whereS = w; $('where').textContent = w; $('where').hidden = !w; } } if ((playersT += dt) > .5) { playersT = 0; drawPlayers(); } A.updateAudio({ speed: car.speed, rpm: car.rpm, tone: car.spec.pitch, gas: inp.gas, slip: car.slip, air: !car.contact, nitro: inp.nitro, jet: car.flying, active: state === 'play' });
+  if (trainCars.length) trainNear = updateTrain(); updateCash(dt, clock); updateCamera(dt, clock); net?.update(dt, state === 'play'); updateRace(dt); if (state === 'map') drawBigMap(); if ((whereT += dt) > .25) { whereT = 0; const w = L.placeName(car.p[0], car.p[2], car.p[1]); updateLapHud(); if (w !== whereS) { whereS = w; $('where').textContent = w; $('where').hidden = !w; } } if ((playersT += dt) > .5) { playersT = 0; drawPlayers(); } A.updateAudio({ speed: car.speed, rpm: car.rpm, tone: car.spec.pitch, gas: inp.gas, slip: car.slip, air: !car.contact, nitro: inp.nitro, jet: car.flying, train: trainNear, active: state === 'play' });
 }
 
 async function boot() {
   resize(); const { carG, lowG, treeD } = await load(); $('lbl').textContent = 'Building the city'; await new Promise(r => setTimeout(r, 30));
-  const M = makeMaterials(tex, Math.min(8, renderer.capabilities.getMaxAnisotropy())); env = buildCity(scene, M, tex, treeD); propsSys = buildProps(scene); buildCar(carG); buildTraffic(lowG); buildCash(); drawMapBase();
+  const M = makeMaterials(tex, Math.min(8, renderer.capabilities.getMaxAnisotropy())); env = buildCity(scene, M, tex, treeD); propsSys = buildProps(scene); buildCar(carG); buildTraffic(lowG); buildCash(); buildTrain(); drawMapBase();
   // light the city from the sky, then take one reflection picture of the street for the car's paint
   const pmrem = new THREE.PMREMGenerator(renderer), es = new THREE.Scene(), s2 = sky.clone(); s2.material = sky.material.clone(); if (s2.material.uniforms.showSunDisc) s2.material.uniforms.showSunDisc.value = 0; es.add(s2); const fl = new THREE.Mesh(new THREE.CircleGeometry(1300, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x6a5f52 })); fl.position.y = -4; es.add(fl);
   scene.environment = pmrem.fromScene(es, 0, .1, 3000).texture; scene.environmentIntensity = .85;

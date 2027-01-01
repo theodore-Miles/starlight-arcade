@@ -12,7 +12,7 @@ export function startAudio() {
   eng = ac.createBufferSource(); eng.buffer = b; eng.loop = true; const ws = ac.createWaveShaper(), c = new Float32Array(257); for (let i = 0; i < 257; i++) c[i] = Math.tanh((i - 128) / 128 * 2.6); ws.curve = c;
   eng.f = ac.createBiquadFilter(); eng.f.type = 'lowpass'; eng.f.frequency.value = 700; eng.g = ac.createGain(); eng.g.gain.value = 0; eng.connect(ws).connect(eng.f).connect(eng.g).connect(sfx); eng.start();
   const loop = (n, type, f, q) => { const s = ac.createBufferSource(); s.buffer = noiseBuf; s.loop = true; const fl = ac.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = ac.createGain(); g.gain.value = 0; s.connect(fl).connect(g).connect(sfx); s.start(0, Math.random()); loops[n] = { g, f: fl }; };
-  loop('skid', 'bandpass', 950, 5); loop('wind', 'lowpass', 500, .4); loop('nitro', 'bandpass', 1800, .7); loop('roll', 'lowpass', 160, .5);
+  loop('skid', 'bandpass', 950, 5); loop('wind', 'lowpass', 500, .4); loop('nitro', 'bandpass', 1800, .7); loop('roll', 'lowpass', 160, .5); loop('train', 'lowpass', 140, .8);
   next = ac.currentTime + .1; setInterval(music, 60);
 }
 const to = (p, v, t = .06) => p.setTargetAtTime(v, ac.currentTime, t);
@@ -21,6 +21,7 @@ export function updateAudio(s) { // s: speed, gas, slip, air, nitro, active
   let rpm = .22 + s.rpm * .82; if (s.air) rpm = s.gas ? 1.12 : .6; rpm = Math.max(.24, Math.min(1.15, rpm));
   const on = s.active ? 1 : 0; to(eng.playbackRate, (.55 + rpm * 2.6) * s.tone, .05); to(eng.f.frequency, 380 + rpm * 1500 + (s.gas ? 1500 : 0)); to(eng.g.gain, on * (.1 + .13 * (s.gas ? 1 : .35) + rpm * .05));
   to(loops.skid.g.gain, on * (s.air ? 0 : Math.min(.3, Math.max(0, s.slip - 2.2) * .05))); to(loops.skid.f.frequency, 820 + Math.min(v, 40) * 9); to(loops.wind.g.gain, on * Math.min(.34, v * v * .00011 + (s.air ? .09 : 0))); to(loops.wind.f.frequency, 300 + v * 18); to(loops.nitro.g.gain, on * (s.nitro ? .22 : s.jet ? .1 : 0), .04); to(loops.roll.g.gain, on * (s.air ? 0 : Math.min(.4, v * .011)));
+  to(loops.train.g.gain, on * Math.min(.6, (s.train || 0) * .8), .2);
   intensity = s.active ? Math.min(1, v / 45 + (s.air ? .5 : 0)) : 0;
 }
 export function setMuted(m) { muted = m; if (ac) to(master.gain, m ? 0 : .9, .03); }
@@ -45,6 +46,7 @@ export function play(n, a = 1) {
   if (n === 'horn') { tone(392, t, .4, 'square', .07 * a); tone(494, t, .4, 'square', .06 * a); tone(392, t + .45, .3, 'square', .06 * a); tone(494, t + .45, .3, 'square', .05 * a); }
   if (n === 'beep') tone(660, t, .25, 'square', .09);
   if (n === 'beepgo') { tone(1320, t, .6, 'square', .1); tone(990, t, .6, 'square', .06); }
+  if (n === 'trainhorn') { for (const f of [233, 294, 349]) tone(f, t, 1.3, 'sawtooth', .05); for (const f of [233, 294, 349]) tone(f, t + 1.5, .8, 'sawtooth', .05); }
   if (n === 'near') noise(t, .3, 'bandpass', 700, 2400, .3, 1.2);
   if (n === 'click') tone(700, t, .05, 'square', .05);
 }
