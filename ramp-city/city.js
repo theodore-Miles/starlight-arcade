@@ -21,6 +21,9 @@ class Geo { // collects quads into one mesh
     side([a, e], [b, e], w); side([b, c], [a, c], w); side([b, e], [b, c], d); side([a, c], [a, e], d);
   }
   box(x, z, w, d, y0, y1, s, col) { this.walls(x, z, w, d, y0, y1, (l, h) => [l / s, h / s], col || [1, 1, 1]); this.flat(x - w / 2, z - d / 2, x + w / 2, z + d / 2, y1, s, col); }
+  // walls round a polygon of [x, z] points (ordered so the walls face outwards), and a flat lid over it
+  polyWalls(P, y0, y1, uv, col, aoBase) { for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]), [ru, rv] = uv(len, y1 - y0), lo = aoBase ? col.map(v => v * .55) : col; this.quad([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], [0, 0, ru, rv], lo, col); } }
+  polyCap(P, y, s, col) { const cx = P.reduce((t, p) => t + p[0], 0) / P.length, cz = P.reduce((t, p) => t + p[1], 0) / P.length; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], n = this.u.length; this.quad([cx, y, cz], [a[0], y, a[1]], [b[0], y, b[1]], [b[0], y, b[1]], [0, 0, 1, 1], col); [[cx, cz], a, b, b].forEach((p, j) => { this.u[n + j * 2] = p[0] / s; this.u[n + j * 2 + 1] = -p[1] / s; }); } }
   cable(a, b, w, col) { // two crossed ribbons make a thin bar between two points
     for (const o of [[0, w, 0], [0, 0, w]]) this.quad([a[0] - o[0], a[1] - o[1], a[2] - o[2]], [b[0] - o[0], b[1] - o[1], b[2] - o[2]], [b[0] + o[0], b[1] + o[1], b[2] + o[2]], [a[0] + o[0], a[1] + o[1], a[2] + o[2]], [0, 0, 1, 1], col);
   }
@@ -51,21 +54,21 @@ export function makeMaterials(tex, aniso) {
 export function buildCity(scene, M, tex, treeData) {
   const G = {}; const g = k => G[k] ||= new Geo();
   // ground: road slab everywhere, raised blocks on top
-  const E1 = L.SIZE + 8, E2 = L.SIZE + 40, [R0, R1] = L.RIVER;
+  const E1 = L.SIZE + 8, E2 = L.SIZE + 40, XC = L.riverX(0), R0 = XC - 32, R1 = XC + 32;
   { const P = L.PARK; // asphalt everywhere except the river, the big park and the two neighbourhoods
-    let rects = [[-E2, -E2, R0, E2], [R1, -E2, E2, E2]]; for (const H of [P, L.RES, L.RES2]) rects = rects.flatMap(([a, b, c, d]) => { if (H.x1 <= a || H.x0 >= c || H.z1 <= b || H.z0 >= d) return [[a, b, c, d]]; const o = []; if (H.x0 > a) o.push([a, b, H.x0, d]); if (H.x1 < c) o.push([H.x1, b, c, d]); const x0 = Math.max(a, H.x0), x1 = Math.min(c, H.x1); if (H.z0 > b) o.push([x0, b, x1, H.z0]); if (H.z1 < d) o.push([x0, H.z1, x1, d]); return o; });
+    let rects = [[-E2, -E2, E2, E2]]; for (const H of [P, L.RES, L.RES2, ...L.blocks.filter(b => b.t === 'W').map(b => ({ x0: b.x - 32, x1: b.x + 32, z0: b.z - 32, z1: b.z + 32 })), { x0: L.brokenSpan[0] - .5, x1: L.brokenSpan[1] + .5, z0: L.BROKEN - 8, z1: L.BROKEN + 8 }]) rects = rects.flatMap(([a, b, c, d]) => { if (H.x1 <= a || H.x0 >= c || H.z1 <= b || H.z0 >= d) return [[a, b, c, d]]; const o = []; if (H.x0 > a) o.push([a, b, H.x0, d]); if (H.x1 < c) o.push([H.x1, b, c, d]); const x0 = Math.max(a, H.x0), x1 = Math.min(c, H.x1); if (H.z0 > b) o.push([x0, b, x1, H.z0]); if (H.z1 < d) o.push([x0, H.z1, x1, d]); return o; });
     for (const [a, b, c, d] of rects) g('asphalt').flat(a, b, c, d, 0, 8); }
   { const Q = L.RES; g('asphalt').flat(392, Q.z0, 408, Q.z1, 0, 8); g('asphalt').flat(Q.x0, -8, 392, 8, 0, 8); g('asphalt').flat(408, -8, Q.x1, 8, 0, 8); }
-  // the river: concrete channel, bridges, and one big suspension bridge on the middle road
-  const cc = [1.05, 1.02, .96], wallUV = (l, h) => [l / 6, h / 6];
-  g('conc').quad([R0, -7, E1], [R0, -7, -E1], [R0, 0, -E1], [R0, 0, E1], [0, 0, 2 * E1 / 6, 7 / 6], [.45, .45, .44], cc);
-  g('conc').quad([R1, -7, -E1], [R1, -7, E1], [R1, 0, E1], [R1, 0, -E1], [0, 0, 2 * E1 / 6, 7 / 6], [.45, .45, .44], cc);
-  for (const s of [-1, 1]) g('conc').quad(s > 0 ? [R1, -7, E1] : [R0, -7, -E1], s > 0 ? [R0, -7, E1] : [R1, -7, -E1], s > 0 ? [R0, 0, E1] : [R1, 0, -E1], s > 0 ? [R1, 0, E1] : [R0, 0, -E1], [0, 0, 64 / 6, 7 / 6], [.45, .45, .44], cc);
-  g('conc').flat(R0, -E1, R1, E1, -7, 6, [.3, .32, .3]);
-  for (const r of L.ROADS) if (r !== L.BROKEN) {
-    g('asphalt').flat(R0, r - 8, R1, r + 8, 0, 8); g('conc').walls(L.RIVER_X, r, R1 - R0, 16.8, -1.8, 0, wallUV, [.8, .78, .74]);
-    for (let x = R0 + 16; x < R1; x += 16) g('conc').box(x, r, 2.2, 12, -7, -1.8, 6, [.75, .73, .7]);
-  }
+  // the river: banks that follow its bends, a bed, and bridge decks with piers wherever a road crosses it
+  const cc = [1.05, 1.02, .96], wallUV = (l, h) => [l / 6, h / 6], RP = L.riverPath, rh = L.RH, roff = (p, d, y) => [p[0] - p[3] * d, y, p[1] + p[2] * d];
+  for (let i = 0; i < RP.length - 3; i += 3) { const p = RP[i], q = RP[i + 3]; if (Math.abs(p[1]) > E1 && Math.abs(q[1]) > E1) continue; const len = q[4] - p[4];
+    g('conc').quad(roff(q, rh, -7), roff(p, rh, -7), roff(p, rh, L.KERB), roff(q, rh, L.KERB), [0, 0, len / 6, 1.2], [.42, .42, .4], cc); g('conc').quad(roff(p, -rh, -7), roff(q, -rh, -7), roff(q, -rh, L.KERB), roff(p, -rh, L.KERB), [0, 0, len / 6, 1.2], [.42, .42, .4], cc);
+    for (const s of [1, -1]) g('conc').quad(roff(p, s * rh, L.KERB + .01), roff(q, s * rh, L.KERB + .01), roff(q, s * (rh + 1.2), L.KERB + .01), roff(p, s * (rh + 1.2), L.KERB + .01), [0, 0, 1, .2], [1.1, 1.08, 1]);
+    g('conc').quad(roff(p, rh, -7), roff(q, rh, -7), roff(q, -rh, -7), roff(p, -rh, -7), [0, 0, 10, len / 6], [.3, .32, .3]); }
+  for (const br of L.bridges) { const m = (br.a + br.b) / 2, len = br.b - br.a, [x, z, w, d] = br.ax === 'ew' ? [m, br.r, len, 16.8] : [br.r, m, 16.8, len];
+    g('conc').walls(x, z, w, d, -1.8, 0, wallUV, [.8, .78, .74]); for (let t = br.a + 10; t < br.b - 4; t += 16) g('conc').box(br.ax === 'ew' ? t : br.r, br.ax === 'ew' ? br.r : t, br.ax === 'ew' ? 2.2 : 12, br.ax === 'ew' ? 12 : 2.2, -7, -1.8, 6, [.75, .73, .7]); }
+  // riverside parks: grass and paving laid on a fine grid so it follows the curving bank
+  for (const b of L.blocks.filter(b => b.t === 'W')) for (let i = 0; i < 32; i++) for (let j = 0; j < 32; j++) { const x0 = b.x - 32 + i * 2, z0 = b.z - 32 + j * 2, cx = x0 + 1, cz = z0 + 1, rv = L.riverAt(cx, cz); if (rv && rv.d < rh + .4) continue; const ring = Math.max(Math.abs(cx - b.x), Math.abs(cz - b.z)) > 28; g(ring ? 'pave' : 'grass').flat(x0, z0, x0 + 2, z0 + 2, L.KERB, ring ? 4 : 5); }
   // the big park: one lawn, kerbs round the edge, a lake with a stone edge, and a path round the lake
   { const P = L.PARK, K = L.LAKE;
     // lawn from the lake shore out to the park's edge (corner angles added so the edge is exact)
@@ -181,11 +184,11 @@ export function buildCity(scene, M, tex, treeData) {
     for (const z of [-L.RAIL.a, L.RAIL.a]) { for (const s of [-1, 1]) { g('conc').box(0, z + s * 4.6, 70, 4, H - 1.1, H + .9, 6, [.92, .9, .86]); g('pave').flat(-35, z + s * 4.6 - 2, 35, z + s * 4.6 + 2, H + .91, 4, [1.1, 1.05, .95]); g('metal').box(0, z + s * 4.6 - s * 1.9, 70, .12, H + .92, H + 1.02, 1, [.95, .8, .1]); for (let x = -30; x <= 30; x += 10) g('metal').box(x, z + s * 5.6, .25, .25, H + .9, H + 4.4, 1, [.3, .31, .33]); g('metal').box(0, z + s * 5, 72, 3.4, H + 4.4, H + 4.6, 1, [.5, .2, .16]); }
       for (const x of [-34, 34]) for (const s of [-1, 1]) g('conc').box(x, z + s * 4.6, 2.5, 3, 0, H - 1.1, 6, [.85, .83, .78]); } }
   for (const s of L.solids) if (s.k === 'rail') { g('conc').box((s.x0 + s.x1) / 2, (s.z0 + s.z1) / 2, s.x1 - s.x0, s.z1 - s.z0, 0, .85, 6, cc); g('metal').box((s.x0 + s.x1) / 2, (s.z0 + s.z1) / 2, s.x1 - s.x0 + .02, s.z1 - s.z0 + .02, .85, 1.0, 1, [.6, .62, .64]); }
-  { const T = [R0 + 16, R1 - 16], top = 30, cy = x => x < T[0] ? 1 + (top - 1) * (x - R0) / 16 : x > T[1] ? 1 + (top - 1) * (R1 - x) / 16 : top - 21 * (1 - ((x - L.RIVER_X) / 16) ** 2), tc = [.86, .3, .2];
+  { const T = [R0 + 16, R1 - 16], top = 30, cy = x => x < T[0] ? 1 + (top - 1) * (x - R0) / 16 : x > T[1] ? 1 + (top - 1) * (R1 - x) / 16 : top - 21 * (1 - ((x - XC) / 16) ** 2), tc = [.86, .3, .2];
     for (const x of T) { for (const s of [-1, 1]) g('conc').box(x, s * 9.4, 1.5, 1.5, -7, top + 1, 6, [.95, .93, .88]); g('conc').box(x, 0, 1.3, 20.3, top - 2.5, top - .5, 6, [.95, .93, .88]); g('conc').box(x, 0, 1.3, 20.3, 12, 13.4, 6, [.95, .93, .88]); }
     for (const s of [-1, 1]) { const z = s * 9.4; for (let x = R0; x < R1; x += 2) g('metal').cable([x, cy(x), z], [x + 2, cy(x + 2), z], .16, tc); for (let x = T[0] + 2; x < T[1] - 1; x += 2.5) g('metal').box(x, z, .07, .07, 1.0, cy(x), 1, tc); } }
   for (const b of L.blocks) {
-    const a = L.BLOCK_HALF, l = L.LOT_HALF, { x, z, t } = b; if (t === 'R' || t === 'G' || t === 'H' || t === 'U' || t === 'Y') continue;
+    const a = L.BLOCK_HALF, l = L.LOT_HALF, { x, z, t } = b; if (t === 'W' || t === 'G' || t === 'H' || t === 'U' || t === 'Y') continue;
     const dim = t === 'S' || t === 'D' ? [.72, .71, .7] : t === 'C' ? [.66, .5, .36] : t === 'Q' ? [1.08, 1.03, .94] : undefined, top = t === 'P' ? 'grass' : t === 'S' || t === 'D' || t === 'C' ? 'conc' : t === 'K' ? 'asphalt' : 'pave';
     g('pave').flat(x - a, z - a, x + a, z - l, L.KERB, 4); g('pave').flat(x - a, z + l, x + a, z + a, L.KERB, 4); g('pave').flat(x - a, z - l, x - l, z + l, L.KERB, 4); g('pave').flat(x + l, z - l, x + a, z + l, L.KERB, 4);
     g(top).flat(x - l, z - l, x + l, z + l, L.KERB, top === 'grass' ? 5 : 6, dim);
@@ -194,26 +197,39 @@ export function buildCity(scene, M, tex, treeData) {
   }
   for (const s of [-1, 1]) { g('pave').flat(s > 0 ? E1 : -E2, -E2, s > 0 ? E2 : -E1, E2, L.KERB, 4); g('pave').flat(-E1, s > 0 ? E1 : -E2, E1, s > 0 ? E2 : -E1, L.KERB, 4); }
   // road paint
-  const W = [.86, .86, .82], Y = [.86, .58, .10], P = g('paint'), mark = (x, z, w, d, c) => { if (L.inPark(x, z, 2) || (L.inRes(x, z, 2) && !L.onThrough(x, z))) return; const k = P.p.length; P.flat(x - w / 2, z - d / 2, x + w / 2, z + d / 2, .012, 3.1, c); };
+  const W = [.86, .86, .82], Y = [.86, .58, .10], P = g('paint'), mark = (x, z, w, d, c) => { if (L.isWater(x, z) || L.inPark(x, z, 2) || (L.inRes(x, z, 2) && !L.onThrough(x, z))) return; const k = P.p.length; P.flat(x - w / 2, z - d / 2, x + w / 2, z + d / 2, .012, 3.1, c); };
   for (const r of L.ROADS) for (const c of L.CENTRES) for (const swap of [0, 1]) {
-    if (swap && r === L.BROKEN && c === L.RIVER_X) continue;
     const m = (u, v, w, d, col) => swap ? mark(v, u, d, w, col) : mark(u, v, w, d, col);
     for (const s of [-.16, .16]) m(r + s, c, .12, 54, Y);
     for (const s of [-1, 1]) { m(r + s * 5.5, c, .1, 54, W); m(r + s * 4, c + s * (swap ? 1 : -1) * 27.6, 7, .4, W); for (let k = 0; k < 9; k++) m(r - 6.8 + k * 1.7, c + s * 30.2, .62, 3, W); }
   }
   // buildings
+  const domes = [];
   for (const b of L.buildings) {
     const [tw, th, bays, fl] = FACADE[b.type], y0 = b.y0 || .1; let y = y0;
     if (b.shop && !b.y0) { g('shop').walls(b.x, b.z, b.w + .3, b.d + .3, .1, 4.8, l => [Math.max(1, Math.round(l / 6)) / 4, 1], [1, 1, 1]); g('conc').flat(b.x - b.w / 2 - .15, b.z - b.d / 2 - .15, b.x + b.w / 2 + .15, b.z + b.d / 2 + .15, 4.8, 6); y = 4.8; }
-    const fh = th / fl, floors = Math.max(1, Math.round((b.h - y) / fh));
-    g(b.type).walls(b.x, b.z, b.w, b.d, y, b.h, l => [Math.max(1, Math.round(l / (tw / bays))) / bays, floors / fl], b.tint, y < 1);
+    const fh = th / fl, floors = Math.max(1, Math.round((b.h - y) / fh)), uvF = l => Math.max(1, Math.round(l / (tw / bays))) / bays;
     const cc = b.type === 'glass' || b.type === 'grid' ? [.5, .52, .55] : b.type === 'brick' ? [.95, .85, .72] : [1.15, 1.1, 1];
-    // cornice, roof, parapet, plant
-    g('conc').walls(b.x, b.z, b.w + .7, b.d + .7, b.h - .7, b.h + .9, (w, h) => [w / 6, h / 6], cc); g('conc').flat(b.x - b.w / 2 - .35, b.z - b.d / 2 - .35, b.x + b.w / 2 + .35, b.z + b.d / 2 + .35, b.h + .9, 6, cc); g('conc').flat(b.x - b.w / 2 + .3, b.z - b.d / 2 + .3, b.x + b.w / 2 - .3, b.z + b.d / 2 - .3, b.h + .91, 6, [.55, .54, .53]);
-    if (!b.podium) { for (let k = 0; k < 4; k++) { const s = 1.5 + rnd() * 2.5, h = 1.2 + rnd() * 2.4; g(k ? 'metal' : 'conc').box(b.x + (rnd() - .5) * (b.w - 8), b.z + (rnd() - .5) * (b.d - 8), s * 1.4, s, b.h + .9, b.h + .9 + h, 3, k ? [.45, .46, .47] : [.9, .86, .8]); }
-      if (b.h > 60) g('metal').box(b.x, b.z, .35, .35, b.h, b.h + 16, 3, [.4, .4, .42]); }
-    if ((b.type === 'ribbon' || b.type === 'brick') && !b.y0 && b.h < 45) for (let f = 1; f < floors; f++) if (b.type === 'ribbon') { const yy = y + f * fh; for (const s of [-1, 1]) g('conc').box(b.x, b.z + s * (b.d / 2 + .45), b.w * .5, .9, yy - .1, yy + .12, 6, cc); }
+    const pts = (sc, pad = 0) => { const w = b.w * sc + pad, d = b.d * sc + pad, x0 = b.x - w / 2, x1 = b.x + w / 2, z0 = b.z - d / 2, z1 = b.z + d / 2;
+      if (b.shape === 'round') return Array.from({ length: 20 }, (_, i) => { const a = -i / 20 * 6.283; return [b.x + Math.cos(a) * w / 2, b.z + Math.sin(a) * d / 2]; });
+      if (b.shape === 'chamfer') { const c = Math.min(w, d) * .2; return [[x0 + c, z1], [x1 - c, z1], [x1, z1 - c], [x1, z0 + c], [x1 - c, z0], [x0 + c, z0], [x0, z0 + c], [x0, z1 - c]]; }
+      return [[x0, z1], [x1, z1], [x1, z0], [x0, z0]]; };
+    const secs = b.shape === 'tier' ? [[y, y + (b.h - y) * .55, 1], [y + (b.h - y) * .55, y + (b.h - y) * .8, .78], [y + (b.h - y) * .8, b.h, .56]] : [[y, b.h, 1]];
+    let topSc = 1; for (const [ya, yb, sc] of secs) { const P = pts(sc), fl2 = Math.max(1, Math.round((yb - ya) / fh)); g(b.type).polyWalls(P, ya, yb, (l, hh) => [uvF(l), fl2 / fl], b.tint, ya < 1);
+      g('conc').polyWalls(pts(sc, .7), yb - .6, yb + .8, (l, hh) => [l / 6, hh / 6], cc); g('conc').polyCap(pts(sc, .7), yb + .8, 6, yb < b.h - .1 ? [.55, .54, .53] : cc); topSc = sc; }
+    const top = b.h + .8, TP = pts(topSc);
+    if (b.roofStyle === 'gable') { // a pitched roof, its ridge along the long side
+      const ov = .6, along = b.w >= b.d, w = b.w + ov * 2, d = b.d + ov * 2, x0 = b.x - w / 2, x1 = b.x + w / 2, z0 = b.z - d / 2, z1 = b.z + d / 2, rh = top + Math.min(b.w, b.d) * .33, rc = [[.42, .2, .16], [.3, .3, .32], [.36, .3, .24]][Math.floor(rnd() * 3)];
+      if (along) { g('metal').quad([x0, top, z1], [x1, top, z1], [x1, rh, b.z], [x0, rh, b.z], [0, 0, 1, 1], rc); g('metal').quad([x1, top, z0], [x0, top, z0], [x0, rh, b.z], [x1, rh, b.z], [0, 0, 1, 1], rc); g(b.type).quad([x0 + ov, top, z0], [x0 + ov, top, z1], [x0 + ov, rh, b.z], [x0 + ov, rh, b.z], [0, 0, .3, .3], b.tint); g(b.type).quad([x1 - ov, top, z1], [x1 - ov, top, z0], [x1 - ov, rh, b.z], [x1 - ov, rh, b.z], [0, 0, .3, .3], b.tint); }
+      else { g('metal').quad([x1, top, z1], [x1, top, z0], [b.x, rh, z0], [b.x, rh, z1], [0, 0, 1, 1], rc); g('metal').quad([x0, top, z0], [x0, top, z1], [b.x, rh, z1], [b.x, rh, z0], [0, 0, 1, 1], rc); g(b.type).quad([x0, top, z1 - ov], [x1, top, z1 - ov], [b.x, rh, z1 - ov], [b.x, rh, z1 - ov], [0, 0, .3, .3], b.tint); g(b.type).quad([x1, top, z0 + ov], [x0, top, z0 + ov], [b.x, rh, z0 + ov], [b.x, rh, z0 + ov], [0, 0, .3, .3], b.tint); }
+    } else if (b.roofStyle === 'dome') { const r2 = Math.min(b.w, b.d) * .3, drum = Array.from({ length: 20 }, (_, i) => { const a = -i / 20 * 6.283; return [b.x + Math.cos(a) * r2, b.z + Math.sin(a) * r2]; }); g('conc').polyWalls(drum, top, top + 2.5, (l, hh) => [l / 6, hh / 6], cc); domes.push([b.x, top + 2.5, b.z, r2]); }
+    else if (!b.podium) { if (b.shape === 'box' || b.shape === 'chamfer') for (let k = 0; k < 4; k++) { const s2 = 1.5 + rnd() * 2.5, h2 = 1.2 + rnd() * 2.4, sc = b.shape === 'tier' ? .56 : 1; g(k ? 'metal' : 'conc').box(b.x + (rnd() - .5) * (b.w * sc - 8), b.z + (rnd() - .5) * (b.d * sc - 8), s2 * 1.4, s2, top, top + h2, 3, k ? [.45, .46, .47] : [.9, .86, .8]); }
+      if (b.crown === 'pyramid') { const apex = [b.x, top + b.h * .13, b.z]; for (let i = 0; i < TP.length; i++) { const a = TP[i], c2 = TP[(i + 1) % TP.length]; g('metal').quad([a[0], top, a[1]], [c2[0], top, c2[1]], apex, apex, [0, 0, 1, 1], b.type === 'glass' ? [.35, .45, .5] : [.4, .42, .44]); } g('metal').box(b.x, b.z, .3, .3, apex[1], apex[1] + 8, 1, [.5, .5, .52]); }
+      else if (b.crown === 'spire') { const sw = Math.min(b.w, b.d) * topSc * .22; g('metal').box(b.x, b.z, sw, sw, top, top + 7, 1, [.55, .57, .6]); const apex = [b.x, top + 7 + b.h * .22, b.z]; for (const [a, c2] of [[[-1, 1], [1, 1]], [[1, 1], [1, -1]], [[1, -1], [-1, -1]], [[-1, -1], [-1, 1]]]) g('metal').quad([b.x + a[0] * sw / 2, top + 7, b.z + a[1] * sw / 2], [b.x + c2[0] * sw / 2, top + 7, b.z + c2[1] * sw / 2], apex, apex, [0, 0, 1, 1], [.62, .64, .67]); }
+      else if (b.h > 60) g('metal').box(b.x, b.z, .35, .35, b.h, b.h + 16, 3, [.4, .4, .42]); }
+    if (b.type === 'ribbon' && b.shape === 'box' && !b.y0 && b.h < 45) for (let f = 1; f < floors; f++) { const yy = y + f * fh; for (const s of [-1, 1]) g('conc').box(b.x, b.z + s * (b.d / 2 + .45), b.w * .5, .9, yy - .1, yy + .12, 6, cc); }
   }
+  if (domes.length) { const dm = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 24, 12, 0, 6.283, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x5f9a86, roughness: .45, metalness: .6 }), domes.length), o = new THREE.Object3D(); domes.forEach(([x, y, z, r], i) => { o.position.set(x, y, z); o.scale.setScalar(r); o.updateMatrix(); dm.setMatrixAt(i, o.matrix); }); dm.castShadow = dm.receiveShadow = true; scene.add(dm); }
   // decks, ramps
   for (const b of L.boxes) {
     g('conc').flat(b.x - b.w / 2, b.z - b.d / 2, b.x + b.w / 2, b.z + b.d / 2, b.h, 6, [.72, .71, .7]);
@@ -255,7 +271,20 @@ export function buildCity(scene, M, tex, treeData) {
   lights(0);
   // water
   const wt = tex.water_n; wt.wrapS = wt.wrapT = THREE.RepeatWrapping; wt.repeat.set(4, 4 * (2 * E1) / 64);
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(R1 - R0, 2 * E1).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x17363d, roughness: .13, metalness: .2, envMapIntensity: .6, normalMap: wt, normalScale: new THREE.Vector2(.5, .5) })); water.position.set(L.RIVER_X, L.WATER, 0); water.receiveShadow = true; scene.add(water);
+  const water = { material: new THREE.MeshStandardMaterial({ color: 0x17363d, roughness: .13, metalness: .2, envMapIntensity: .6, normalMap: wt, normalScale: new THREE.Vector2(.5, .5) }) };
+  // the river: one ribbon along its bends; its ripples slide downstream, and logs and leaves float along with the current
+  const wtR = wt.clone(); wtR.repeat.set(1, 1); wtR.needsUpdate = true; const riverMat = new THREE.MeshStandardMaterial({ color: 0x1a3a40, roughness: .12, metalness: .2, envMapIntensity: .6, normalMap: wtR, normalScale: new THREE.Vector2(.55, .55) });
+  { const RP = L.riverPath, pos = [], uv = [], idx = []; RP.forEach((p, i) => { if (i % 2) return; for (const s of [-1, 1]) { pos.push(p[0] + p[3] * s * L.RH, L.WATER, p[1] - p[2] * s * L.RH); uv.push(s > 0 ? 2 : 0, p[4] / 16); } });
+    for (let k = 0; k < pos.length / 6 - 1; k++) { const a = k * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+    const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); rg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); rg.setIndex(idx); rg.computeVertexNormals(); if (rg.attributes.normal.getY(0) < 0) { const ix = rg.index.array; for (let k = 0; k < ix.length; k += 3) { const t = ix[k + 1]; ix[k + 1] = ix[k + 2]; ix[k + 2] = t; } rg.computeVertexNormals(); }
+    const rm = new THREE.Mesh(rg, riverMat); rm.receiveShadow = true; scene.add(rm); }
+  const floats = [], logG = new THREE.CylinderGeometry(.22, .22, 2.4, 8).rotateZ(Math.PI / 2), leafG = new THREE.CircleGeometry(.5, 8).rotateX(-Math.PI / 2);
+  const logs = new THREE.InstancedMesh(logG, new THREE.MeshStandardMaterial({ color: 0x5a3e28, roughness: .9 }), 24), leaves = new THREE.InstancedMesh(leafG, new THREE.MeshStandardMaterial({ color: 0x4f7a2e, roughness: .8, side: 2 }), 50);
+  for (let i = 0; i < 74; i++) floats.push({ s: rnd() * L.riverPath[L.riverPath.length - 1][4], side: (rnd() - .5) * 1.6 * L.RH, v: 2.2 + rnd() * 1.6, spin: rnd() * 6, log: i < 24 }); for (const m of [logs, leaves]) { m.frustumCulled = false; m.castShadow = true; scene.add(m); }
+  const fo = new THREE.Object3D(), RL = L.riverPath[L.riverPath.length - 1][4];
+  const riverFlow = (t, dt) => { wtR.offset.y = -t * .22; let li = 0, fi = 0; for (const f of floats) { f.s = (f.s + f.v * dt) % RL; const RP = L.riverPath; let lo = 0, hi = RP.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (RP[m][4] <= f.s) lo = m; else hi = m; } const p = RP[lo], side = f.side * (1 - .25 * Math.sin(f.s * .02 + f.spin));
+      fo.position.set(p[0] - p[3] * side, L.WATER + .06 + Math.sin(t * 1.5 + f.spin) * .03, p[1] + p[2] * side); fo.rotation.set(0, Math.atan2(p[2], p[3]) + f.spin + t * .1 * (f.log ? .3 : 1), 0); fo.scale.setScalar(Math.abs(p[1]) > L.SIZE + 8 ? 0 : 1); fo.updateMatrix(); if (f.log) logs.setMatrixAt(li++, fo.matrix); else leaves.setMatrixAt(fi++, fo.matrix); }
+    logs.instanceMatrix.needsUpdate = leaves.instanceMatrix.needsUpdate = true; };
   const lake = new THREE.Mesh(new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2), water.material); lake.scale.set(L.LAKE.rx, 1, L.LAKE.rz); lake.position.set(L.LAKE.x, L.WATER, L.LAKE.z); lake.receiveShadow = true; scene.add(lake);
   // green street-name blades on each crossing's traffic-light pole
   { const names = [...L.AVENUES, ...L.STREETS], N = names.length, c = document.createElement('canvas'); c.width = 512; c.height = 64 * N; const x = c.getContext('2d');
@@ -290,7 +319,7 @@ export function buildCity(scene, M, tex, treeData) {
   });
   // draw only trees near the camera and roughly in front of it
   const f = new THREE.Vector3(); const cull = cam => { cam.getWorldDirection(f); for (const { A, B, ms, cs } of sets) { let n = 0; for (let i = 0; i < ms.length; i++) { const e = ms[i].elements, dx = e[12] - cam.position.x, dz = e[14] - cam.position.z, d = dx * f.x + dz * f.z; if (d < -22 || dx * dx + dz * dz > 160 * 160) continue; A.setMatrixAt(n, ms[i]); B.setMatrixAt(n, ms[i]); B.setColorAt(n, cs[i]); n++; } A.count = B.count = n; A.instanceMatrix.needsUpdate = B.instanceMatrix.needsUpdate = B.instanceColor.needsUpdate = true; } };
-  return { wind, cull, lights, setOverride, water: wt };
+  return { wind, cull, lights, setOverride, water: wt, riverFlow };
 }
 
 // Small things you can knock over. Returns {list, hit, update}.
