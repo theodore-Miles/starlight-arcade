@@ -130,7 +130,24 @@ export function buildCity(scene, M, tex, treeData) {
       const wm = new THREE.Mesh(new THREE.CircleGeometry(R - .5, 32).rotateX(-Math.PI / 2), fw); wm.position.set(q.x, K + .6, q.z); scene.add(wm); g('conc').box(q.x, q.z, 1.4, 1.4, K, K + 2.2, 6, [1.05, 1.03, .98]); g('conc').box(q.x, q.z, 3, 3, K + 2.2, K + 2.5, 6, [1.05, 1.03, .98]);
       const sp = new THREE.Mesh(new THREE.ConeGeometry(1.6, 3.2, 16, 1, true), spray); sp.position.set(q.x, K + 4, q.z); sp.rotation.x = Math.PI; scene.add(sp); for (const [a, b] of [[-9, 0], [9, 0], [0, -9], [0, 9]]) g('metal').box(q.x + a, q.z + b, Math.abs(b) ? 3 : .6, Math.abs(a) ? 3 : .6, K + .4, K + .5, 1, [.45, .3, .18]); }
     const PT = g('paint'); for (const b of L.blocks.filter(b => b.t === 'K')) for (const row of [-10, 10]) { for (let k = -7; k <= 8; k++) PT.flat(b.x + (k - .5) * 3.2 - .06, b.z + row - 2.75, b.x + (k - .5) * 3.2 + .06, b.z + row + 2.75, L.KERB + .012, 3.1, W); PT.flat(b.x - 24, b.z + row - (row > 0 ? 2.75 : -2.75) - .06, b.x + 24, b.z + row - (row > 0 ? 2.75 : -2.75) + .06, L.KERB + .012, 3.1, W); }
-    const Y = [.95, .72, .08]; for (const c of L.sites) { const mx = c.x + 18, mz = c.z - 18, H = 38; g('metal').box(mx, mz, 1.6, 1.6, 0, H, 1, Y); g('metal').box(mx + 8, mz, 30, 1.2, H, H + 1.4, 1, Y); g('metal').box(mx - 9, mz, 8, 1.4, H, H + 1.2, 1, Y); g('conc').box(mx - 11, mz, 3, 2, H - 1.8, H, 6, [.6, .6, .6]); g('metal').box(mx + 1.6, mz, 2.2, 2.2, H - 2.6, H, 1, [.9, .9, .86]); g('metal').box(mx + 18, mz, .08, .08, H - 16, H, 1, [.2, .2, .2]); g('metal').box(mx + 18, mz, 1, 1, H - 17, H - 16, 1, [.2, .2, .2]);
+    // tower cranes: a lattice mast, a long lattice jib with a trolley and hook, a counter-jib with concrete weights, and the operator's cab
+    const Y = [.78, .56, .05], DK = [.18, .19, .2]; for (const c of L.sites) { const mx = c.x + 18, mz = c.z - 18, H = 38, M = g('metal'), a = .9, bar = (p, q, w = .07, col = Y) => M.cable(p, q, w, col);
+      for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) M.box(mx + sx * a, mz + sz * a, .22, .22, 0, H, 1, Y);
+      for (let y = 0; y < H - .1; y += 2.4) for (const [p, q] of [[[-1, -1], [1, -1]], [[1, -1], [1, 1]], [[1, 1], [-1, 1]], [[-1, 1], [-1, -1]]]) { const P = [mx + p[0] * a, y, mz + p[1] * a], Q = [mx + q[0] * a, y + 2.4, mz + q[1] * a], Q0 = [mx + q[0] * a, y, mz + q[1] * a]; bar(P, Q); bar(P, Q0, .06); }
+      M.box(mx, mz, 1, 1, -.2, .6, 1, [.5, .5, .5]); g('conc').box(mx, mz, 4.5, 4.5, 0, .5, 6, [.75, .74, .72]);
+      M.box(mx, mz, 2.6, 2.6, H, H + .9, 1, Y); // slewing ring and platform
+      const J = 32, CJ = 11, yb = H + .9, jt = yb + 1.8; // jib along +x: two bottom chords and a top chord, zigzag bracing
+      for (const s of [-1, 1]) M.box(mx + J / 2, mz + s * .75, J, .16, yb, yb + .16, 1, Y); M.box(mx + J / 2, mz, J, .16, jt - .16, jt, 1, Y);
+      for (let x = 0; x < J - .1; x += 2) { for (const s of [-1, 1]) { bar([mx + x, yb, mz + s * .75], [mx + x + 1, jt, mz]); bar([mx + x + 2, yb, mz + s * .75], [mx + x + 1, jt, mz]); } bar([mx + x, yb + .08, mz - .75], [mx + x, yb + .08, mz + .75], .05); }
+      for (const s of [-1, 1]) M.box(mx - CJ / 2, mz + s * .9, CJ, .3, yb, yb + .5, 1, Y); M.box(mx - CJ / 2, mz, CJ, 1.6, yb + .1, yb + .2, 1, [.35, .35, .36]); // counter-jib with walkway
+      for (let k = 0; k < 3; k++) g('conc').box(mx - CJ + 1.2 + k * 1.3, mz, 1.15, 2.2, yb - 2.2, yb + .3, 6, [.62, .62, .6]);
+      M.box(mx - 3, mz, 2.2, 1.6, yb + .2, yb + 1.6, 1, [.86, .86, .82]); // hoist machinery
+      const top = yb + 7; for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) bar([mx + sx * .8, yb, mz + sz * .8], [mx, top, mz], .1); // cat head
+      for (const s of [-.12, .12]) { bar([mx, top, mz + s], [mx + J * .72, jt, mz + s], .035, DK); bar([mx, top, mz + s], [mx - CJ + .5, yb + .5, mz + s], .035, DK); } // pendant ties
+      M.box(mx + 1.5, mz + 1.9, 2, 2.2, H - 1.6, H + .8, 1, Y); g('glass').box(mx + 2.55, mz + 1.9, .06, 1.9, H - .8, H + .6, 2, [.25, .32, .36]); g('glass').box(mx + 1.5, mz + 3.02, 1.7, .06, H - .8, H + .6, 2, [.25, .32, .36]); // cab
+      const tx = mx + 19; M.box(tx, mz, 1.8, 1.9, yb - .5, yb, 1, [.3, .3, .32]); const hy = H - 14; for (const s of [-.22, .22]) bar([tx, yb - .5, mz + s], [tx, hy + 1, mz + s], .025, DK); // trolley and hoist ropes
+      M.box(tx, mz, .8, .55, hy, hy + 1.1, 1, [.92, .62, .06]); M.box(tx, mz, .16, .16, hy - .9, hy, 1, DK); M.box(tx + .2, mz, .5, .12, hy - 1.05, hy - .9, 1, DK); // hook block and hook
+      M.box(mx + J - .4, mz, .5, 1.7, yb, jt, 1, [.86, .25, .1]); // red tip
       for (const [a, b, w, d, hh] of [[-6, -8, 5, 3, 1.5], [-6, -8, 5, 3, 3], [4, 16, 6, 2, 1]]) g('conc').box(c.x + a, c.z + b, w, d, hh - 1.5, hh, 6, [.75, .72, .68]); }
   }
   // the Speedway: grass, an oval track with kerbs and barriers, a start line, grandstands and a big sign
