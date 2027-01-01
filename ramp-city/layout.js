@@ -22,10 +22,20 @@ export function hillHeight(x, z) { // rises gently from the side roads, with a c
   return Math.min(H.top * smooth(dx / 58), H.portal + (H.top - H.portal) * smooth(dz / 40));
 }
 // U: a ramp down into the underground tunnel that runs beneath the city along x = -200
-export const UNDER = { x: -200, zA: -472, zB: 472, ramp: 60, depth: -8, roof: -1.5, half: 8 };
-export function underFloor(z) { const U = UNDER; return U.depth * smooth(Math.min(z - U.zA, U.zB - z) / U.ramp); }
-export const inUnder = (x, z) => Math.abs(x - UNDER.x) < UNDER.half && z > UNDER.zA && z < UNDER.zB;
-export const inTrench = (x, z) => inUnder(x, z) && (z < UNDER.zA + UNDER.ramp || z > UNDER.zB - UNDER.ramp);
+// the underground tunnel: down a ramp at (-200, -472), south, a bend east, a bend south, and up a ramp at (-40, 472)
+export const UNDER = { ramp: 60, depth: -8, roof: -1.5, half: 8, x: -200, xEnd: -40 };
+export const tunnelPath = []; { const add = (x, z, tx, tz) => { const l = tunnelPath[tunnelPath.length - 1]; tunnelPath.push([x, z, tx, tz, l ? l[4] + Math.hypot(x - l[0], z - l[1]) : 0]); };
+  for (let z = -472; z < -160; z++) add(-200, z, 0, 1); for (let a = Math.PI; a > Math.PI / 2 + 1e-6; a -= 1 / 40) add(-160 + 40 * Math.cos(a), -160 + 40 * Math.sin(a), Math.sin(a), -Math.cos(a));
+  for (let x = -160; x < -80; x++) add(x, -120, 1, 0); for (let a = -Math.PI / 2; a < -1e-6; a += 1 / 40) add(-80 + 40 * Math.cos(a), -80 + 40 * Math.sin(a), -Math.sin(a), Math.cos(a));
+  for (let z = -80; z <= 472; z++) add(-40, z, 0, 1); }
+export const TLEN = tunnelPath[tunnelPath.length - 1][4];
+export function underFloor(s) { return UNDER.depth * smooth(Math.min(s, TLEN - s) / UNDER.ramp); }
+const TB = { x0: -212, z0: -484, w: 184, h: 968 }, tdist = new Float32Array(TB.w * TB.h).fill(99), tidx = new Uint16Array(TB.w * TB.h);
+tunnelPath.forEach(([px, pz], id) => { const cx = Math.floor(px - TB.x0), cz = Math.floor(pz - TB.z0); for (let j = cz - 11; j <= cz + 11; j++) for (let i = cx - 11; i <= cx + 11; i++) { if (i < 0 || j < 0 || i >= TB.w || j >= TB.h) continue; const d = Math.hypot(TB.x0 + i + .5 - px, TB.z0 + j + .5 - pz), k = j * TB.w + i; if (d < tdist[k]) { tdist[k] = d; tidx[k] = id; } } });
+// nearest point of the tunnel: distance, how far along, and the direction from the middle of the tunnel
+export function tunnelAt(x, z) { const i = Math.floor(x - TB.x0), j = Math.floor(z - TB.z0); if (i < 0 || j < 0 || i >= TB.w || j >= TB.h) return null; const k = j * TB.w + i; if (tdist[k] > 12) return null; const p = tunnelPath[tidx[k]], dx = x - p[0], dz = z - p[1], side = dx * -p[3] + dz * p[2]; return { d: Math.abs(side), side, s: p[4], p }; }
+export const inUnder = (x, z) => { const t = tunnelAt(x, z); return !!t && t.d < UNDER.half && t.s > 0 && t.s < TLEN; };
+export const inTrench = (x, z) => { const t = tunnelAt(x, z); return !!t && t.d < UNDER.half && (t.s < UNDER.ramp || t.s > TLEN - UNDER.ramp) && t.s > 0 && t.s < TLEN; };
 // the Speedway: a region north of the city, reached through a gate at the top of Central Ave
 export const NORTH = { x0: -420, x1: 420, z0: -1040, z1: -612 }, TRACK = { zS: -700, zN: -900, xa: -250, xb: 250, R: 100, half: 10 };
 export const inNorth = (x, z, m) => inBox(NORTH, x, z, m), inGate = (x, z) => Math.abs(x) < 8 && z <= -SIZE - 8 && z >= NORTH.z1 - 90;
@@ -37,12 +47,13 @@ export function trackNearest(x, z) {
   return { px, pz, hx, hz, d: Math.hypot(x - px, z - pz) };
 }
 // ---- Pinewood: a neighbourhood of houses on curvy streets east of the river. Its grid roads are gone except Summit Ave and 8th St.
-export const RES = { x0: 248, x1: 552, z0: -232, z1: 232 };
-export const inRes = (x, z, m) => inBox(RES, x, z, m), onThrough = (x, z) => Math.abs(x - 400) < 8 || Math.abs(z) < 8;
+export const RES = { x0: 248, x1: 552, z0: -232, z1: 232 }, RES2 = { x0: -552, x1: -248, z0: 408, z1: 552 }; // Pinewood, and Hillcrest in the south-west
+export const inRes = (x, z, m) => inBox(RES, x, z, m) || inBox(RES2, x, z, m), onThrough = (x, z) => inBox(RES, x, z, 8) && (Math.abs(x - 400) < 8 || Math.abs(z) < 8);
 const ring = (cx, cz, rx, rz, n) => Array.from({ length: n }, (_, i) => [cx + Math.cos(i / n * 6.283) * rx, cz + Math.sin(i / n * 6.283) * rz]);
 const SPLINES = [['Willowbend Dr', 0, [[300, -240], [292, -185], [332, -125], [282, -62], [310, 0], [352, 62], [290, 122], [322, 182], [330, 240]]],
   ['Sunset Loop', 1, ring(480, -122, 46, 78, 14)], ['Sunset Loop', 0, [[404, -122], [418, -122], [434, -122]]], ['Sunset Loop', 0, [[480, -44], [480, -26], [480, -4]]],
-  ['Birchwood Loop', 1, ring(480, 122, 46, 78, 14)], ['Birchwood Loop', 0, [[526, 122], [540, 122], [556, 122]]], ['Birchwood Loop', 0, [[480, 44], [480, 26], [480, 4]]]];
+  ['Birchwood Loop', 1, ring(480, 122, 46, 78, 14)], ['Birchwood Loop', 0, [[526, 122], [540, 122], [556, 122]]], ['Birchwood Loop', 0, [[480, 44], [480, 26], [480, 4]]],
+  ['Hillcrest Rd', 0, [[-244, 470], [-290, 452], [-340, 492], [-392, 452], [-440, 494], [-492, 454], [-530, 480], [-556, 478]]], ['Aspen Way', 0, [[-470, 404], [-462, 428], [-470, 452], [-474, 470]]], ['Fern Court', 0, [[-330, 556], [-334, 540], [-328, 528]]], ['Fern Court', 1, ring(-326, 520, 10, 10, 8)]];
 // smooth each street through its points (Catmull-Rom), one sample about every metre, with its direction
 export const lanes = SPLINES.map(([name, closed, P]) => {
   const n = P.length, at = i => closed ? P[(i + n) % n] : P[Math.max(0, Math.min(n - 1, i))], pts = [];
@@ -52,12 +63,16 @@ export const lanes = SPLINES.map(([name, closed, P]) => {
   return { name, closed, pts: pts.map((p, i) => { const q = pts[Math.min(pts.length - 1, i + 1)], o = pts[Math.max(0, i - 1)], l = Math.hypot(q[0] - o[0], q[1] - o[1]) || 1; return [p[0], p[1], (q[0] - o[0]) / l, (q[1] - o[1]) / l]; }) };
 });
 // distance from every square metre of Pinewood to the nearest street, and which street that is
-const RW = RES.x1 - RES.x0, RH = RES.z1 - RES.z0, rdist = new Float32Array(RW * RH).fill(99), rid = new Uint8Array(RW * RH);
-lanes.forEach((L2, id) => { for (const [px, pz] of L2.pts) { const cx = Math.floor(px - RES.x0), cz = Math.floor(pz - RES.z0); for (let j = cz - 10; j <= cz + 10; j++) for (let i = cx - 10; i <= cx + 10; i++) { if (i < 0 || j < 0 || i >= RW || j >= RH) continue; const d = Math.hypot(RES.x0 + i + .5 - px, RES.z0 + j + .5 - pz), k = j * RW + i; if (d < rdist[k]) { rdist[k] = d; rid[k] = id; } } } });
-export function resStreet(x, z) { const i = Math.floor(x - RES.x0), j = Math.floor(z - RES.z0); if (i < 0 || j < 0 || i >= RW || j >= RH) return { d: 99, name: '' }; const k = j * RW + i; return { d: rdist[k], name: lanes[rid[k]].name }; }
+const grids = [RES, RES2].map(R => { const W = R.x1 - R.x0, H = R.z1 - R.z0, dist = new Float32Array(W * H).fill(99), id = new Uint8Array(W * H);
+  lanes.forEach((L2, n) => { for (const [px, pz] of L2.pts) { const cx = Math.floor(px - R.x0), cz = Math.floor(pz - R.z0); for (let j = cz - 10; j <= cz + 10; j++) for (let i = cx - 10; i <= cx + 10; i++) { if (i < 0 || j < 0 || i >= W || j >= H) continue; const d = Math.hypot(R.x0 + i + .5 - px, R.z0 + j + .5 - pz), k = j * W + i; if (d < dist[k]) { dist[k] = d; id[k] = n; } } } });
+  return { R, W, H, dist, id }; });
+export function resStreet(x, z) { for (const g of grids) { const i = Math.floor(x - g.R.x0), j = Math.floor(z - g.R.z0); if (i < 0 || j < 0 || i >= g.W || j >= g.H) continue; const k = j * g.W + i; return { d: g.dist[k], name: lanes[g.id[k]].name }; } return { d: 99, name: '' }; }
 export const STREET_HALF = 5.2;
 export const houses = [], drives = [];
-const MAP = []; for (let j = 0; j < 14; j++) { let row = ''; for (let i = 0; i < 14; i++) row += i === 9 ? 'R' : inRes(-520 + i * 80, -520 + j * 80) ? 'Y' : i >= 2 && i <= 11 && j >= 2 && j <= 11 ? OLD[j - 2][i - 2] : i < 2 && j >= 3 && j <= 10 ? 'G' : (i === 5 || i === 6) && j < 2 ? 'H' : i === 4 && (j === 1 || j === 12) ? 'U' : 'BBBTBPB'[Math.floor(rnd() * 7)]; MAP.push(row); }
+const MAP = []; for (let j = 0; j < 14; j++) { let row = ''; for (let i = 0; i < 14; i++) row += i === 9 ? 'R' : inRes(-520 + i * 80, -520 + j * 80) ? 'Y' : i >= 2 && i <= 11 && j >= 2 && j <= 11 ? OLD[j - 2][i - 2] : i < 2 && j >= 3 && j <= 10 ? 'G' : (i === 5 || i === 6) && j < 2 ? 'H' : (i === 4 && j === 1) || (i === 6 && j === 12) ? 'U' : 'BBBTBPBQKC'[Math.floor(rnd() * 10)]; MAP.push(row); }
+// swap some plain blocks in the old middle of the city for plazas, parking lots and building sites
+for (let j = 2; j <= 11; j++) for (let i = 2; i <= 11; i++) if (MAP[j][i] === 'B' && rnd() < .16) MAP[j] = MAP[j].slice(0, i) + 'QKC'[Math.floor(rnd() * 3)] + MAP[j].slice(i + 1);
+export const fountains = [], sites = [];
 const pick = a => a[Math.floor(rnd() * a.length)];
 
 export const blocks = [], buildings = [], ramps = [], boxes = [], props = [], trees = [], lamps = [], parked = [], cash = [];
@@ -81,6 +96,14 @@ CENTRES.forEach((cz, j) => CENTRES.forEach((cx, i) => {
     else if (m === 2) { building(cx - 14.5, cz, 27, 56, H(), ty()); building(cx + 14.5, cz, 27, 56, H(), ty()); }
     else if (m === 3) { building(cx, cz - 14.5, 56, 27, H(), ty()); building(cx - 14.5, cz + 14.5, 27, 27, H(), ty()); building(cx + 14.5, cz + 14.5, 27, 27, H(), ty()); }
     else for (const a of [-14, 14]) for (const b of [-14, 14]) building(cx + a, cz + b, 28, 28, H(), ty());
+  } else if (t === 'Q') { // a paved plaza with a fountain, trees and benches
+    fountains.push({ x: cx, z: cz }); for (let k = 0; k < 10; k++) { const a = k / 10 * 6.283 + .3; trees.push({ x: cx + Math.cos(a) * 20, z: cz + Math.sin(a) * 20, s: .55 + rnd() * .25, r: rnd() * 6.28, k: k % 2 }); }
+    for (const [a, b] of [[-12, 0], [12, 0], [0, -12], [0, 12]]) props.push({ x: cx + a, z: cz + b, t: 'bin' });
+  } else if (t === 'K') { // a parking lot
+    for (const row of [-10, 10]) for (let k = -7; k <= 7; k++) if (rnd() < .6) parked.push({ x: cx + k * 3.2, z: cz + row, r: row < 0 ? 0 : Math.PI });
+  } else if (t === 'C') { // a building site with dirt jumps and a crane
+    sites.push({ x: cx, z: cz }); ramp(cx - 14, cz + 6, 1, 6, 9, 2, { dirt: 1 }); ramp(cx + 14, cz - 6, 3, 6, 9, 2, { dirt: 1 });
+    for (let k = 0; k < 8; k++) props.push({ x: cx - 20 + k * 2.2, z: cz - 20, t: k % 3 ? 'cone' : 'barrel' }); for (let k = 0; k < 6; k++) props.push({ x: cx + 8 + (k % 3) * 1.1, z: cz + 14 + Math.floor(k / 3) * 1.1, t: 'box' });
   } else if (t === 'P') {
     for (let k = 0; k < 13; k++) { const a = rnd() * 6.28, r = 11 + rnd() * 15; trees.push({ x: cx + Math.cos(a) * r, z: cz + Math.sin(a) * r, s: .8 + rnd() * .5, r: rnd() * 6.28, k: k % 2 }); }
     for (let k = 0; k < 4; k++) props.push({ x: cx + (k % 2 ? 7 : -7), z: cz + (k > 1 ? 7 : -7), t: 'bin' });
@@ -117,7 +140,7 @@ for (let k = 0; k < 16; k++) { const a = k / 16 * 6.283, c = Math.cos(a), s = Ma
 for (let k = 0; k < 24; k++) { const a = (k + .5) / 24 * 6.283; cash.push({ x: LAKE.x + Math.cos(a) * (LAKE.rx + 7), z: LAKE.z + Math.sin(a) * (LAKE.rz + 7), y: 1.05, v: 40 }); }
 ramp(LAKE.x - 2.6, LAKE.z + LAKE.rz + 40, 2, 7, 16, 3.2, { mega: 1 }); // jump along the lake
 // ---- cash in the underground tunnel, and at the Speedway
-for (let z = UNDER.zA + UNDER.ramp + 30; z < UNDER.zB - UNDER.ramp; z += 60) cash.push({ x: UNDER.x + (z % 120 ? 2.8 : -2.8), z, y: UNDER.depth + 1, v: 50 });
+for (let i = 0; i < tunnelPath.length; i += 55) { const [px, pz, tx, tz, s] = tunnelPath[i]; if (s > UNDER.ramp + 10 && s < TLEN - UNDER.ramp - 10) cash.push({ x: px - tz * 2.8, z: pz + tx * 2.8, y: UNDER.depth + 1, v: 50 }); }
 { const T = TRACK, cz = (T.zS + T.zN) / 2; for (let k = 0; k < 14; k++) { const a = k / 14 * 6.283; cash.push({ x: (a < 3.14 ? T.xb : T.xa) + Math.cos(a < 3.14 ? a - 1.571 : a + 1.571) * T.R, z: cz + Math.sin(a < 3.14 ? a - 1.571 : a + 1.571) * T.R, y: 1.05, v: 60 }); } }
 ramp(-70, (TRACK.zS + TRACK.zN) / 2, 1, 8, 16, 3.4); ramp(70, (TRACK.zS + TRACK.zN) / 2, 3, 8, 16, 3.4);
 for (let k = 0; k < 120; k++) { const t = k / 120, side = k % 4, x = side < 2 ? NORTH.x0 + 8 + t * 4 * (NORTH.x1 - NORTH.x0 - 16) % (NORTH.x1 - NORTH.x0 - 16) : side === 2 ? NORTH.x0 + 7 : NORTH.x1 - 7, z = side === 0 ? NORTH.z0 + 7 : side === 1 ? NORTH.z0 + 18 : NORTH.z0 + 12 + rnd() * (NORTH.z1 - NORTH.z0 - 40); trees.push({ x, z, s: .8 + rnd() * .5, r: rnd() * 6.28, k: k % 2 }); }
@@ -195,7 +218,7 @@ export function placeName(x, z, y = 0) {
   if (inGate(x, z)) return 'Speedway Road'; if (inNorth(x, z)) return trackNearest(x, z).d < TRACK.half + 1 ? 'Speedway track' : 'Speedway';
   if (inPark(x, z)) return 'Big Park'; if (inHill(x, z)) return Math.abs(x - HILL.road) < 8 ? 'Tunnel, ' + AVENUES[ROADS.indexOf(HILL.road)] : 'Tunnel Hill';
   if (x > RIVER[0] && x < RIVER[1] && Math.abs(Math.round(z / 80) * 80 - z) > 8) return 'River';
-  if (inRes(x, z) && !onThrough(x, z)) { const s = resStreet(x, z); return s.d < STREET_HALF + 1 ? s.name : 'Pinewood'; }
+  if (inRes(x, z) && !onThrough(x, z)) { const s = resStreet(x, z); return s.d < STREET_HALF + 1 ? s.name : inBox(RES, x, z) ? 'Pinewood' : 'Hillcrest'; }
   const i = Math.round((x + SIZE) / 80), j = Math.round((z + SIZE) / 80), onA = Math.abs(x - ROADS[i]) < 9 && i >= 0 && i < ROADS.length, onS = Math.abs(z - ROADS[j]) < 9 && j >= 0 && j < ROADS.length;
   return onA && onS ? AVENUES[i] + ' & ' + STREETS[j] : onA ? AVENUES[i] : onS ? STREETS[j] : '';
 }
@@ -206,12 +229,15 @@ const rail = (x, z, w, d) => solid(x, z, w, d, 1.0, 0, 'rail');
 for (let i = 0; i < ROADS.length - 1; i++) { const a = ROADS[i] + 8, b = ROADS[i + 1] - 8; for (const x of RIVER) rail(x + (x < RIVER_X ? -.2 : .2), (a + b) / 2, .4, b - a); }
 for (const r of ROADS) if (r !== BROKEN) for (const s of [-1, 1]) rail(RIVER_X, r + s * 8.2, RIVER[1] - RIVER[0] + .8, .4);
 for (const s of [-1, 1]) rail(RIVER[0] - .2, BROKEN + s * 6.1, .4, 3.8);
+for (const f of fountains) solid(f.x, f.z, 10, 10, .9, 0, 'wall');
+for (const c of sites) solid(c.x + 18, c.z - 18, 2, 2, 60, 0, 'wall');
 for (const h of houses) solid(h.x, h.z, Math.min(h.w, h.d) * .95, Math.min(h.w, h.d) * .95, h.h + 2.5, 0, 'house');
 for (const p of parked) { const s = Math.abs(Math.cos(p.r)) > .5; solid(p.x, p.z, s ? 2.1 : 4.5, s ? 4.5 : 2.1, 1.15, 0, 'car'); }
 for (const s of [-1, 1]) { solid(s * (EDGE + 20), 0, 40, 2 * SIZE + 200, 400, 0, undefined, { edge: 1 }); solid(s * (SIZE + 100 + 8) / 2, -(EDGE + 20), SIZE + 92, 40, 400, 0, undefined, { edge: 1 }); }
 solid(0, EDGE + 20, 2 * SIZE + 200, 40, 400, 0, undefined, { edge: 1 });
 // underground tunnel walls: the open ramps have a low wall on top; the covered part is walled up to its roof
-for (const s of [-1, 1]) { const x = UNDER.x + s * (UNDER.half + .2), U = UNDER; solid(x, U.zA + U.ramp / 2, .4, U.ramp, KERB + 1, -9, 'wall'); solid(x, U.zB - U.ramp / 2, .4, U.ramp, KERB + 1, -9, 'wall'); solid(x, 0, .4, U.zB - U.zA - 2 * U.ramp, U.roof, -9, 'wall'); }
+// the open ramps have a low wall along each side; inside the tunnel the car is kept between the walls by physics.js
+for (const s of [-1, 1]) for (const [x, z] of [[UNDER.x, -472 + UNDER.ramp / 2], [UNDER.xEnd, 472 - UNDER.ramp / 2]]) solid(x + s * (UNDER.half + .2), z, .4, UNDER.ramp, KERB + 1, -9, 'wall');
 // Speedway: outer walls, the track's outer barrier (gap where the gate road joins), and grandstands
 { const N = NORTH; solid(N.x0 - .5, (N.z0 + N.z1) / 2, 1, N.z1 - N.z0, 3, 0, 'wall'); solid(N.x1 + .5, (N.z0 + N.z1) / 2, 1, N.z1 - N.z0, 3, 0, 'wall'); solid(0, N.z0 - .5, N.x1 - N.x0 + 2, 1, 3, 0, 'wall');
   const T = TRACK, cz = (T.zS + T.zN) / 2, B = T.half + 4;
@@ -229,7 +255,7 @@ const G = { h: 0, nx: 0, ny: 1, nz: 0, kind: 'road' };
 // Highest surface at (x,z) that is not above y. Returns a shared object.
 export function ground(x, z, y) {
   G.nx = G.nz = 0; G.ny = 1; G.kind = 'road'; G.h = 0;
-  if (inUnder(x, z) && (inTrench(x, z) || y < -1)) { const f = underFloor(z), e = .5, gz = (underFloor(z + e) - underFloor(z - e)) / (2 * e), l = Math.hypot(1, gz); G.h = f; G.ny = 1 / l; G.nz = -gz / l; G.kind = 'road'; return G; }
+  { const t = tunnelAt(x, z); if (t && t.d < UNDER.half && t.s > 0 && t.s < TLEN && (t.s < UNDER.ramp || t.s > TLEN - UNDER.ramp || y < -1)) { const f = underFloor(t.s), g = (underFloor(t.s + .5) - underFloor(t.s - .5)), l = Math.hypot(1, g); G.h = f; G.nx = -t.p[2] * g / l; G.ny = 1 / l; G.nz = -t.p[3] * g / l; G.kind = 'road'; return G; } }
   const ax = Math.abs(x) % 80, az = Math.abs(z) % 80, kx = Math.min(ax, 80 - ax) - ROAD_HALF, kz = Math.min(az, 80 - az) - ROAD_HALF, k = Math.min(kx, kz);
   if (k > 0 || Math.max(Math.abs(x), Math.abs(z)) > SIZE + 8) { G.h = KERB * Math.min(1, Math.max(k, 0) / .3); G.kind = 'pave'; }
   if (z < -SIZE - 8 && (inGate(x, z) || inNorth(x, z))) { G.h = 0; G.kind = inGate(x, z) ? 'road' : 'track'; }

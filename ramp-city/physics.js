@@ -1,5 +1,5 @@
 // Arcade rigid-body car: four sprung wheels, tyre grip, air control and solid collisions.
-import { ground, near } from './layout.js';
+import { ground, near, tunnelAt, UNDER } from './layout.js';
 import { CARS } from './cars-data.js';
 export const CONFIG = {
   gravity: 10.5, accel: 12, topSpeed: 52, reverse: 14, brake: 20, nitroAccel: 13, nitroTop: 74,
@@ -120,6 +120,7 @@ export class Car {
     const { p } = this;
     for (const [x, z] of this.rim) {
       const r = this.toWorld([x, 0, z]), px = p[0] + r[0], py = p[1] + r[1], pz = p[2] + r[2], c = near(px, pz);
+      if (py < -1) { const t = tunnelAt(px, pz), lim = UNDER.half - .35; if (t && t.d > lim && t.d < 11) { const n = t.side > 0 ? [t.p[3], 0, -t.p[2]] : [-t.p[3], 0, t.p[2]]; this.push(r, n, t.d - lim, 'tunnel'); } }
       for (const s of c.s) if (px > s.x0 && px < s.x1 && pz > s.z0 && pz < s.z1 && py < s.h - .12 && py > s.y0 - .5) {
         const d = [px - s.x0, s.x1 - px, pz - s.z0, s.z1 - pz], i = d.indexOf(Math.min(...d)); this.push(r, i === 0 ? [-1, 0, 0] : i === 1 ? [1, 0, 0] : i === 2 ? [0, 0, -1] : [0, 0, 1], d[i], s);
       }
