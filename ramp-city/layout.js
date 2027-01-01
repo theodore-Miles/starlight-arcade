@@ -21,7 +21,22 @@ export function hillHeight(x, z) { // rises gently from the side roads, with a c
   const H = HILL, dx = Math.min(x - H.x0, H.x1 - x), dz = Math.min(z - H.z0, H.z1 - z);
   return Math.min(H.top * smooth(dx / 58), H.portal + (H.top - H.portal) * smooth(dz / 40));
 }
-const MAP = []; for (let j = 0; j < 14; j++) { let row = ''; for (let i = 0; i < 14; i++) row += i === 9 ? 'R' : i >= 2 && i <= 11 && j >= 2 && j <= 11 ? OLD[j - 2][i - 2] : i < 2 && j >= 3 && j <= 10 ? 'G' : (i === 5 || i === 6) && j < 2 ? 'H' : 'BBBTBPB'[Math.floor(rnd() * 7)]; MAP.push(row); }
+// U: a ramp down into the underground tunnel that runs beneath the city along x = -200
+export const UNDER = { x: -200, zA: -472, zB: 472, ramp: 60, depth: -8, roof: -1.5, half: 8 };
+export function underFloor(z) { const U = UNDER; return U.depth * smooth(Math.min(z - U.zA, U.zB - z) / U.ramp); }
+export const inUnder = (x, z) => Math.abs(x - UNDER.x) < UNDER.half && z > UNDER.zA && z < UNDER.zB;
+export const inTrench = (x, z) => inUnder(x, z) && (z < UNDER.zA + UNDER.ramp || z > UNDER.zB - UNDER.ramp);
+// the Speedway: a region north of the city, reached through a gate at the top of Central Ave
+export const NORTH = { x0: -420, x1: 420, z0: -1040, z1: -612 }, TRACK = { zS: -700, zN: -900, xa: -250, xb: 250, R: 100, half: 10 };
+export const inNorth = (x, z, m) => inBox(NORTH, x, z, m), inGate = (x, z) => Math.abs(x) < 8 && z <= -SIZE - 8 && z >= NORTH.z1 - 90;
+// the nearest point on the track's centre line, and the racing direction there (anticlockwise on the map: east along the start straight)
+export function trackNearest(x, z) {
+  const T = TRACK, cz = (T.zS + T.zN) / 2; let px, pz, hx, hz;
+  if (x >= T.xa && x <= T.xb) { pz = z > cz ? T.zS : T.zN; px = x; hx = pz === T.zS ? 1 : -1; hz = 0; }
+  else { const ax = x > T.xb ? T.xb : T.xa, a = Math.atan2(z - cz, x - ax); px = ax + Math.cos(a) * T.R; pz = cz + Math.sin(a) * T.R; hx = Math.sin(a); hz = -Math.cos(a); }
+  return { px, pz, hx, hz, d: Math.hypot(x - px, z - pz) };
+}
+const MAP = []; for (let j = 0; j < 14; j++) { let row = ''; for (let i = 0; i < 14; i++) row += i === 9 ? 'R' : i >= 2 && i <= 11 && j >= 2 && j <= 11 ? OLD[j - 2][i - 2] : i < 2 && j >= 3 && j <= 10 ? 'G' : (i === 5 || i === 6) && j < 2 ? 'H' : i === 4 && (j === 1 || j === 12) ? 'U' : 'BBBTBPB'[Math.floor(rnd() * 7)]; MAP.push(row); }
 const pick = a => a[Math.floor(rnd() * a.length)];
 
 export const blocks = [], buildings = [], ramps = [], boxes = [], props = [], trees = [], lamps = [], parked = [], cash = [];
@@ -49,7 +64,7 @@ CENTRES.forEach((cz, j) => CENTRES.forEach((cx, i) => {
     for (let k = 0; k < 13; k++) { const a = rnd() * 6.28, r = 11 + rnd() * 15; trees.push({ x: cx + Math.cos(a) * r, z: cz + Math.sin(a) * r, s: .8 + rnd() * .5, r: rnd() * 6.28, k: k % 2 }); }
     for (let k = 0; k < 4; k++) props.push({ x: cx + (k % 2 ? 7 : -7), z: cz + (k > 1 ? 7 : -7), t: 'bin' });
   }
-  if (t === 'R' || t === 'G' || t === 'H') return;
+  if (t === 'R' || t === 'G' || t === 'H' || t === 'U') return;
   // street furniture
   for (const s of [-1, 1]) for (const a of [-20, 20]) {
     lamps.push({ x: cx + a, z: cz + s * 30.6, r: s > 0 ? 0 : Math.PI }); 
@@ -80,6 +95,11 @@ for (let k = 0, n = 0; k < 900 && n < 170; k++) { const x = PARK.x0 + 5 + rnd() 
 for (let k = 0; k < 16; k++) { const a = k / 16 * 6.283, c = Math.cos(a), s = Math.sin(a); lamps.push({ x: LAKE.x + c * (LAKE.rx + 11.5), z: LAKE.z + s * (LAKE.rz + 11.5), r: Math.atan2(-c, -s) }); if (k % 2) props.push({ x: LAKE.x + c * (LAKE.rx + 10.8), z: LAKE.z + s * (LAKE.rz + 10.8), t: 'bin' }); }
 for (let k = 0; k < 24; k++) { const a = (k + .5) / 24 * 6.283; cash.push({ x: LAKE.x + Math.cos(a) * (LAKE.rx + 7), z: LAKE.z + Math.sin(a) * (LAKE.rz + 7), y: 1.05, v: 40 }); }
 ramp(LAKE.x - 2.6, LAKE.z + LAKE.rz + 40, 2, 7, 16, 3.2, { mega: 1 }); // jump along the lake
+// ---- cash in the underground tunnel, and at the Speedway
+for (let z = UNDER.zA + UNDER.ramp + 30; z < UNDER.zB - UNDER.ramp; z += 60) cash.push({ x: UNDER.x + (z % 120 ? 2.8 : -2.8), z, y: UNDER.depth + 1, v: 50 });
+{ const T = TRACK, cz = (T.zS + T.zN) / 2; for (let k = 0; k < 14; k++) { const a = k / 14 * 6.283; cash.push({ x: (a < 3.14 ? T.xb : T.xa) + Math.cos(a < 3.14 ? a - 1.571 : a + 1.571) * T.R, z: cz + Math.sin(a < 3.14 ? a - 1.571 : a + 1.571) * T.R, y: 1.05, v: 60 }); } }
+ramp(-70, (TRACK.zS + TRACK.zN) / 2, 1, 8, 16, 3.4); ramp(70, (TRACK.zS + TRACK.zN) / 2, 3, 8, 16, 3.4);
+for (let k = 0; k < 120; k++) { const t = k / 120, side = k % 4, x = side < 2 ? NORTH.x0 + 8 + t * 4 * (NORTH.x1 - NORTH.x0 - 16) % (NORTH.x1 - NORTH.x0 - 16) : side === 2 ? NORTH.x0 + 7 : NORTH.x1 - 7, z = side === 0 ? NORTH.z0 + 7 : side === 1 ? NORTH.z0 + 18 : NORTH.z0 + 12 + rnd() * (NORTH.z1 - NORTH.z0 - 40); trees.push({ x, z, s: .8 + rnd() * .5, r: rnd() * 6.28, k: k % 2 }); }
 // ---- trees on the tunnel hill
 for (let k = 0, n = 0; k < 300 && n < 26; k++) { const x = HILL.x0 + 8 + rnd() * (HILL.x1 - HILL.x0 - 16), z = HILL.z0 + 6 + rnd() * (HILL.z1 - HILL.z0 - 12); if (Math.abs(x - HILL.road) < 12) continue; trees.push({ x, z, y: hillHeight(x, z) - .2, s: .7 + rnd() * .5, r: rnd() * 6.28, k: n++ % 2 }); }
 // ---- stunt yard 1: funbox
@@ -135,7 +155,9 @@ for (const z of [HILL.z0, HILL.z1]) { solid((HILL.x0 + HILL.road - 8) / 2, z, HI
 // street names: avenues run north to south, numbered streets run east to west
 export const AVENUES = ['Harbor', 'Willow', 'Granite', 'Maple', 'Union', 'Cedar', 'Kestrel', 'Central', 'Oak', 'Riverside', 'East Bank', 'Summit', 'Birch', 'Canal', 'Lantern'].map(n => n + ' Ave');
 export const STREETS = ROADS.map((r, i) => (i + 1) + (i % 10 === 0 && i !== 10 ? 'st' : i % 10 === 1 && i !== 11 ? 'nd' : i % 10 === 2 && i !== 12 ? 'rd' : 'th') + ' St');
-export function placeName(x, z) {
+export function placeName(x, z, y = 0) {
+  if (inUnder(x, z) && (inTrench(x, z) || y < -1)) return inTrench(x, z) ? 'Tunnel ramp' : 'Underground tunnel';
+  if (inGate(x, z)) return 'Speedway Road'; if (inNorth(x, z)) return trackNearest(x, z).d < TRACK.half + 1 ? 'Speedway track' : 'Speedway';
   if (inPark(x, z)) return 'Big Park'; if (inHill(x, z)) return Math.abs(x - HILL.road) < 8 ? 'Tunnel, ' + AVENUES[ROADS.indexOf(HILL.road)] : 'Tunnel Hill';
   if (x > RIVER[0] && x < RIVER[1] && Math.abs(Math.round(z / 80) * 80 - z) > 8) return 'River';
   const i = Math.round((x + SIZE) / 80), j = Math.round((z + SIZE) / 80), onA = Math.abs(x - ROADS[i]) < 9 && i >= 0 && i < ROADS.length, onS = Math.abs(z - ROADS[j]) < 9 && j >= 0 && j < ROADS.length;
@@ -149,7 +171,16 @@ for (let i = 0; i < ROADS.length - 1; i++) { const a = ROADS[i] + 8, b = ROADS[i
 for (const r of ROADS) if (r !== BROKEN) for (const s of [-1, 1]) rail(RIVER_X, r + s * 8.2, RIVER[1] - RIVER[0] + .8, .4);
 for (const s of [-1, 1]) rail(RIVER[0] - .2, BROKEN + s * 6.1, .4, 3.8);
 for (const p of parked) { const s = Math.abs(Math.cos(p.r)) > .5; solid(p.x, p.z, s ? 2.1 : 4.5, s ? 4.5 : 2.1, 1.15, 0, 'car'); }
-for (const s of [-1, 1]) { solid(s * (EDGE + 20), 0, 40, 2 * SIZE + 200, 400, 0, undefined, { edge: 1 }); solid(0, s * (EDGE + 20), 2 * SIZE + 200, 40, 400, 0, undefined, { edge: 1 }); }
+for (const s of [-1, 1]) { solid(s * (EDGE + 20), 0, 40, 2 * SIZE + 200, 400, 0, undefined, { edge: 1 }); solid(s * (SIZE + 100 + 8) / 2, -(EDGE + 20), SIZE + 92, 40, 400, 0, undefined, { edge: 1 }); }
+solid(0, EDGE + 20, 2 * SIZE + 200, 40, 400, 0, undefined, { edge: 1 });
+// underground tunnel walls: the open ramps have a low wall on top; the covered part is walled up to its roof
+for (const s of [-1, 1]) { const x = UNDER.x + s * (UNDER.half + .2), U = UNDER; solid(x, U.zA + U.ramp / 2, .4, U.ramp, KERB + 1, -9, 'wall'); solid(x, U.zB - U.ramp / 2, .4, U.ramp, KERB + 1, -9, 'wall'); solid(x, 0, .4, U.zB - U.zA - 2 * U.ramp, U.roof, -9, 'wall'); }
+// Speedway: outer walls, the track's outer barrier (gap where the gate road joins), and grandstands
+{ const N = NORTH; solid(N.x0 - .5, (N.z0 + N.z1) / 2, 1, N.z1 - N.z0, 3, 0, 'wall'); solid(N.x1 + .5, (N.z0 + N.z1) / 2, 1, N.z1 - N.z0, 3, 0, 'wall'); solid(0, N.z0 - .5, N.x1 - N.x0 + 2, 1, 3, 0, 'wall');
+  const T = TRACK, cz = (T.zS + T.zN) / 2, B = T.half + 4;
+  for (const s of [-1, 1]) { solid(s * 130, T.zS + B, 240, .8, 1, 0, 'wall'); solid(0, T.zN - B, T.xb - T.xa, .8, 1, 0, 'wall'); }
+  for (const ax of [T.xa, T.xb]) for (let a = -90; a <= 90; a += 1.2) { const r = a * Math.PI / 180, sg = ax > 0 ? 1 : -1; solid(ax + sg * Math.cos(r) * (T.R + B), cz + Math.sin(r) * (T.R + B), 1.2, 1.2, 1, 0, 'wall'); }
+  for (const s of [-1, 1]) solid(s * 125, T.zS + B + 18, 190, 24, 7, 0, 'wall'); }
 const CELL = 20, grid = new Map(), key = (a, b) => a * 1000 + b;
 function put(o, x0, x1, z0, z1, f) { for (let a = Math.floor(x0 / CELL); a <= Math.floor(x1 / CELL); a++) for (let b = Math.floor(z0 / CELL); b <= Math.floor(z1 / CELL); b++) { const k = key(a, b); if (!grid.has(k)) grid.set(k, { s: [], r: [] }); grid.get(k)[f].push(o); } }
 for (const s of solids) put(s, s.x0, s.x1, s.z0, s.z1, 's');
@@ -161,8 +192,10 @@ const G = { h: 0, nx: 0, ny: 1, nz: 0, kind: 'road' };
 // Highest surface at (x,z) that is not above y. Returns a shared object.
 export function ground(x, z, y) {
   G.nx = G.nz = 0; G.ny = 1; G.kind = 'road'; G.h = 0;
+  if (inUnder(x, z) && (inTrench(x, z) || y < -1)) { const f = underFloor(z), e = .5, gz = (underFloor(z + e) - underFloor(z - e)) / (2 * e), l = Math.hypot(1, gz); G.h = f; G.ny = 1 / l; G.nz = -gz / l; G.kind = 'road'; return G; }
   const ax = Math.abs(x) % 80, az = Math.abs(z) % 80, kx = Math.min(ax, 80 - ax) - ROAD_HALF, kz = Math.min(az, 80 - az) - ROAD_HALF, k = Math.min(kx, kz);
   if (k > 0 || Math.max(Math.abs(x), Math.abs(z)) > SIZE + 8) { G.h = KERB * Math.min(1, Math.max(k, 0) / .3); G.kind = 'pave'; }
+  if (z < -SIZE - 8 && (inGate(x, z) || inNorth(x, z))) { G.h = 0; G.kind = inGate(x, z) ? 'road' : 'track'; }
   if (inPark(x, z)) { G.h = KERB; G.kind = 'grass'; if (((x - LAKE.x) / LAKE.rx) ** 2 + ((z - LAKE.z) / LAKE.rz) ** 2 < 1) { G.h = -7; G.kind = 'water'; } }
   else if (inHill(x, z)) { const hh = hillHeight(x, z); G.h = Math.abs(x - HILL.road) < 8 ? 0 : -1; G.kind = 'road';
     if (hh <= y || G.h < 0) { const e = .5, gx = (hillHeight(x + e, z) - hillHeight(x - e, z)) / (2 * e), gz = (hillHeight(x, z + e) - hillHeight(x, z - e)) / (2 * e), l = Math.hypot(gx, 1, gz); G.h = hh; G.nx = -gx / l; G.ny = 1 / l; G.nz = -gz / l; G.kind = 'grass'; } }

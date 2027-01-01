@@ -49,7 +49,7 @@ export function startNet(G) {
       let o = others.get(p.peer); const by = p.by || (typeof pr.u === 'string' ? pr.u : null); if (by && !(by in names)) wantNames.add(by);
       if (!o) { o = { peer: p.peer, by, paint: 0xa30d12, tag: tag('...'), shown: '', p: [0, 0, 0], q: [0, 0, 0, 1], v: [0, 0, 0], tp: [0, 0, 0], tq: [0, 0, 0, 1], t: now, spin: 0, h: num(pr.h, 0, 1e9), at: num(pr.a?.t, 0, 1e15), fly: 0, fresh: 1 }; others.set(p.peer, o); }
       if (o.last !== pr) { o.last = pr; const E = L.SIZE + 30;
-        o.tp = [num(pr.p[0], -E, E), num(pr.p[1], -20, 400), num(pr.p[2], -E, E)]; const q = [0, 1, 2, 3].map(i => num(pr.q[i], -1, 1)), ql = Math.hypot(...q) || 1; o.tq = q.map(v => v / ql);
+        o.tp = [num(pr.p[0], -E, E), num(pr.p[1], -20, 400), num(pr.p[2], L.NORTH.z0 - 30, E)]; const q = [0, 1, 2, 3].map(i => num(pr.q[i], -1, 1)), ql = Math.hypot(...q) || 1; o.tq = q.map(v => v / ql);
         o.v = Array.isArray(pr.v) ? [0, 1, 2].map(i => num(pr.v[i], -120, 120)) : [0, 0, 0]; o.t = now; o.flying = !!pr.f; o.playing = !!pr.pl; o.money = num(pr.m, 0, 1e12); o.nm = typeof pr.nm === 'string' ? pr.nm.replace(/[\p{Cc}\p{Cf}]/gu, '').slice(0, 16) : ''; o.best = num(pr.best, 0, 1e12);
         const id = CARS[pr.c] ? pr.c : 'gt', paint = num(pr.k, 0, 0xffffff, 0xa30d12) | 0; if (paint !== o.paint) { o.paint = paint; if (o.mat) o.mat.color.setHex(paint); }
         if (!o.model || o.id !== id) build(o, id);

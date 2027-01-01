@@ -205,7 +205,7 @@ function readInput() {
   // flips need a new key press after take-off, so holding the throttle never flips you by accident
   inp.pitch = air ? (keys.gas && fresh.gas ? 1 : 0) - (keys.brake && fresh.brake ? 1 : 0) : 0; inp.roll = air ? (keys.rr ? 1 : 0) - (keys.rl ? 1 : 0) - (keys.drift ? s : 0) : 0; inp.yaw = air && !keys.drift ? s : 0;
 }
-function respawn() { const near = v => L.ROADS.reduce((a, b) => Math.abs(b - v) < Math.abs(a - v) ? b : a), x = car.p[0], z = car.p[2], nx = near(x), nz = near(z), yaw = Math.atan2(car.F[0], car.F[2]), ok = (a, b) => L.ground(a, b, 5).h > -1 && !L.ramps.some(r => a > r.x0 - 3 && a < r.x1 + 3 && b > r.z0 - 3 && b < r.z1 + 3); let best = null;
+function respawn() { if (L.inNorth(car.p[0], car.p[2], 4) || L.inGate(car.p[0], car.p[2])) { const t = L.trackNearest(car.p[0], car.p[2]); car.reset(t.px + t.hz * 3.5, t.pz - t.hx * 3.5, Math.atan2(t.hx, t.hz)); bust(); flipT = 0; jump.on = 0; camPos.set(car.p[0] - car.F[0] * 7, car.p[1] + 2.4, car.p[2] - car.F[2] * 7); return; } const near = v => L.ROADS.reduce((a, b) => Math.abs(b - v) < Math.abs(a - v) ? b : a), x = car.p[0], z = car.p[2], nx = near(x), nz = near(z), yaw = Math.atan2(car.F[0], car.F[2]), ok = (a, b) => L.ground(a, b, 5).h > -1 && !L.ramps.some(r => a > r.x0 - 3 && a < r.x1 + 3 && b > r.z0 - 3 && b < r.z1 + 3); let best = null;
   for (let k = 0; k < 80 && !best; k += 4) for (const s of [1, -1]) { const onX = Math.abs(nx - x) < Math.abs(nz - z), c = clamp((onX ? z : x) + s * k, -L.SIZE + 4, L.SIZE - 4), P = onX ? [nx + 1, c] : [c, nz + 1]; if (!best && ok(...P)) best = [...P, onX ? (Math.cos(yaw) > 0 ? 0 : Math.PI) : (Math.sin(yaw) > 0 ? Math.PI / 2 : -Math.PI / 2)]; }
   car.reset(...(best || [-2.6, -32, 0])); bust(); flipT = 0; jump.on = 0; camPos.set(car.p[0] - car.F[0] * 7, car.p[1] + 2.4, car.p[2] - car.F[2] * 7); }
 
@@ -217,7 +217,7 @@ function step() {
   let smashed = null; if (car.hit && car.hitN && car.impact > 2) smashed = glass.hit(car.hit, car.hitN, car.hitP[0], car.hitP[1] - car.spec.ride + .5, car.hitP[2], car.impact * Math.sqrt(car.spec.mass), vBefore);
   if (car.impact > 3) { const at = car.scrape || car.p; if (smashed) { A.play('crash', .3); sparks(at, 6); } else if (car.hit || car.roofHit) bump(car.impact, at); else if (car.impact > 5) bump(car.impact * .6, at); } else if (car.scrape && car.scrape[3] > 6 && Math.random() < .25) sparks(car.scrape, 1, 4); car.hit = null; car.scrape = null;
   if (smashed === 'smash') { award('Window smash', 150 * (car.spec.smash || 1)); shake = Math.max(shake, .4); } else if (smashed) award('Cracked window', 25);
-  hitTraffic(); net?.collide(); propsSys.update(DT, car, (p, s) => { award('Smash', p.value * (car.spec.smash || 1)); A.play('smash'); tally.smash = 1; job('smash', 1); shake = Math.max(shake, .12); });
+  updateLap(DT); hitTraffic(); net?.collide(); propsSys.update(DT, car, (p, s) => { award('Smash', p.value * (car.spec.smash || 1)); A.play('smash'); tally.smash = 1; job('smash', 1); shake = Math.max(shake, .12); });
   // airborne: count rotations
   if (car.flying) { jump.on = 0; if (combo.n && (combo.t -= DT) <= 0) bank(); }
   else if (!car.contact) { if (!jump.on) Object.assign(jump, { on: 1, t: 0, rx: 0, ry: 0, rz: 0, x: car.p[0], z: car.p[2], from: car.surface }); jump.t += DT; jump.rx += car.w[0] * DT; jump.ry += car.w[1] * DT; jump.rz += car.w[2] * DT; jump.vy = vy; if (combo.n) combo.t = Math.max(combo.t, 1); }
@@ -226,9 +226,9 @@ function step() {
   if (car.contact > 1 && car.slip > 3.2 && sp > 9) { drift.d += sp * DT; drift.t = .5; } else if (drift.t > 0 && (drift.t -= DT) <= 0) { if (drift.d > 18) award('Drift ' + Math.round(drift.d) + ' m', Math.round(drift.d * 4)); job('drift', drift.d); drift.d = 0; }
   job('speed', car.speed * 3.6); if (tally.cash) { job('cash', tally.cash); tally.cash = 0; } if (tally.near) { job('near', tally.near); tally.near = 0; }
   if (car.U[1] < .35 && sp < 3 && car.p[1] < 30) { if ((flipT += DT) > 1.3) { bust(); const y = Math.atan2(car.F[0], car.F[2]); const p = [...car.p]; car.reset(p[0], p[2], y, L.ground(p[0], p[2], p[1]).h); flipT = 0; jump.on = 0; } } else flipT = 0;
-  if (car.p[1] < L.WATER && !splashed) { splashed = 1; A.play('splash'); toast('Splash!', 1); for (let i = 0; i < 40; i++) puff(car.p[0] + (Math.random() - .5) * 3, L.WATER + .1, car.p[2] + (Math.random() - .5) * 4, [(Math.random() - .5) * 5 + car.v[0] * .15, 2 + Math.random() * 6, (Math.random() - .5) * 5 + car.v[2] * .15], .5 + Math.random() * .5, 1.3, [.85, .9, .92], .75, 1.6, 7); }
+  if (car.p[1] < L.WATER && !splashed && L.ground(car.p[0], car.p[2], car.p[1] + 1).kind === 'water') { splashed = 1; A.play('splash'); toast('Splash!', 1); for (let i = 0; i < 40; i++) puff(car.p[0] + (Math.random() - .5) * 3, L.WATER + .1, car.p[2] + (Math.random() - .5) * 4, [(Math.random() - .5) * 5 + car.v[0] * .15, 2 + Math.random() * 6, (Math.random() - .5) * 5 + car.v[2] * .15], .5 + Math.random() * .5, 1.3, [.85, .9, .92], .75, 1.6, 7); }
   if (car.contact) splashed = 0;
-  if (car.p[1] < -3 || Math.max(Math.abs(car.p[0]), Math.abs(car.p[2])) > L.SIZE + 16 || car.p.some(Number.isNaN)) respawn();
+  if (car.p[1] < (L.inUnder(car.p[0], car.p[2]) ? -12 : -3) || (Math.max(Math.abs(car.p[0]), Math.abs(car.p[2])) > L.SIZE + 16 && !L.inNorth(car.p[0], car.p[2], 2) && !L.inGate(car.p[0], car.p[2])) || car.p.some(Number.isNaN)) respawn();
 }
 function landed() {
   const j = jump, t = j.t; j.on = 0; if (t < .35) return; const hard = -j.vy; A.play('land', clamp(hard / 12, .2, 1)); shake = Math.max(shake, clamp(hard * .02, 0, .35)); for (let k = 0; k < 4; k++) for (let i = 0; i < 3; i++) { const r = car.toWorld([car.wheels[k][0], .15 - car.spec.ride, car.wheels[k][1]]); puff(car.p[0] + r[0], car.p[1] + r[1], car.p[2] + r[2], [car.v[0] * .4 + Math.random() * 2 - 1, .5, car.v[2] * .4 + Math.random() * 2 - 1], .5, .8, [.55, .52, .48], .3); }
@@ -253,16 +253,18 @@ function updateCamera(dt, t) {
 
 // ---------- HUD
 const mini = $('map'), mx = mini.getContext('2d'); let mapBase;
-const MO = L.SIZE + 40; // minimap: two pixels per metre, measured from the north-west corner
-function drawMapBase() { mapBase = document.createElement('canvas'); mapBase.width = mapBase.height = MO * 4; const x = mapBase.getContext('2d'), S = v => (v + MO) * 2, E = L.SIZE + 8; x.fillStyle = '#23262a'; x.fillRect(0, 0, MO * 4, MO * 4);
-  for (const b of L.blocks) { if (b.t === 'P') { x.fillStyle = '#4c6b3c'; x.fillRect(S(b.x - 28), S(b.z - 28), 112, 112); } if (b.t === 'S' || b.t === 'D') { x.fillStyle = '#5d6165'; x.fillRect(S(b.x - 28), S(b.z - 28), 112, 112); } }
-  x.fillStyle = '#878c90'; for (const r of L.ROADS) { x.fillRect(S(r - 8), S(-E), 32, E * 4); x.fillRect(S(-E), S(r - 8), E * 4, 32); }
-  { const P = L.PARK, H = L.HILL, K = L.LAKE; x.fillStyle = '#4c6b3c'; x.fillRect(S(P.x0), S(P.z0), (P.x1 - P.x0) * 2, (P.z1 - P.z0) * 2); x.fillStyle = '#2f7590'; x.beginPath(); x.ellipse(S(K.x), S(K.z), K.rx * 2, K.rz * 2, 0, 0, 7); x.fill();
-    x.fillStyle = '#5f7f45'; x.fillRect(S(H.x0), S(H.z0), (H.x1 - H.x0) * 2, (H.z1 - H.z0) * 2); x.fillStyle = '#5a5e62'; x.fillRect(S(H.road - 8), S(H.z0), 32, (H.z1 - H.z0) * 2); }
-  x.fillStyle = '#2f7590'; x.fillRect(S(L.RIVER[0]), S(-E), 128, E * 4); x.fillStyle = '#878c90'; for (const r of L.ROADS) if (r !== L.BROKEN) x.fillRect(S(L.RIVER[0]), S(r - 8), 128, 32);
-  x.fillStyle = '#ffc21a'; for (const r of L.ramps) if (!r.plain) x.fillRect(S(r.x0), S(r.z0), (r.x1 - r.x0) * 2, (r.z1 - r.z0) * 2); }
-function drawMap() { const w = mini.width, c = w / 2, a = Math.atan2(dirV.x, dirV.z); mx.save(); mx.clearRect(0, 0, w, w); mx.beginPath(); mx.arc(c, c, c - 2, 0, 7); mx.clip(); mx.fillStyle = '#23262a'; mx.fillRect(0, 0, w, w); mx.translate(c, c); mx.rotate(a + Math.PI); mx.scale(.62, .62); mx.translate(-(car.p[0] + MO) * 2, -(car.p[2] + MO) * 2); mx.drawImage(mapBase, 0, 0); mx.fillStyle = '#fff'; for (const t of traffic) if (!t.parked) mx.fillRect((t.p[0] + MO) * 2 - 4, (t.p[1] + MO) * 2 - 4, 8, 8); if (net) for (const d of net.dots()) { mx.fillStyle = d.c; mx.strokeStyle = '#fff'; mx.lineWidth = 4; mx.beginPath(); mx.arc((d.x + MO) * 2, (d.z + MO) * 2, 11, 0, 7); mx.fill(); mx.stroke(); }
-  mx.fillStyle = '#7fe06a'; for (const q of cashList) if (q.off <= 0) mx.fillRect((q.x + MO) * 2 - 3, (q.z + MO) * 2 - 3, 6, 6); mx.restore(); mx.fillStyle = '#e8231c'; mx.strokeStyle = '#fff'; mx.lineWidth = 3; mx.beginPath(); mx.moveTo(c, c - 13); mx.lineTo(c + 9, c + 10); mx.lineTo(c, c + 5); mx.lineTo(c - 9, c + 10); mx.closePath(); mx.fill(); mx.stroke(); }
+const MO = L.SIZE + 40, MZ = -L.NORTH.z0 + 20; // map picture: two pixels per metre, from x = -MO and z = -MZ (the Speedway is at the top)
+function drawMapBase() { mapBase = document.createElement('canvas'); mapBase.width = MO * 4; mapBase.height = (MO + MZ) * 2; const x = mapBase.getContext('2d'), S = v => (v + MO) * 2, Z = v => (v + MZ) * 2, E = L.SIZE + 8; x.fillStyle = '#23262a'; x.fillRect(0, 0, mapBase.width, mapBase.height);
+  { const N = L.NORTH, T = L.TRACK, cz = (T.zS + T.zN) / 2; x.fillStyle = '#3f5c33'; x.fillRect(S(N.x0), Z(N.z0), (N.x1 - N.x0) * 2, (N.z1 - N.z0) * 2); x.strokeStyle = '#878c90'; x.lineWidth = T.half * 4; x.beginPath(); x.moveTo(S(T.xa), Z(T.zS)); x.lineTo(S(T.xb), Z(T.zS)); x.arc(S(T.xb), Z(cz), T.R * 2, Math.PI / 2, -Math.PI / 2, true); x.lineTo(S(T.xa), Z(T.zN)); x.arc(S(T.xa), Z(cz), T.R * 2, -Math.PI / 2, Math.PI / 2, true); x.stroke(); x.fillStyle = '#878c90'; x.fillRect(S(-8), Z(T.zS), 32, (-L.SIZE - 8 - T.zS) * 2); x.fillStyle = '#fff'; x.fillRect(S(-1), Z(T.zS - T.half), 4, T.half * 4); }
+  for (const b of L.blocks) { if (b.t === 'P') { x.fillStyle = '#4c6b3c'; x.fillRect(S(b.x - 28), Z(b.z - 28), 112, 112); } if (b.t === 'S' || b.t === 'D') { x.fillStyle = '#5d6165'; x.fillRect(S(b.x - 28), Z(b.z - 28), 112, 112); } }
+  x.fillStyle = '#878c90'; for (const r of L.ROADS) { x.fillRect(S(r - 8), Z(-E), 32, E * 4); x.fillRect(S(-E), Z(r - 8), E * 4, 32); }
+  { const P = L.PARK, H = L.HILL, K = L.LAKE; x.fillStyle = '#4c6b3c'; x.fillRect(S(P.x0), Z(P.z0), (P.x1 - P.x0) * 2, (P.z1 - P.z0) * 2); x.fillStyle = '#2f7590'; x.beginPath(); x.ellipse(S(K.x), Z(K.z), K.rx * 2, K.rz * 2, 0, 0, 7); x.fill();
+    x.fillStyle = '#5f7f45'; x.fillRect(S(H.x0), Z(H.z0), (H.x1 - H.x0) * 2, (H.z1 - H.z0) * 2); x.fillStyle = '#5a5e62'; x.fillRect(S(H.road - 8), Z(H.z0), 32, (H.z1 - H.z0) * 2); }
+  x.fillStyle = '#2f7590'; x.fillRect(S(L.RIVER[0]), Z(-E), 128, E * 4); x.fillStyle = '#878c90'; for (const r of L.ROADS) if (r !== L.BROKEN) x.fillRect(S(L.RIVER[0]), Z(r - 8), 128, 32);
+  { const U = L.UNDER; x.setLineDash([14, 10]); x.strokeStyle = '#e39a2c'; x.lineWidth = 10; x.beginPath(); x.moveTo(S(U.x), Z(U.zA)); x.lineTo(S(U.x), Z(U.zB)); x.stroke(); x.setLineDash([]); x.fillStyle = '#e39a2c'; for (const z of [U.zA, U.zB - U.ramp]) x.fillRect(S(U.x - 8), Z(z), 32, U.ramp * 2); }
+  x.fillStyle = '#ffc21a'; for (const r of L.ramps) if (!r.plain) x.fillRect(S(r.x0), Z(r.z0), (r.x1 - r.x0) * 2, (r.z1 - r.z0) * 2); }
+function drawMap() { const w = mini.width, c = w / 2, a = Math.atan2(dirV.x, dirV.z); mx.save(); mx.clearRect(0, 0, w, w); mx.beginPath(); mx.arc(c, c, c - 2, 0, 7); mx.clip(); mx.fillStyle = '#23262a'; mx.fillRect(0, 0, w, w); mx.translate(c, c); mx.rotate(a + Math.PI); mx.scale(.62, .62); mx.translate(-(car.p[0] + MO) * 2, -(car.p[2] + MZ) * 2); mx.drawImage(mapBase, 0, 0); mx.fillStyle = '#fff'; for (const t of traffic) if (!t.parked) mx.fillRect((t.p[0] + MO) * 2 - 4, (t.p[1] + MZ) * 2 - 4, 8, 8); if (net) for (const d of net.dots()) { mx.fillStyle = d.c; mx.strokeStyle = '#fff'; mx.lineWidth = 4; mx.beginPath(); mx.arc((d.x + MO) * 2, (d.z + MZ) * 2, 11, 0, 7); mx.fill(); mx.stroke(); }
+  mx.fillStyle = '#7fe06a'; for (const q of cashList) if (q.off <= 0) mx.fillRect((q.x + MO) * 2 - 3, (q.z + MZ) * 2 - 3, 6, 6); mx.restore(); mx.fillStyle = '#e8231c'; mx.strokeStyle = '#fff'; mx.lineWidth = 3; mx.beginPath(); mx.moveTo(c, c - 13); mx.lineTo(c + 9, c + 10); mx.lineTo(c, c + 5); mx.lineTo(c - 9, c + 10); mx.closePath(); mx.fill(); mx.stroke(); }
 let shown = 0; // ---------- street races: two players stopped side by side at a traffic light
 const race = { rq: null, rc: null, on: null };
 // the crossing just ahead, if this car is waiting at its stop line
@@ -335,23 +337,37 @@ function bigMap(on) {
   if (on) { if (state !== 'play' && state !== 'pause') return; mapFrom = state; state = 'map'; show('bigmap'); clear(); drawBigMap(); }
   else if (state === 'map') { state = mapFrom === 'pause' ? 'pause' : 'play'; show(state === 'pause' ? 'paused' : null); clear(); }
 }
-const MARKS = [['Big Park', -480, -200, 1], ['Lake', -480, 40, 0], ['Tunnel Hill', -115, -480, 1], ['Stunt Yard', -120, -120, 0], ['Stunt Yard', 120, 120, 0], ['Parking decks', 120, -80, 0], ['Mega ramp', -200, 172, 0], ['Mega ramp', -172, 205, 0], ['River jump', 150, -336, 0], ['Suspension bridge', 200, -16, 0]];
-function mapView() { const c = $('mapcv'), r = c.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); if (c.width !== Math.round(r.width * d)) { c.width = Math.round(r.width * d); c.height = Math.round(r.height * d); } const k = Math.min(c.width, c.height) * .96 / (2 * MO); return { c, d, k, cx: c.width / 2, cy: c.height / 2 }; }
+const MARKS = [['Speedway', 0, -960, 1], ['Start / finish', 0, -724, 0], ['Underground tunnel', -200, -300, 0], ['Tunnel down', -200, -492, 0], ['Tunnel up', -200, 492, 0], ['Big Park', -480, -200, 1], ['Lake', -480, 40, 0], ['Tunnel Hill', -115, -480, 1], ['Stunt Yard', -120, -120, 0], ['Stunt Yard', 120, 120, 0], ['Parking decks', 120, -80, 0], ['Mega ramp', -200, 172, 0], ['Mega ramp', -172, 205, 0], ['River jump', 150, -336, 0], ['Suspension bridge', 200, -16, 0]];
+function mapView() { const c = $('mapcv'), r = c.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); if (c.width !== Math.round(r.width * d)) { c.width = Math.round(r.width * d); c.height = Math.round(r.height * d); } const k = Math.min(c.width / (2 * MO), c.height / (MO + MZ)) * .97; return { c, d, k, cx: c.width / 2, cy: c.height / 2, zc: (MO - MZ) / 2 }; }
 function drawBigMap() {
-  const { c, d, k, cx, cy } = mapView(), x = c.getContext('2d'), S = (px, pz) => [cx + px * k, cy + pz * k];
-  x.fillStyle = '#1b1d20'; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingEnabled = true; x.drawImage(mapBase, cx - MO * k, cy - MO * k, 2 * MO * k, 2 * MO * k);
+  const { c, d, k, cx, cy, zc } = mapView(), x = c.getContext('2d'), S = (px, pz) => [cx + px * k, cy + (pz - zc) * k];
+  x.fillStyle = '#1b1d20'; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingEnabled = true; x.drawImage(mapBase, cx - MO * k, cy + (-MZ - zc) * k, 2 * MO * k, (MO + MZ) * k);
   const label = (t, px, pz, size, rot = 0, col = '#fff') => { const [sx, sy] = S(px, pz); x.save(); x.translate(sx, sy); x.rotate(rot); x.font = `700 ${size}px "Barlow Condensed", Arial, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = size * .28; x.strokeStyle = 'rgba(10,11,12,.9)'; x.strokeText(t, 0, 0); x.fillStyle = col; x.fillText(t, 0, 0); x.restore(); };
   const fs = Math.max(9 * d, Math.min(14 * d, 12 * k));
   L.ROADS.forEach((r, i) => { for (const p of [-L.SIZE + 40, 40, L.SIZE - 120]) { if (!L.inPark(r, p) && !L.inHill(r, p)) label(L.AVENUES[i], r, p, fs, -Math.PI / 2, '#d9f3de'); if (!L.inPark(p, r) && !(p > L.RIVER[0] - 40 && p < L.RIVER[1] + 40)) label(L.STREETS[i], p, r, fs, 0, '#d9f3de'); } });
   label('River', 200, 280, fs * 1.3, -Math.PI / 2, '#bfe4f2'); for (const [t, px, pz, big] of MARKS) label(t, px, pz, fs * (big ? 1.7 : 1.15), 0, '#ffd45a');
   if (net) for (const o of net.list()) if (o.model) { const [sx, sy] = S(o.p[0], o.p[2]); x.fillStyle = '#' + o.paint.toString(16).padStart(6, '0'); x.strokeStyle = '#fff'; x.lineWidth = 2 * d; x.beginPath(); x.arc(sx, sy, 6 * d, 0, 7); x.fill(); x.stroke(); label(o.shown, o.p[0], o.p[2] - 14 / k * d, fs); }
   const [sx, sy] = S(car.p[0], car.p[2]), a = Math.atan2(car.F[0], car.F[2]); x.save(); x.translate(sx, sy); x.rotate(-a); x.fillStyle = '#e8231c'; x.strokeStyle = '#fff'; x.lineWidth = 2.5 * d; x.beginPath(); x.moveTo(0, 13 * d); x.lineTo(9 * d, -9 * d); x.lineTo(0, -4 * d); x.lineTo(-9 * d, -9 * d); x.closePath(); x.fill(); x.stroke(); x.restore(); label('You', car.p[0], car.p[2] + 18 / k * d, fs * 1.1);
-  $('mapwhere').textContent = L.placeName(car.p[0], car.p[2]) || 'Off road';
+  $('mapwhere').textContent = L.placeName(car.p[0], car.p[2], car.p[1]) || 'Off road';
 }
-$('mapcv').addEventListener('click', e => { if (state !== 'map') return; const { c, d, k, cx, cy } = mapView(), r = c.getBoundingClientRect(), px = ((e.clientX - r.left) * d - cx) / k, pz = ((e.clientY - r.top) * d - cy) / k; if (Math.max(Math.abs(px), Math.abs(pz)) > L.SIZE + 8) return;
+$('mapcv').addEventListener('click', e => { if (state !== 'map') return; const { c, d, k, cx, cy, zc } = mapView(), r = c.getBoundingClientRect(), px = ((e.clientX - r.left) * d - cx) / k, pz = ((e.clientY - r.top) * d - cy) / k + zc; if (Math.max(Math.abs(px), Math.abs(pz)) > L.SIZE + 8 && !L.inNorth(px, pz)) return;
   mapFrom = 'play'; bigMap(false); car.p[0] = px; car.p[2] = pz; respawn(); toast('Drove to ' + (L.placeName(car.p[0], car.p[2]) || 'there')); });
 $('closemap').onclick = () => bigMap(false); $('bmap').onclick = () => bigMap(true); $('pmap').onclick = () => bigMap(true);
 let whereT = 0, whereS = '';
+// ---------- Speedway lap timing: cross the start line heading east, go all the way round, cross it again
+const lap = { on: false, t: 0, cp: 0, n: 0, lastX: null };
+const clockTxt = t => Math.floor(t / 60) + ':' + (t % 60).toFixed(1).padStart(4, '0');
+function updateLap(dt) {
+  const x = car.p[0], z = car.p[2], T = L.TRACK; if (!L.inNorth(x, z)) { lap.on = false; lap.lastX = null; return; } lap.t += dt;
+  if (x > T.xb + 40) lap.cp |= 1; if (z < T.zN + 30 && Math.abs(x) < 80) lap.cp |= 2; if (x < T.xa - 40) lap.cp |= 4;
+  const onLine = Math.abs(z - T.zS) < T.half + 3;
+  if (onLine && lap.lastX != null && lap.lastX < 0 && x >= 0) {
+    if (lap.on && lap.cp === 7) { const t = lap.t, best = save.bestLap || 0; lap.n++; earn(500); let msg = 'Lap ' + lap.n + ':  ' + clockTxt(t) + '   +$500';
+      if (!best || t < best) { save.bestLap = t; earn(1000); msg += '   New best lap! +$1,000'; A.play('bank'); net?.announce('set a best lap of ' + clockTxt(t) + ' at the Speedway'); } else A.play('trick'); toast(msg); store(); }
+    lap.on = true; lap.t = 0; lap.cp = 0; }
+  lap.lastX = onLine ? x : null;
+}
+function updateLapHud() { const inN = state === 'play' && L.inNorth(car.p[0], car.p[2]); $('lap').hidden = !inN; if (inN) $('lap').textContent = (lap.on ? 'Lap ' + (lap.n + 1) + '   ' + clockTxt(lap.t) : 'Cross the start line heading east') + (save.bestLap ? '     Best ' + clockTxt(save.bestLap) : ''); }
 // the list of drivers in town; tap one to drive over to them
 function drawPlayers() { const box = $('players'); if (!net || !net.online()) { box.hidden = true; return; } const list = net.list().filter(o => o.model); box.hidden = false;
   box.replaceChildren(); const h = document.createElement('b'); h.textContent = list.length ? (list.length + 1) + ' drivers in town' : 'Online. Share the game to drive with friends'; box.append(h);
@@ -404,7 +420,7 @@ function frame(now) {
 }
 function advance(dt) {
   clock += dt; if (state === 'play') { if (hitStop > 0) hitStop -= dt; else { acc += dt; while (acc >= DT) { step(); acc -= DT; if (state !== 'play') break; } } updateTraffic(dt); effects(dt); glass.update(dt); hud(); } else if (state === 'title') updateTraffic(dt);
-  updateCash(dt, clock); updateCamera(dt, clock); net?.update(dt, state === 'play'); updateRace(dt); if (state === 'map') drawBigMap(); if ((whereT += dt) > .25) { whereT = 0; const w = L.placeName(car.p[0], car.p[2]); if (w !== whereS) { whereS = w; $('where').textContent = w; $('where').hidden = !w; } } if ((playersT += dt) > .5) { playersT = 0; drawPlayers(); } A.updateAudio({ speed: car.speed, rpm: car.rpm, tone: car.spec.pitch, gas: inp.gas, slip: car.slip, air: !car.contact, nitro: inp.nitro, jet: car.flying, active: state === 'play' });
+  updateCash(dt, clock); updateCamera(dt, clock); net?.update(dt, state === 'play'); updateRace(dt); if (state === 'map') drawBigMap(); if ((whereT += dt) > .25) { whereT = 0; const w = L.placeName(car.p[0], car.p[2], car.p[1]); updateLapHud(); if (w !== whereS) { whereS = w; $('where').textContent = w; $('where').hidden = !w; } } if ((playersT += dt) > .5) { playersT = 0; drawPlayers(); } A.updateAudio({ speed: car.speed, rpm: car.rpm, tone: car.spec.pitch, gas: inp.gas, slip: car.slip, air: !car.contact, nitro: inp.nitro, jet: car.flying, active: state === 'play' });
 }
 
 async function boot() {
