@@ -53,7 +53,7 @@ export function buildCity(scene, M, tex, treeData) {
   // ground: road slab everywhere, raised blocks on top
   const E1 = L.SIZE + 8, E2 = L.SIZE + 40, [R0, R1] = L.RIVER;
   { const P = L.PARK; g('asphalt').flat(-E2, -E2, P.x0, E2, 0, 8); g('asphalt').flat(P.x1, -E2, R0, E2, 0, 8); g('asphalt').flat(P.x0, -E2, P.x1, P.z0, 0, 8); g('asphalt').flat(P.x0, P.z1, P.x1, E2, 0, 8); }
-  g('asphalt').flat(R1, -E2, E2, E2, 0, 8);
+  { const Q = L.RES; g('asphalt').flat(R1, -E2, Q.x0, E2, 0, 8); g('asphalt').flat(Q.x1, -E2, E2, E2, 0, 8); g('asphalt').flat(Q.x0, -E2, Q.x1, Q.z0, 0, 8); g('asphalt').flat(Q.x0, Q.z1, Q.x1, E2, 0, 8); g('asphalt').flat(392, Q.z0, 408, Q.z1, 0, 8); g('asphalt').flat(Q.x0, -8, 392, 8, 0, 8); g('asphalt').flat(408, -8, Q.x1, 8, 0, 8); }
   // the river: concrete channel, bridges, and one big suspension bridge on the middle road
   const cc = [1.05, 1.02, .96], wallUV = (l, h) => [l / 6, h / 6];
   g('conc').quad([R0, -7, E1], [R0, -7, -E1], [R0, 0, -E1], [R0, 0, E1], [0, 0, 2 * E1 / 6, 7 / 6], [.45, .45, .44], cc);
@@ -132,12 +132,32 @@ export function buildCity(scene, M, tex, treeData) {
     g('conc').walls(0, (N.z0 + N.z1) / 2, N.x1 - N.x0 + 1, N.z1 - N.z0, 0, 3, (w, hh) => [w / 6, hh / 6], [.95, .93, .88]);
     const sc = document.createElement('canvas'); sc.width = 1024; sc.height = 256; const s2 = sc.getContext('2d'); s2.fillStyle = '#c4161c'; s2.fillRect(0, 0, 1024, 256); s2.fillStyle = '#fff'; s2.font = 'italic 800 120px "Barlow Condensed", Arial, sans-serif'; s2.textAlign = 'center'; s2.textBaseline = 'middle'; s2.fillText('RAMP CITY SPEEDWAY', 512, 132, 980);
     const st = new THREE.CanvasTexture(sc); st.colorSpace = THREE.SRGBColorSpace; const sign = new THREE.Mesh(new THREE.PlaneGeometry(40, 10), new THREE.MeshStandardMaterial({ map: st, side: 2, roughness: .5, emissive: 0xffffff, emissiveMap: st, emissiveIntensity: .15 })); sign.position.set(0, 13, cz + 30); scene.add(sign); for (const s of [-1, 1]) g('metal').box(s * 16, cz + 30.2, .6, .6, 0, 18, 1, [.3, .3, .32]); }
+  // Pinewood: lawns, curvy streets with pavements, driveways and houses
+  { const Q = L.RES, hw = L.STREET_HALF; for (const [x0, x1] of [[Q.x0, 392], [408, Q.x1]]) for (const [z0, z1] of [[Q.z0, -8], [8, Q.z1]]) g('grass').flat(x0, z0, x1, z1, 0, 5);
+    const off = (p, d, y) => [p[0] - p[3] * d, y, p[1] + p[2] * d];
+    for (const ln of L.lanes) for (let i = 0; i < ln.pts.length - 2; i += 2) { const p = ln.pts[i], q = ln.pts[i + 2], st = g('asphalt'), n = st.u.length, qd = [off(p, hw, .02), off(q, hw, .02), off(q, -hw, .02), off(p, -hw, .02)]; st.quad(...qd, [0, 0, 1, 1]); qd.forEach((v, j) => { st.u[n + j * 2] = v[0] / 8; st.u[n + j * 2 + 1] = -v[2] / 8; });
+      for (const [a, b] of [[hw + 2.2, hw], [-hw, -hw - 2.2]]) { const pv = g('pave'), m = pv.u.length, q2 = [off(p, a, .04), off(q, a, .04), off(q, b, .04), off(p, b, .04)]; pv.quad(...q2, [0, 0, 1, 1], [1.05, 1.02, .95]); q2.forEach((v, j) => { pv.u[m + j * 2] = v[0] / 4; pv.u[m + j * 2 + 1] = -v[2] / 4; }); } }
+    for (const d of L.drives) { const sx = -d.tz * 1.5, sz = d.tx * 1.5; g('conc').quad([d.x0 - d.tx * 1.5, .05, d.z0 - d.tz * 1.5], [d.x1 - d.tx * 1.5, .05, d.z1 - d.tz * 1.5], [d.x1 + d.tx * 1.5, .05, d.z1 + d.tz * 1.5], [d.x0 + d.tx * 1.5, .05, d.z0 + d.tz * 1.5], [0, 0, .5, 2], [1.08, 1.06, 1]); }
+    // house walls: siding with windows and a front door, drawn once; each house gets its own colour, size and direction
+    const face = (door, rows) => { const c = document.createElement('canvas'); c.width = 256; c.height = 256; const x = c.getContext('2d'); x.fillStyle = '#f4f2ec'; x.fillRect(0, 0, 256, 256); x.fillStyle = 'rgba(0,0,0,.07)'; for (let y = 0; y < 256; y += 10) x.fillRect(0, y, 256, 2);
+      const win = (wx, wy, ww, wh) => { x.fillStyle = '#fff'; x.fillRect(wx - 5, wy - 5, ww + 10, wh + 10); x.fillStyle = '#3b4a55'; x.fillRect(wx, wy, ww, wh); x.fillStyle = 'rgba(255,255,255,.25)'; x.fillRect(wx, wy, ww / 2, wh); x.fillStyle = '#fff'; x.fillRect(wx + ww / 2 - 2, wy, 4, wh); x.fillRect(wx, wy + wh / 2 - 2, ww, 4); x.fillStyle = '#57606a'; x.fillRect(wx - 10, wy, 6, wh); x.fillRect(wx + ww + 4, wy, 6, wh); };
+      for (let r = 0; r < rows; r++) { const top = 256 - (r + 1) * 256 / rows + (rows > 1 ? 28 : 70), wh = rows > 1 ? 60 : 80; if (door && r === 0) { win(26, top, 50, wh); win(180, top, 50, wh); x.fillStyle = '#fff'; x.fillRect(102, 256 - (rows > 1 ? 118 : 150), 52, rows > 1 ? 118 : 150); x.fillStyle = '#7a2e22'; x.fillRect(108, 256 - (rows > 1 ? 112 : 144), 40, rows > 1 ? 112 : 144); } else { win(40, top, 56, wh); win(160, top, 56, wh); } }
+      x.fillStyle = 'rgba(0,0,0,.18)'; x.fillRect(0, 246, 256, 10); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return new THREE.MeshStandardMaterial({ map: t, roughness: .85 }); };
+    const rc = document.createElement('canvas'); rc.width = 128; rc.height = 128; const rx = rc.getContext('2d'); rx.fillStyle = '#d8d8d8'; rx.fillRect(0, 0, 128, 128); for (let y = 0; y < 128; y += 12) for (let xx = (y / 12 % 2) * 8; xx < 128; xx += 16) { rx.fillStyle = `hsl(0 0% ${62 + Math.random() * 30}%)`; rx.fillRect(xx, y, 14, 10); }
+    const rt = new THREE.CanvasTexture(rc); rt.wrapS = rt.wrapT = THREE.RepeatWrapping; rt.repeat.set(3, 2); const roofMat = new THREE.MeshStandardMaterial({ map: rt, roughness: .9, side: 2 }), plain = new THREE.MeshStandardMaterial({ color: 0xf2f0ea, roughness: .9 });
+    const box = new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0), tri = new THREE.Shape([[-.58, 0], [.58, 0], [0, 1]].map(p => new THREE.Vector2(...p))), roofG = new THREE.ExtrudeGeometry(tri, { depth: 1.08, bevelEnabled: false }).translate(0, 0, -.54).rotateY(Math.PI / 2), chim = new THREE.BoxGeometry(.08, .9, .12).translate(.28, .7, -.15);
+    const o = new THREE.Object3D(), col = new THREE.Color();
+    for (const two of [false, true]) { const list = L.houses.filter(h => h.two === two); if (!list.length) continue; const side = face(false, two ? 2 : 1), mats = [side, side, plain, plain, face(true, two ? 2 : 1), side];
+      const walls = new THREE.InstancedMesh(box, mats, list.length), roofs = new THREE.InstancedMesh(roofG, roofMat, list.length), chims = new THREE.InstancedMesh(chim, new THREE.MeshStandardMaterial({ color: 0x8a4a38, roughness: .9 }), list.length);
+      list.forEach((h, i) => { o.position.set(h.x, 0, h.z); o.rotation.set(0, h.yaw, 0); o.scale.set(h.w, h.h, h.d); o.updateMatrix(); walls.setMatrixAt(i, o.matrix); walls.setColorAt(i, col.setRGB(...h.body));
+        o.position.y = h.h; o.scale.set(h.w, 2.6, h.d); o.updateMatrix(); roofs.setMatrixAt(i, o.matrix); roofs.setColorAt(i, col.setRGB(...h.roof)); chims.setMatrixAt(i, o.matrix); });
+      for (const m of [walls, roofs, chims]) { m.castShadow = m.receiveShadow = true; scene.add(m); } } }
   for (const s of L.solids) if (s.k === 'rail') { g('conc').box((s.x0 + s.x1) / 2, (s.z0 + s.z1) / 2, s.x1 - s.x0, s.z1 - s.z0, 0, .85, 6, cc); g('metal').box((s.x0 + s.x1) / 2, (s.z0 + s.z1) / 2, s.x1 - s.x0 + .02, s.z1 - s.z0 + .02, .85, 1.0, 1, [.6, .62, .64]); }
   { const T = [R0 + 16, R1 - 16], top = 30, cy = x => x < T[0] ? 1 + (top - 1) * (x - R0) / 16 : x > T[1] ? 1 + (top - 1) * (R1 - x) / 16 : top - 21 * (1 - ((x - L.RIVER_X) / 16) ** 2), tc = [.86, .3, .2];
     for (const x of T) { for (const s of [-1, 1]) g('conc').box(x, s * 9.4, 1.5, 1.5, -7, top + 1, 6, [.95, .93, .88]); g('conc').box(x, 0, 1.3, 20.3, top - 2.5, top - .5, 6, [.95, .93, .88]); g('conc').box(x, 0, 1.3, 20.3, 12, 13.4, 6, [.95, .93, .88]); }
     for (const s of [-1, 1]) { const z = s * 9.4; for (let x = R0; x < R1; x += 2) g('metal').cable([x, cy(x), z], [x + 2, cy(x + 2), z], .16, tc); for (let x = T[0] + 2; x < T[1] - 1; x += 2.5) g('metal').box(x, z, .07, .07, 1.0, cy(x), 1, tc); } }
   for (const b of L.blocks) {
-    const a = L.BLOCK_HALF, l = L.LOT_HALF, { x, z, t } = b; if (t === 'R' || t === 'G' || t === 'H' || t === 'U') continue;
+    const a = L.BLOCK_HALF, l = L.LOT_HALF, { x, z, t } = b; if (t === 'R' || t === 'G' || t === 'H' || t === 'U' || t === 'Y') continue;
     const dim = t === 'S' || t === 'D' ? [.72, .71, .7] : undefined, top = t === 'P' ? 'grass' : t === 'S' || t === 'D' ? 'conc' : 'pave';
     g('pave').flat(x - a, z - a, x + a, z - l, L.KERB, 4); g('pave').flat(x - a, z + l, x + a, z + a, L.KERB, 4); g('pave').flat(x - a, z - l, x - l, z + l, L.KERB, 4); g('pave').flat(x + l, z - l, x + a, z + l, L.KERB, 4);
     g(top).flat(x - l, z - l, x + l, z + l, L.KERB, top === 'grass' ? 5 : 6, dim);
@@ -146,7 +166,7 @@ export function buildCity(scene, M, tex, treeData) {
   }
   for (const s of [-1, 1]) { g('pave').flat(s > 0 ? E1 : -E2, -E2, s > 0 ? E2 : -E1, E2, L.KERB, 4); g('pave').flat(-E1, s > 0 ? E1 : -E2, E1, s > 0 ? E2 : -E1, L.KERB, 4); }
   // road paint
-  const W = [.86, .86, .82], Y = [.86, .58, .10], P = g('paint'), mark = (x, z, w, d, c) => { if (L.inPark(x, z, 2)) return; const k = P.p.length; P.flat(x - w / 2, z - d / 2, x + w / 2, z + d / 2, .012, 3.1, c); };
+  const W = [.86, .86, .82], Y = [.86, .58, .10], P = g('paint'), mark = (x, z, w, d, c) => { if (L.inPark(x, z, 2) || (L.inRes(x, z, 2) && !L.onThrough(x, z))) return; const k = P.p.length; P.flat(x - w / 2, z - d / 2, x + w / 2, z + d / 2, .012, 3.1, c); };
   for (const r of L.ROADS) for (const c of L.CENTRES) for (const swap of [0, 1]) {
     if (swap && r === L.BROKEN && c === L.RIVER_X) continue;
     const m = (u, v, w, d, col) => swap ? mark(v, u, d, w, col) : mark(u, v, w, d, col);
