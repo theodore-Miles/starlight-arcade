@@ -132,6 +132,15 @@ for (const s of signals) solid(s.px, s.pz, .3, .3, 6, 0, 'tree');
 // the tunnel: side walls inside, and the portal walls at both ends
 for (const s of [-1, 1]) solid(HILL.road + s * 8.2, (HILL.z0 + HILL.z1) / 2, .4, HILL.z1 - HILL.z0, HILL.roof, 0, 'wall');
 for (const z of [HILL.z0, HILL.z1]) { solid((HILL.x0 + HILL.road - 8) / 2, z, HILL.road - 8 - HILL.x0, .6, HILL.portal, 0, 'wall'); solid((HILL.road + 8 + HILL.x1) / 2, z, HILL.x1 - HILL.road - 8, .6, HILL.portal, 0, 'wall'); }
+// street names: avenues run north to south, numbered streets run east to west
+export const AVENUES = ['Harbor', 'Willow', 'Granite', 'Maple', 'Union', 'Cedar', 'Kestrel', 'Central', 'Oak', 'Riverside', 'East Bank', 'Summit', 'Birch', 'Canal', 'Lantern'].map(n => n + ' Ave');
+export const STREETS = ROADS.map((r, i) => (i + 1) + (i % 10 === 0 && i !== 10 ? 'st' : i % 10 === 1 && i !== 11 ? 'nd' : i % 10 === 2 && i !== 12 ? 'rd' : 'th') + ' St');
+export function placeName(x, z) {
+  if (inPark(x, z)) return 'Big Park'; if (inHill(x, z)) return Math.abs(x - HILL.road) < 8 ? 'Tunnel, ' + AVENUES[ROADS.indexOf(HILL.road)] : 'Tunnel Hill';
+  if (x > RIVER[0] && x < RIVER[1] && Math.abs(Math.round(z / 80) * 80 - z) > 8) return 'River';
+  const i = Math.round((x + SIZE) / 80), j = Math.round((z + SIZE) / 80), onA = Math.abs(x - ROADS[i]) < 9 && i >= 0 && i < ROADS.length, onS = Math.abs(z - ROADS[j]) < 9 && j >= 0 && j < ROADS.length;
+  return onA && onS ? AVENUES[i] + ' & ' + STREETS[j] : onA ? AVENUES[i] : onS ? STREETS[j] : '';
+}
 // 0 green, 1 amber, 2 red. Each crossing runs a 16 second cycle, started at its own moment
 export function light(x, z, ax, t) { const i = Math.round(x / 80), j = Math.round(z / 80), c = (t + ((i * 5 + j * 3) % 16 + 16) % 16) % 16; return ax === 'ns' ? (c < 6 ? 0 : c < 8 ? 1 : 2) : (c < 8 ? 2 : c < 14 ? 0 : 1); }
 // low walls along the river banks and both sides of every bridge

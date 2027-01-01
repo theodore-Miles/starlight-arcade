@@ -194,7 +194,7 @@ function shiftGear(d) { if (state !== 'play') return; if (!car.manual) setManual
 function toggleFly() { if (state !== 'play') return; if (!car.spec.fly) { toast('Only the Aero Roadster can fly. Find it in the garage.'); return; } car.fly(!car.flying); A.play(car.flying ? 'fly' : 'land2'); if (car.flying) toast(touch ? 'Flying! Gas faster, Brake down, Drift up' : 'Flying! W faster, S down, Space up, F to land'); }
 let lastPerfect = 0; function setManual(m) { save.manual = car.manual = m; toast(m ? (touch ? 'Manual gears' : 'Manual gears: X up, Z down') : 'Automatic gears'); $('bgear').textContent = $('gearmode').textContent = m ? 'Manual gears' : 'Auto gears'; document.body.classList.toggle('manual', m); store(); }
 const press = k => { if (!keys[k]) { keys[k] = 1; fresh[k] = 1; } }, lift = k => { keys[k] = 0; };
-addEventListener('keydown', e => { const k = MAP[e.code]; if (k) { if (state === 'play') { press(k); e.preventDefault(); } return; } if (e.repeat) return; if (e.code === 'KeyR' && state === 'play') respawn(); if (e.code === 'KeyF') toggleFly(); if (e.code === 'KeyH' && state === 'play') net?.honk(); if (e.code === 'Enter' && state === 'play') askRace(); if (e.code === 'KeyX') shiftGear(1); if (e.code === 'KeyZ') shiftGear(-1); if (e.code === 'KeyT' && state === 'play') setManual(!car.manual); if (e.code === 'KeyC') camMode = (camMode + 1) % 3; if (e.code === 'KeyM') mute(); if (e.code === 'KeyG' && (state === 'play' || state === 'shop')) shop(state === 'play'); if (e.code === 'Escape' || e.code === 'KeyP') { if (state === 'shop') shop(false); else pause(state === 'play'); } });
+addEventListener('keydown', e => { const k = MAP[e.code]; if (k) { if (state === 'play') { press(k); e.preventDefault(); } return; } if (e.repeat) return; if (e.code === 'KeyR' && state === 'play') respawn(); if (e.code === 'KeyF') toggleFly(); if (e.code === 'KeyH' && state === 'play') net?.honk(); if (e.code === 'Enter' && state === 'play') askRace(); if (e.code === 'KeyX') shiftGear(1); if (e.code === 'KeyZ') shiftGear(-1); if (e.code === 'KeyT' && state === 'play') setManual(!car.manual); if (e.code === 'KeyC') camMode = (camMode + 1) % 3; if (e.code === 'KeyK') mute(); if (e.code === 'KeyM') bigMap(state !== 'map'); if (e.code === 'KeyG' && (state === 'play' || state === 'shop')) shop(state === 'play'); if (e.code === 'Escape' || e.code === 'KeyP') { if (state === 'map') bigMap(false); else if (state === 'shop') shop(false); else pause(state === 'play'); } });
 addEventListener('keyup', e => { const k = MAP[e.code]; if (k) lift(k); }); const clear = () => { for (const k in keys) keys[k] = 0; };
 addEventListener('blur', () => { clear(); if (state === 'play') pause(true); }); document.addEventListener('visibilitychange', () => { if (document.hidden) { clear(); if (state === 'play') pause(true); A.pauseAudio(true); } else A.pauseAudio(false); });
 document.querySelectorAll('[data-k]').forEach(b => { const k = b.dataset.k, up = e => { e.preventDefault(); lift(k); b.classList.remove('on'); }; b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); press(k); b.classList.add('on'); }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(n, up); b.addEventListener('contextmenu', e => e.preventDefault()); });
@@ -329,6 +329,29 @@ function endRace(res, gap) {
   setTimeout(() => { if (!race.on && race.rc?.id === R.id) race.rc = null; }, 20000);
 }
 $('racebtn').onclick = askRace;
+// ---------- the full city map: street names, landmarks, you and your friends. Click to drive there.
+let mapFrom = 'play';
+function bigMap(on) {
+  if (on) { if (state !== 'play' && state !== 'pause') return; mapFrom = state; state = 'map'; show('bigmap'); clear(); drawBigMap(); }
+  else if (state === 'map') { state = mapFrom === 'pause' ? 'pause' : 'play'; show(state === 'pause' ? 'paused' : null); clear(); }
+}
+const MARKS = [['Big Park', -480, -200, 1], ['Lake', -480, 40, 0], ['Tunnel Hill', -115, -480, 1], ['Stunt Yard', -120, -120, 0], ['Stunt Yard', 120, 120, 0], ['Parking decks', 120, -80, 0], ['Mega ramp', -200, 172, 0], ['Mega ramp', -172, 205, 0], ['River jump', 150, -336, 0], ['Suspension bridge', 200, -16, 0]];
+function mapView() { const c = $('mapcv'), r = c.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); if (c.width !== Math.round(r.width * d)) { c.width = Math.round(r.width * d); c.height = Math.round(r.height * d); } const k = Math.min(c.width, c.height) * .96 / (2 * MO); return { c, d, k, cx: c.width / 2, cy: c.height / 2 }; }
+function drawBigMap() {
+  const { c, d, k, cx, cy } = mapView(), x = c.getContext('2d'), S = (px, pz) => [cx + px * k, cy + pz * k];
+  x.fillStyle = '#1b1d20'; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingEnabled = true; x.drawImage(mapBase, cx - MO * k, cy - MO * k, 2 * MO * k, 2 * MO * k);
+  const label = (t, px, pz, size, rot = 0, col = '#fff') => { const [sx, sy] = S(px, pz); x.save(); x.translate(sx, sy); x.rotate(rot); x.font = `700 ${size}px "Barlow Condensed", Arial, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = size * .28; x.strokeStyle = 'rgba(10,11,12,.9)'; x.strokeText(t, 0, 0); x.fillStyle = col; x.fillText(t, 0, 0); x.restore(); };
+  const fs = Math.max(9 * d, Math.min(14 * d, 12 * k));
+  L.ROADS.forEach((r, i) => { for (const p of [-L.SIZE + 40, 40, L.SIZE - 120]) { if (!L.inPark(r, p) && !L.inHill(r, p)) label(L.AVENUES[i], r, p, fs, -Math.PI / 2, '#d9f3de'); if (!L.inPark(p, r) && !(p > L.RIVER[0] - 40 && p < L.RIVER[1] + 40)) label(L.STREETS[i], p, r, fs, 0, '#d9f3de'); } });
+  label('River', 200, 280, fs * 1.3, -Math.PI / 2, '#bfe4f2'); for (const [t, px, pz, big] of MARKS) label(t, px, pz, fs * (big ? 1.7 : 1.15), 0, '#ffd45a');
+  if (net) for (const o of net.list()) if (o.model) { const [sx, sy] = S(o.p[0], o.p[2]); x.fillStyle = '#' + o.paint.toString(16).padStart(6, '0'); x.strokeStyle = '#fff'; x.lineWidth = 2 * d; x.beginPath(); x.arc(sx, sy, 6 * d, 0, 7); x.fill(); x.stroke(); label(o.shown, o.p[0], o.p[2] - 14 / k * d, fs); }
+  const [sx, sy] = S(car.p[0], car.p[2]), a = Math.atan2(car.F[0], car.F[2]); x.save(); x.translate(sx, sy); x.rotate(-a); x.fillStyle = '#e8231c'; x.strokeStyle = '#fff'; x.lineWidth = 2.5 * d; x.beginPath(); x.moveTo(0, 13 * d); x.lineTo(9 * d, -9 * d); x.lineTo(0, -4 * d); x.lineTo(-9 * d, -9 * d); x.closePath(); x.fill(); x.stroke(); x.restore(); label('You', car.p[0], car.p[2] + 18 / k * d, fs * 1.1);
+  $('mapwhere').textContent = L.placeName(car.p[0], car.p[2]) || 'Off road';
+}
+$('mapcv').addEventListener('click', e => { if (state !== 'map') return; const { c, d, k, cx, cy } = mapView(), r = c.getBoundingClientRect(), px = ((e.clientX - r.left) * d - cx) / k, pz = ((e.clientY - r.top) * d - cy) / k; if (Math.max(Math.abs(px), Math.abs(pz)) > L.SIZE + 8) return;
+  mapFrom = 'play'; bigMap(false); car.p[0] = px; car.p[2] = pz; respawn(); toast('Drove to ' + (L.placeName(car.p[0], car.p[2]) || 'there')); });
+$('closemap').onclick = () => bigMap(false); $('bmap').onclick = () => bigMap(true); $('pmap').onclick = () => bigMap(true);
+let whereT = 0, whereS = '';
 // the list of drivers in town; tap one to drive over to them
 function drawPlayers() { const box = $('players'); if (!net || !net.online()) { box.hidden = true; return; } const list = net.list().filter(o => o.model); box.hidden = false;
   box.replaceChildren(); const h = document.createElement('b'); h.textContent = list.length ? (list.length + 1) + ' drivers in town' : 'Online. Share the game to drive with friends'; box.append(h);
@@ -338,7 +361,7 @@ function hud() {
   const on = combo.n > 0; $('combo').classList.toggle('on', on); if (on) { $('pot').textContent = usd(combo.pot); $('mult').textContent = 'x' + mult(); $('ctime').style.transform = `scaleX(${clamp(combo.t / 2.4, 0, 1)})`; }
   drawMap();
 }
-const show = id => { for (const k of ['title', 'paused', 'shop']) $(k).hidden = k !== id; document.body.classList.toggle('playing', !id); };
+const show = id => { for (const k of ['title', 'paused', 'shop', 'bigmap']) $(k).hidden = k !== id; document.body.classList.toggle('playing', !id); };
 function play() { A.startAudio(); state = 'play'; show(null); showJob(); clear(); }
 function pause(on) { if (on && state === 'play') { state = 'pause'; show('paused'); store(); } else if (!on && state === 'pause') { state = 'play'; show(null); } clear(); }
 function mute() { save.muted = !save.muted; A.setMuted(save.muted); $('mute').textContent = save.muted ? 'Sound off' : 'Sound on'; store(); }
@@ -381,7 +404,7 @@ function frame(now) {
 }
 function advance(dt) {
   clock += dt; if (state === 'play') { if (hitStop > 0) hitStop -= dt; else { acc += dt; while (acc >= DT) { step(); acc -= DT; if (state !== 'play') break; } } updateTraffic(dt); effects(dt); glass.update(dt); hud(); } else if (state === 'title') updateTraffic(dt);
-  updateCash(dt, clock); updateCamera(dt, clock); net?.update(dt, state === 'play'); updateRace(dt); if ((playersT += dt) > .5) { playersT = 0; drawPlayers(); } A.updateAudio({ speed: car.speed, rpm: car.rpm, tone: car.spec.pitch, gas: inp.gas, slip: car.slip, air: !car.contact, nitro: inp.nitro, jet: car.flying, active: state === 'play' });
+  updateCash(dt, clock); updateCamera(dt, clock); net?.update(dt, state === 'play'); updateRace(dt); if (state === 'map') drawBigMap(); if ((whereT += dt) > .25) { whereT = 0; const w = L.placeName(car.p[0], car.p[2]); if (w !== whereS) { whereS = w; $('where').textContent = w; $('where').hidden = !w; } } if ((playersT += dt) > .5) { playersT = 0; drawPlayers(); } A.updateAudio({ speed: car.speed, rpm: car.rpm, tone: car.spec.pitch, gas: inp.gas, slip: car.slip, air: !car.contact, nitro: inp.nitro, jet: car.flying, active: state === 'play' });
 }
 
 async function boot() {
