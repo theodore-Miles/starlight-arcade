@@ -1,6 +1,7 @@
 // Builds everything you see in the city from layout.js.
 import * as THREE from 'three';
 import * as L from './layout.js';
+import { inject } from './warp.js';
 const { rnd } = L;
 
 class Geo { // collects quads into one mesh
@@ -39,7 +40,7 @@ export function makeMaterials(tex, aniso) {
   const T = (n, srgb) => { const t = tex[n]; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
   const pbr = (n, o = {}, orm = true, nrm = true) => { const m = new THREE.MeshStandardMaterial({ map: T(n + '_c', 1), vertexColors: true, roughness: 1, metalness: 0, ...o }); if (nrm) m.normalMap = T(n + '_n'); if (orm) { m.roughnessMap = m.metalnessMap = T(n + '_o'); m.metalness = 1; } return m; };
   // second, larger sampling of the same texture hides tiling on big ground areas
-  const macro = m => { m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+  const macro = m => { m.onBeforeCompile = s => { inject(s, THREE.ShaderChunk); s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
     vec3 mac = texture2D(map, vMapUv*.093+.37).rgb; float ml = dot(mac, vec3(.333)); vec3 avg = textureLod(map, vMapUv, 9.).rgb; diffuseColor.rgb *= mix(1., ml/dot(avg,vec3(.333)), .75);`); }; return m; };
   const M = { asphalt: macro(pbr('asphalt', { color: 0xfff6ea, normalScale: new THREE.Vector2(.8, .8) })), pave: macro(pbr('pave', { roughness: .88 }, false)), conc: pbr('conc', { roughness: .9 }, false), grass: macro(pbr('grass', { roughness: .95, normalScale: new THREE.Vector2(1.4, 1.4) }, false)), shop: pbr('shop'), ramp: pbr('ramp', { roughness: .55, metalness: .25 }, false), hazard: pbr('hazard', { roughness: .6 }, false, false) };
   for (const k in FACADE) M[k] = pbr(k);
@@ -67,6 +68,14 @@ export function buildCity(scene, M, tex, treeData) {
     g('conc').quad(roff(p, rh, -7), roff(q, rh, -7), roff(q, -rh, -7), roff(p, -rh, -7), [0, 0, 10, len / 6], [.3, .32, .3]); }
   for (const br of L.bridges) { const m = (br.a + br.b) / 2, len = br.b - br.a, [x, z, w, d] = br.ax === 'ew' ? [m, br.r, len, 16.8] : [br.r, m, 16.8, len];
     g('conc').walls(x, z, w, d, -1.8, 0, wallUV, [.8, .78, .74]); for (let t = br.a + 10; t < br.b - 4; t += 16) g('conc').box(br.ax === 'ew' ? t : br.r, br.ax === 'ew' ? br.r : t, br.ax === 'ew' ? 2.2 : 12, br.ax === 'ew' ? 12 : 2.2, -7, -1.8, 6, [.75, .73, .7]); }
+  // boulevards: asphalt a little above the pavement, kerb edges, centre and edge lines
+  { const Y = L.BLV_Y, hw = L.BH, A = g('asphalt'), K = g('kerb'), PT = g('paint'), off = (p, d, y) => [p[0] - p[3] * d, y, p[1] + p[2] * d];
+    for (const b of L.boulevards) { const P = b.pts; for (let i = 0; i + 2 < P.length; i += 2) { const p = P[i], q = P[i + 2];
+      A.quad(off(p, hw, Y), off(q, hw, Y), off(q, -hw, Y), off(p, -hw, Y), [0, 0, 1, 1]); { const n = A.u.length - 8; [off(p, hw, Y), off(q, hw, Y), off(q, -hw, Y), off(p, -hw, Y)].forEach((v, j) => { A.u[n + j * 2] = v[0] / 8; A.u[n + j * 2 + 1] = -v[2] / 8; }); }
+      for (const s of [1, -1]) { K.quad(off(q, s * hw, -.05), off(p, s * hw, -.05), off(p, s * hw, Y), off(q, s * hw, Y), [0, 0, 1, .1], [.8, .8, .78]); if (s < 0) { const t = K.p.length - 12; } }
+      const onRoad = Math.abs(p[0] - Math.round(p[0] / 80) * 80) < 8.5 || Math.abs(p[1] - Math.round(p[1] / 80) * 80) < 8.5;
+      if (!onRoad) { for (const s of [1, -1]) PT.quad(off(p, s * (hw - .45), Y + .012), off(q, s * (hw - .45), Y + .012), off(q, s * (hw - .6), Y + .012), off(p, s * (hw - .6), Y + .012), [0, 0, 1, 1], [.86, .86, .82]);
+        if (i % 8 < 4) for (const s of [.12, -.12]) PT.quad(off(p, s - .06, Y + .012), off(q, s - .06, Y + .012), off(q, s + .06, Y + .012), off(p, s + .06, Y + .012), [0, 0, 1, 1], [.86, .58, .1]); } } } }
   // riverside parks: grass and paving laid on a fine grid so it follows the curving bank
   for (const b of L.blocks.filter(b => b.t === 'W')) for (let i = 0; i < 32; i++) for (let j = 0; j < 32; j++) { const x0 = b.x - 32 + i * 2, z0 = b.z - 32 + j * 2, cx = x0 + 1, cz = z0 + 1, rv = L.riverAt(cx, cz); if (rv && rv.d < rh + .4) continue; const ring = Math.max(Math.abs(cx - b.x), Math.abs(cz - b.z)) > 28; g(ring ? 'pave' : 'grass').flat(x0, z0, x0 + 2, z0 + 2, L.KERB, ring ? 4 : 5); }
   // the big park: one lawn, kerbs round the edge, a lake with a stone edge, and a path round the lake
@@ -308,7 +317,7 @@ export function buildCity(scene, M, tex, treeData) {
     const lg = mk(t.l), lp = lg.attributes.position, ln = lg.attributes.normal; lg.computeBoundingBox(); const ctr = lg.boundingBox.getCenter(new THREE.Vector3()), H = lg.boundingBox.max.y, v = new THREE.Vector3();
     for (let i = 0; i < lp.count; i++) { v.set(lp.getX(i) - ctr.x, (lp.getY(i) - ctr.y) * .9 + 6, lp.getZ(i) - ctr.z).normalize(); ln.setXYZ(i, v.x, v.y, v.z); } // rounded normals light the crown softly
     const leaf = new THREE.MeshStandardMaterial({ map: lt, alphaTest: .42, side: THREE.DoubleSide, roughness: .75, color: k ? 0x9aa860 : 0xa4b666, envMapIntensity: .55 });
-    leaf.onBeforeCompile = s => { s.uniforms.wind = wind; s.vertexShader = 'uniform float wind;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    leaf.onBeforeCompile = s => { inject(s, THREE.ShaderChunk); s.uniforms.wind = wind; s.vertexShader = 'uniform float wind;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       float ph = instanceMatrix[3].x + position.x*.15; transformed.xz += vec2(sin(wind*1.7+ph), cos(wind*1.3+ph))*position.y*.006;`); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
       normal = normalize(vNormal);`).replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       reflectedLight.directDiffuse += diffuseColor.rgb*vec3(.05,.075,.0);`); };

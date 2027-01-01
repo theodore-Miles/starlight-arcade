@@ -19,7 +19,7 @@ export const inPark = (x, z, m) => inBox(PARK, x, z, m), inHill = (x, z, m) => i
 const smooth = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 // ---- the river winds through the city from north to south. RH is half its width.
 export const RH = 30, riverPath = [];
-{ const P = [[200, -640], [200, -570], [268, -470], [132, -360], [205, -250], [208, -120], [206, 0], [208, 120], [205, 250], [272, 360], [132, 470], [200, 570], [200, 640]];
+{ const P = [[200, -640], [200, 640]]; // straight on the grid; the bend of the world (warp.js) gives it one big curve
   for (let i = 0; i < P.length - 1; i++) { const p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(P.length - 1, i + 2)], n = Math.ceil(Math.hypot(p2[0] - p1[0], p2[1] - p1[1]));
     for (let k = 0; k < n; k++) { const t = k / n, t2 = t * t, t3 = t2 * t, f = (a, b, c, d) => .5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3); riverPath.push([f(p0[0], p1[0], p2[0], p3[0]), f(p0[1], p1[1], p2[1], p3[1])]); } }
   let s = 0; riverPath.forEach((p, i) => { const q = riverPath[Math.min(riverPath.length - 1, i + 1)], o = riverPath[Math.max(0, i - 1)], l = Math.hypot(q[0] - o[0], q[1] - o[1]) || 1; if (i) s += Math.hypot(p[0] - riverPath[i - 1][0], p[1] - riverPath[i - 1][1]); p.push((q[0] - o[0]) / l, (q[1] - o[1]) / l, s); }); }
@@ -230,6 +230,30 @@ for (const r of ramps) if (!r.plain) { // an arc of cash over every jump
 }
 for (const r of ROADS) for (const c of CENTRES) if (!(inRes(c, r, 8) && !onThrough(c, r)) && !(inRes(r, c, 8) && !onThrough(r, c)) && !inPark(c, r, 8) && !inPark(r, c, 8) && !inHill(c, r, 8) && rnd() < .45) for (let k = -1; k < 2; k++) cash.push(rnd() < .5 ? { x: r + 2.8, z: c + k * 6, y: .9, v: 25 } : { x: c + k * 6, z: r - 2.8, y: .9, v: 25 });
 
+// ---- boulevards: three curving roads that cut across the blocks at angles
+export const BH = 7, BLV_Y = KERB + .02;
+export const boulevards = [
+  { name: 'Crescent Blvd', c: [[-400, -252], [-310, -300], [-190, -292], [-70, -252], [40, -190], [110, -212], [153, -232]] },
+  { name: 'Old Town Pkwy', c: [[-404, 182], [-330, 232], [-230, 290], [-130, 300], [-30, 262], [40, 215], [80, 200]] },
+  { name: 'Meadow Dr', c: [[40, -190], [28, -100], [52, 0], [30, 100], [40, 215]] }];
+for (const b of boulevards) { const P = b.c, pts = [];
+  for (let i = 0; i < P.length - 1; i++) { const p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(P.length - 1, i + 2)], n = Math.ceil(Math.hypot(p2[0] - p1[0], p2[1] - p1[1]));
+    for (let k = 0; k < n; k++) { const t = k / n, t2 = t * t, t3 = t2 * t, f = (a, b2, c, d) => .5 * (2 * b2 + (-a + c) * t + (2 * a - 5 * b2 + 4 * c - d) * t2 + (-a + 3 * b2 - 3 * c + d) * t3); pts.push([f(p0[0], p1[0], p2[0], p3[0]), f(p0[1], p1[1], p2[1], p3[1])]); } }
+  pts.push(P[P.length - 1].slice()); pts.forEach((p, i) => { const q = pts[Math.min(pts.length - 1, i + 1)], o = pts[Math.max(0, i - 1)], l = Math.hypot(q[0] - o[0], q[1] - o[1]) || 1; p.push((q[0] - o[0]) / l, (q[1] - o[1]) / l); }); b.pts = pts; }
+const BB = { x0: -430, z0: -330, w: 610, h: 660 }, bdist = new Float32Array(BB.w * BB.h).fill(99), bwho = new Int16Array(BB.w * BB.h).fill(-1), bidx = new Uint16Array(BB.w * BB.h);
+boulevards.forEach((b, bi) => b.pts.forEach(([px, pz], id) => { const cx = Math.floor(px - BB.x0), cz = Math.floor(pz - BB.z0); for (let j = cz - 14; j <= cz + 14; j++) for (let i = cx - 14; i <= cx + 14; i++) { if (i < 0 || j < 0 || i >= BB.w || j >= BB.h) continue; const d = Math.hypot(BB.x0 + i + .5 - px, BB.z0 + j + .5 - pz), k = j * BB.w + i; if (d < bdist[k]) { bdist[k] = d; bwho[k] = bi; bidx[k] = id; } } }));
+export function blvdAt(x, z) { const i = Math.floor(x - BB.x0), j = Math.floor(z - BB.z0); if (i < 0 || j < 0 || i >= BB.w || j >= BB.h) return null; const k = j * BB.w + i; return bwho[k] < 0 ? null : { d: bdist[k], b: boulevards[bwho[k]], p: boulevards[bwho[k]].pts[bidx[k]] }; }
+const onBlvd = (x, z, m = 0) => (blvdAt(x, z)?.d ?? 99) < BH + m;
+// clear the way: anything standing where a boulevard runs is taken away
+{ const hits = (x, z, w, d, m) => { for (let a = -w / 2; a <= w / 2 + .01; a += Math.min(2, w / 2 || 1)) for (let c = -d / 2; c <= d / 2 + .01; c += Math.min(2, d / 2 || 1)) if (onBlvd(x + a, z + c, m)) return true; return false; };
+  const keep = (arr, f) => { const k = arr.filter(o => !f(o)); arr.length = 0; arr.push(...k); };
+  keep(buildings, b => hits(b.x, b.z, b.w, b.d, 2.5)); keep(boxes, b => hits(b.x, b.z, b.w, b.d, 2)); keep(ramps, r => { const a = rampPoint(r, 0, 0), c = rampPoint(r, 0, r.len); return onBlvd(a.x, a.z, 4) || onBlvd(c.x, c.z, 4) || onBlvd((a.x + c.x) / 2, (a.z + c.z) / 2, 4); });
+  for (const a of [props, trees, lamps, parked]) keep(a, o => onBlvd(o.x, o.z, 1.5)); keep(cash, c => c.y > 4 ? false : onBlvd(c.x, c.z, -1) ? (c.y = Math.max(c.y, 1) + BLV_Y, false) : false);
+  keep(fountains, f => onBlvd(f.x, f.z, 8)); keep(sites, c => hits(c.x, c.z, 56, 56, 0)); keep(railPillars, p => onBlvd(p[0], p[1], 1.5));
+  // lamps and trees along both sides
+  const clearOf = (x, z) => !onGridRoad(x, z) && !onBlvd(x, z, 1) && !buildings.some(b => Math.abs(x - b.x) < b.w / 2 + 1 && Math.abs(z - b.z) < b.d / 2 + 1) && !boxes.some(b => Math.abs(x - b.x) < b.w / 2 + 1 && Math.abs(z - b.z) < b.d / 2 + 1) && !ramps.some(r => { const p = rampPoint(r, 0, r.len / 2); return Math.hypot(p.x - x, p.z - z) < r.len / 2 + 3; });
+  for (const b of boulevards) for (let i = 6; i < b.pts.length - 6; i += 13) { const [px, pz, tx, tz] = b.pts[i]; for (const s of [-1, 1]) { const x = px - tz * s * (BH + 1.6), z = pz + tx * s * (BH + 1.6); if (i % 39 === 6 && clearOf(x, z)) lamps.push({ x, z, r: Math.atan2(tz * s, -tx * s) }); else { const x2 = px - tz * s * (BH + 3.4), z2 = pz + tx * s * (BH + 3.4); if (clearOf(x2, z2)) trees.push({ x: x2, z: z2, s: .55 + rnd() * .3, r: rnd() * 6.28, k: i % 2 }); } }
+    if (i % 52 === 19) cash.push({ x: px, z: pz, y: 1 + BLV_Y, v: 50 }); } }
 // ---- solid things for physics: axis-aligned boxes {x0,x1,z0,z1,h}
 export const solids = [];
 const solid = (x, z, w, d, h, y0 = 0, k, more) => solids.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, h, y0, k, ...more });
@@ -253,6 +277,7 @@ for (const x of ROADS) for (const z of ROADS) for (const ax of ['ns', 'ew']) {
   if (Math.max(Math.abs(px), Math.abs(pz)) > SIZE + 11 || (inRes(x, z, 1) && !(x === 400 && z === 0)) || inPark(x, z) || inHill(x, z) || inPark(px, pz, 1) || inHill(px, pz, 1)) continue;
   signals.push({ x, z, ax, px, pz, hx: ax === 'ns' ? x + sx * 3.9 : px, hz: ax === 'ns' ? pz : z - 3.9 });
 }
+{ const k = signals.filter(s => !onBlvd(s.px, s.pz, 1.5)); signals.length = 0; signals.push(...k); }
 for (const s of signals) solid(s.px, s.pz, .3, .3, 6, 0, 'tree');
 // the tunnel: side walls inside, and the portal walls at both ends
 for (const s of [-1, 1]) solid(HILL.road + s * 8.2, (HILL.z0 + HILL.z1) / 2, .4, HILL.z1 - HILL.z0, HILL.roof, 0, 'wall');
@@ -264,7 +289,7 @@ export function placeName(x, z, y = 0) {
   if (inUnder(x, z) && (inTrench(x, z) || y < -1)) return inTrench(x, z) ? 'Tunnel ramp' : 'Underground tunnel';
   if (inGate(x, z)) return 'Speedway Road'; if (inNorth(x, z)) return trackNearest(x, z).d < TRACK.half + 1 ? 'Speedway track' : 'Speedway';
   if (inPark(x, z)) return 'Big Park'; if (inHill(x, z)) return Math.abs(x - HILL.road) < 8 ? 'Tunnel, ' + AVENUES[ROADS.indexOf(HILL.road)] : 'Tunnel Hill';
-  if (isWater(x, z)) return 'River';
+  if (isWater(x, z)) return 'River'; { const b = blvdAt(x, z); if (b && b.d < BH + .5 && y > -1) return b.b.name; }
   if (inRes(x, z) && !onThrough(x, z)) { const s = resStreet(x, z); return s.d < STREET_HALF + 1 ? s.name : inBox(RES, x, z) ? 'Pinewood' : 'Hillcrest'; }
   const i = Math.round((x + SIZE) / 80), j = Math.round((z + SIZE) / 80), onA = Math.abs(x - ROADS[i]) < 9 && i >= 0 && i < ROADS.length, onS = Math.abs(z - ROADS[j]) < 9 && j >= 0 && j < ROADS.length;
   return onA && onS ? AVENUES[i] + ' & ' + STREETS[j] : onA ? AVENUES[i] : onS ? STREETS[j] : '';
@@ -314,6 +339,7 @@ export function ground(x, z, y) {
   const ax = Math.abs(x) % 80, az = Math.abs(z) % 80, kx = Math.min(ax, 80 - ax) - ROAD_HALF, kz = Math.min(az, 80 - az) - ROAD_HALF, k = Math.min(kx, kz);
   if (k > 0 || Math.max(Math.abs(x), Math.abs(z)) > SIZE + 8) { G.h = KERB * Math.min(1, Math.max(k, 0) / .3); G.kind = 'pave'; }
   if (z < -SIZE - 8 && (inGate(x, z) || inNorth(x, z))) { G.h = 0; G.kind = inGate(x, z) ? 'road' : 'track'; }
+  if (onBlvd(x, z) && y > -1) { G.h = BLV_Y; G.kind = 'road'; }
   if (inRes(x, z)) { const e = .6, hh = resHeight(x, z), gx = (resHeight(x + e, z) - resHeight(x - e, z)) / (2 * e), gz = (resHeight(x, z + e) - resHeight(x, z - e)) / (2 * e), l = Math.hypot(gx, 1, gz); G.h = hh; G.nx = -gx / l; G.ny = 1 / l; G.nz = -gz / l; G.kind = onThrough(x, z) || resStreet(x, z).d < STREET_HALF + .2 ? 'road' : 'grass'; }
   if (inPark(x, z)) { G.h = KERB; G.kind = 'grass'; if (((x - LAKE.x) / LAKE.rx) ** 2 + ((z - LAKE.z) / LAKE.rz) ** 2 < 1) { G.h = -7; G.kind = 'water'; } }
   else if (inHill(x, z)) { const hh = hillHeight(x, z); G.h = Math.abs(x - HILL.road) < 8 ? 0 : -1; G.kind = 'road';

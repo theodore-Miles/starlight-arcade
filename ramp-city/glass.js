@@ -1,5 +1,6 @@
 // Shop windows that crack, then shatter, when something hits them.
 import * as THREE from 'three';
+import { GLSL } from './warp.js';
 import * as L from './layout.js';
 const H = [.33, 3.31], UNIT = [24 / 512, 330 / 512]; // where the window sits in each shop front (see tex/shop_c)
 
@@ -28,7 +29,7 @@ function crackTexture() {
 }
 // a broken window looks into a real-looking room: the ray through each pixel is followed to the shop's walls
 const ROOM = {
-  vertexShader: 'uniform vec2 size; varying vec3 p, eye; void main(){ p=vec3(position.xy*size,0.); eye=(inverse(modelMatrix)*vec4(cameraPosition,1.)).xyz; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); }',
+  vertexShader: GLSL + 'uniform vec2 size; varying vec3 p, eye; void main(){ p=vec3(position.xy*size,0.); vec4 w=modelMatrix*vec4(p,1.); vec2 d=warpD(w.xz); eye=(inverse(modelMatrix)*vec4(cameraPosition-vec3(d.x,0.,d.y),1.)).xyz; w.xz+=d; gl_Position=projectionMatrix*viewMatrix*w; }',
   fragmentShader: `uniform vec2 size, hit; uniform float seed; varying vec3 p, eye;
   float h1(float n){return fract(sin(n*91.7+seed)*4375.5);} float h2(vec2 v){return fract(sin(dot(v,vec2(127.1,311.7))+seed)*43758.5);}
   float jag(float t){ float i=floor(t), f=fract(t); return mix(.02,h1(i),1.-abs(f*2.-1.)); }

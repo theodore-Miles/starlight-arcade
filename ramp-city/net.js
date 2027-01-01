@@ -1,6 +1,7 @@
 // Multiplayer: everyone who has the game open at the same time drives in the same city.
 // Each player sends their own car's position about 15 times a second; other cars are drawn smoothly between updates.
 import * as THREE from 'three';
+import { W, turn } from './warp.js';
 import { CARS } from './cars-data.js';
 import * as L from './layout.js';
 
@@ -66,7 +67,7 @@ export function startNet(G) {
     for (const o of others.values()) { if (!o.model) continue; const ahead = Math.min(.3, (now - o.t) / 1000), tx = o.tp.map((v, i) => v + o.v[i] * ahead);
       if (Math.hypot(tx[0] - o.p[0], tx[2] - o.p[2]) > 25) o.p = tx; else for (let i = 0; i < 3; i++) o.p[i] += (tx[i] - o.p[i]) * f;
       qa.set(...o.q); qb.set(...o.tq); qa.slerp(qb, f); o.q = [qa.x, qa.y, qa.z, qa.w];
-      const s = CARS[o.id], root = o.model.root, spd = Math.hypot(o.v[0], o.v[2]); root.position.set(...o.p); root.quaternion.copy(qa); o.spin += spd * dt / s.r; o.fly += ((o.flying ? 1 : 0) - o.fly) * Math.min(1, dt * 4);
+      const s = CARS[o.id], root = o.model.root, spd = Math.hypot(o.v[0], o.v[2]); { const w = W(o.p[0], o.p[2]); root.position.set(w[0], o.p[1], w[1]); root.quaternion.copy(qa).premultiply(G.yaw(turn(o.p[0], o.p[2]))); } o.spin += spd * dt / s.r; o.fly += ((o.flying ? 1 : 0) - o.fly) * Math.min(1, dt * 4);
       o.model.wheels.forEach((w, k) => { w.hub.position.y = s.r - s.ride + o.fly * .18; w.hub.rotation.z = (k % 2 ? -1 : 1) * o.fly * Math.PI / 2; w.spin.rotation.x = o.spin; });
       const X = o.model.extra; if (X?.wings) X.wings.forEach(w => { w.visible = o.fly > .04; w.scale.x = w.userData.s * Math.max(.04, o.fly); }); }
   }
